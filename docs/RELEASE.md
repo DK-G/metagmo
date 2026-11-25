@@ -1,0 +1,121 @@
+# メタグモを公開する手順（Q-019）
+
+> as_of: 2026-11-25（夜の列 Q-019 で作成。**ここに書いた操作は 1 つも実行していない**）
+> 誰が: Kira が同席して、上から順に打つ。外へ出る操作（D1 の作成・鍵の投入・deploy）は取り消せないので、夜の列や無人の実行では行わない。
+> 端末: PowerShell 5.1。コマンドはどれも `apps\worker` で打つ（`cd D:\dev\repos\metagmo\apps\worker`）。
+
+## 0. 始める前に確かめる
+
+1. 公開する commit が `main` にあり、origin へ push 済みであること（`git log -1 --oneline origin/main`）。
+2. 検証 3 つが通ること（リポジトリの直下で `npm test`・`npm run typecheck`・`npm run lint`）。
+3. 中身が組み上がること（何も送らない）: `npx wrangler deploy --dry-run`
+   - 2026-11-25 の実測（main `1e3f293`＋Q-019）: `Total Upload: 89.62 KiB / gzip: 22.77 KiB`、binding は `env.DB (metagmo)` と `env.TURNSTILE_SITE_KEY ("1x00000000000000000000AA")` の 2 つ。秘密鍵 2 つは dry-run には出ない（`wrangler secret put` で入れるもので、`wrangler.jsonc` には書かない）。
+4. Cloudflare にログインしていること: `npx wrangler whoami`（していなければ `npx wrangler login`）。
+
+## 1. 本番の D1 を作る
+
+```powershell
+npx wrangler d1 create metagmo
+```
+
+出力の `database_id` を `apps/worker/wrangler.jsonc` の `d1_databases[0].database_id`（今は `00000000-0000-0000-0000-000000000000`）へ書き換える。この id は秘密でないので commit してよい（`chore(worker): 本番 D1 の id を入れる`）。
+
+- 手元の開発とテスト（`--local`）は id を見ないので、書き換えた後もそのまま動く。
+
+## 2. 表を作る（migration を当てる）
+
+```powershell
+npx wrangler d1 migrations apply metagmo --remote
+```
+
+当たるのは `migrations/0001_init.sql` 〜 `0005_reports.sql` の 5 つ。確かめる:
+
+```powershell
+npx wrangler d1 execute metagmo --remote --command "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+```
+
+`entities`・`facts`・`history`・`rate_limits`・`reports`・`tags`・`votes`（と `d1_migrations` など D1 の表）が出ればよい。
+
+- **見本データ（`npm run seed:local`）は本番に流さない。** 手元専用で、スクリプトも `--local` しか渡さない。
+
+## 3. Turnstile のサイトキーを本番のものにする
+
+1. Cloudflare のダッシュボード → Turnstile → ウィジェットを足す。ホスト名は公開する名前（`metagmo.<アカウント>.workers.dev`、独自ドメインを付けるならそれも）。種類は「マネージド」。
+2. 出てきた**サイトキー**（秘密でない）を `wrangler.jsonc` の `vars.TURNSTILE_SITE_KEY`（今は公開のテスト用キー `1x00000000000000000000AA`）へ書き換えて commit する。
+   - テスト（`vitest.config.ts`）はこの値を見ずに Turnstile の代役で通るので、書き換えても `npm test` は通る。書き換えた後に一度 `npm test` を打って確かめる。
+3. **秘密鍵**は次の 4 で入れる。ファイルにもリポジトリにも書かない。控えを残すなら `D:\secrets\metagmo\`（`D:\dev` の外）に置く。
+
+## 4. 鍵を 2 つ入れる
+
+Worker がまだ無い時は、`wrangler secret put` が Worker を作るか聞いてくる（作ってよい）。先に 5 の deploy をしてから入れても同じ（鍵が入るまで書き込みは `503` で止まり、読む側は動く）。
+
+```powershell
+npx wrangler secret put TURNSTILE_SECRET_KEY
+```
+
+聞かれたら 3 で出た Turnstile の秘密鍵を貼る。
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+出た 64 桁を `D:\secrets\metagmo\ip-hash-key.txt` に控えてから、
+
+```powershell
+npx wrangler secret put IP_HASH_KEY
+```
+
+に貼る。**Turnstile の鍵とは別の値にする**（D-010）。この鍵を後で替えると、それまでの流量の記録・票の接続元・通報の接続元と突き合わなくなる（同じ人がもう一度通報できるようになる）。だから控えを残す。
+
+確かめる（値は出ず名前だけ）:
+
+```powershell
+npx wrangler secret list
+```
+
+## 5. deploy する
+
+```powershell
+npx wrangler deploy
+```
+
+出力の URL（`https://metagmo.<アカウント>.workers.dev`）を控える。
+
+## 6. 公開後に確かめる URL
+
+上から開いて、書いた姿になっているかを見る。`<URL>` は 5 で出た URL。
+
+| URL | 見えるはずの姿 |
+|---|---|
+| `<URL>/` | 見出しと検索欄、「ページはまだありません。」（本番は空から始まる）、右上に「＋ ページを作る」 |
+| `<URL>/about` | メタグモとは・視界の読み方・IP は鍵つきハッシュだけ保存する旨 |
+| `<URL>/robots.txt` | `Disallow: /api/` と sitemap の行。sitemap の URL が本番の URL になっている |
+| `<URL>/sitemap.xml` | `/` と `/about`（ページを作ると `/p/:id` が増える） |
+| `<URL>/new` | タイトル・要約のフォームと Turnstile のウィジェット（ウィジェットに「Testing only, always pass」と出ていないこと＝本番のサイトキーが効いている） |
+| `<URL>/no-such-page` | 見出しつきの 404 の HTML |
+
+書き込みを 1 回通す（ブラウザで）:
+
+1. `/new` で見本のページを 1 つ作る → 新しい `/p/:id` へ移る。`503` なら 4 の鍵が入っていない。`403` なら Turnstile のホスト名（3-1）が違う。
+2. そのページにファクト（出典 URL つき）とタグを 1 つずつ足し、タグに 👍 を押す → 票が 1 増える。
+3. 視界ボタン（直近一週間・合意・論争・BOT の票）を押して `200` で描き直されること。
+4. 確かめ用に作ったページを残さないなら消す:
+
+```powershell
+npx wrangler d1 execute metagmo --remote --command "DELETE FROM entities WHERE id = '<作ったページの id>'"
+```
+
+（ファクト・タグ・票は表の `ON DELETE CASCADE` で一緒に消える）
+
+エラーを見るときは `npx wrangler tail`（Ctrl+C で止める）。
+
+## 7. 戻すとき
+
+- Worker を前の版へ: `npx wrangler rollback`（版の一覧は `npx wrangler deployments list`）。
+- D1 を時刻で戻す: `npx wrangler d1 time-travel restore metagmo --timestamp <UNIX 秒か RFC3339>`（30 日まで）。
+- 通報で隠れたものを戻す・消すのは README「通報で隠れたものを戻す・消す」の SQL の `--local` を `--remote` に替える。
+
+## 公開の前に決めること（この手順の外）
+
+- 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。
+- 通報で隠れたものを確かめるページ（Q-021 の残り）は、誰が開けるかが決まっていない。公開直後は 6 の後に README の SQL で行う。

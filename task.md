@@ -1,12 +1,11 @@
 <!-- CURRENT-START -->
-## 現在地（2026-11-22）
+## 現在地（2026-11-25）
 - フェーズ: R1 MVP。土台は Cloudflare Workers＋D1（決定 2026-10-10、`spec.md` §7）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`。
-- main `3313587`（11-20）: タグを足すフォーム（Q-013）・トップの検索と並び（Q-017）・404/robots/sitemap/about（Q-018）・タグの 👍・👎 ボタン（Q-014）・ファクトを足すフォーム（Q-015）。
-- 採否待ちの枝: Q-016 ページを作る画面（`1121-new-page`）、Q-020 BOT の票の印と「BOT の票」視界 `?nobot=1`（`1122-nobot-view`、migration `0004`・手元用 `bot-votes` スクリプト）。
-- 書き込みは API と同じ守り（`guard.ts` の `checkWrite`: 流量制限＋Turnstile、IP は `IP_HASH_KEY` の HMAC。鍵が無ければ 503）。
-- 検証（11-22 の枝）: `npm test` 234 件・typecheck・lint 通過。ブラウザ目視は無人では起動が承認されず未実施。
-- 次: Q-021（通報）→ Q-019（公開の手順書）→ Q-022。
-- 本番 D1 は未作成・公開は未実行（Kira の「あと回し」で保留）。
+- main `1e3f293`（11-24・origin へ push 済み）: 書く側の画面がそろった（ページを作る `/new`・ファクト・タグ・👍👎・通報）。読む側は一覧と検索・`/p/:id` の雲・輪郭・帯・全体との差・視界 4 つ（直近・合意・論争・BOT の票）。
+- 書き込みは API と同じ守り（`guard.ts` の `checkWrite`: 流量制限＋Turnstile、IP は `IP_HASH_KEY` の HMAC。鍵が無ければ 503）。通報 3 件で隠す（行は消さない）。
+- 採否待ちの枝: Q-019 公開の手順書 `docs/RELEASE.md` と手元の見本データ `npm run seed:local`（`1125-release-seed`）。
+- 次: Q-021 の残り（隠れたものを確かめるページ。誰が開けるかを決裁で決めてから）→ Q-022 → Q-023。
+- 本番 D1 は未作成・未 deploy。公開は Kira 同席で `docs/RELEASE.md` を上から。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）

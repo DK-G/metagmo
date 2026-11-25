@@ -3,9 +3,8 @@
 メタグモは、Wikipediaのように「事実（ファクト）」を集積するページを土台に、誰でもタグで主観を可視化できるSNSを構築するプロジェクトです。ユーザーは視界（フィルタ）を切り替え、ものの見え方の差分を体験できます。このリポジトリは、Cloudflare Workers と D1 の上に載る npm workspaces のモノレポです。Worker が API とページの両方を返します。
 
 ## リポジトリ構成
-- `apps/worker/`: 本体の Cloudflare Worker（TypeScript）。`migrations/` に D1 の表、`test/` に手元の D1 で動くテスト。
-- `docs/`: 詳細仕様、計画ドキュメント (`metagmo_spec.md`など)。
-- `scripts/`: リポジトリユーティリティ。
+- `apps/worker/`: 本体の Cloudflare Worker（TypeScript）。`migrations/` に D1 の表、`test/` に手元の D1 で動くテスト、`scripts/` に手元専用の道具（見本データ `seed-local.sql`・BOT の票 `bot-votes.mjs`）。
+- `docs/`: 公開の手順 `RELEASE.md`、画面の試作 `prototype/`、古い計画 `archive/`。仕様書 `metagmo_spec.md` は直下。
 - `GEMINI.md`, `RoadMap.md`, `task.md`: 開発計画と日々のタスク管理用ドキュメント。
 
 ## 技術スタック
@@ -22,12 +21,18 @@
 ## 初期セットアップ
 1. 依存関係を一括インストール: `npm install`
 2. テスト: `npm test`（手元の D1 に `apps/worker/migrations/` を当てて実行します。鍵や環境変数は要りません）
-3. Worker を手元で起動: `npm --workspace apps/worker run dev`
+3. 手元の D1 に見本データを入れる: `npm run seed:local`（migration を当ててから、ページ 3 つ・ファクト・タグ・票を入れる。何度流しても同じ姿に戻り、手で足したページには触らない。**本番には流さない**）
+4. Worker を手元で起動: `npm --workspace apps/worker run dev`（書き込みは手元に秘密鍵を置かないので 503。読む側と視界は見本データで確かめられる）
 
 ## 開発時によく使うコマンド
 - テスト: `npm test`
 - 型検査: `npm run typecheck`
 - リント: `npm run lint`（`apps/worker` が対象）
+- 見本データ: `npm run seed:local`
+
+## 公開
+
+本番の D1 の作成・鍵の投入・deploy・公開後に確かめる URL は `docs/RELEASE.md`。人が同席して上から打つ（まだ公開していない）。
 
 ## 一覧APIの検索・並び替え
 

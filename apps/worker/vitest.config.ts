@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
@@ -7,13 +8,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.join(here, "migrations"));
+  // 手元の見本データ（Q-019）。test/seed-local.test.ts が流して、トップに 3 ページ出ることを確かめる。
+  const seedSql = await readFile(path.join(here, "scripts", "seed-local.sql"), "utf8");
 
   return {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, TURNSTILE_SECRET_KEY: "test-secret", IP_HASH_KEY: "test-ip-key" },
+          bindings: { TEST_MIGRATIONS: migrations, TEST_SEED_SQL: seedSql, TURNSTILE_SECRET_KEY: "test-secret", IP_HASH_KEY: "test-ip-key" },
           // Worker の外向きの通信は外へ出さずにここで受ける。Turnstile は "pass" のトークンだけ通す。
           outboundService: async (request: Request) => {
             if (new URL(request.url).hostname !== "challenges.cloudflare.com") {

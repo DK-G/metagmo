@@ -9,7 +9,8 @@
     "dev": "npm --workspace apps/worker run dev",
     "lint": "npm --workspace apps/worker run lint",
     "test": "npm --workspace apps/worker run test",
-    "typecheck": "npm --workspace apps/worker run typecheck"
+    "typecheck": "npm --workspace apps/worker run typecheck",
+    "seed:local": "npm --workspace apps/worker run seed:local"
   },
   "packageManager": "npm@10.8.2"
 }
