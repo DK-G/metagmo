@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "bot-votes": "node scripts/bot-votes.mjs"
+    "bot-votes": "node scripts/bot-votes.mjs",
+    "seed:local": "wrangler d1 migrations apply metagmo --local && wrangler d1 execute metagmo --local --file scripts/seed-local.sql"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.0",
