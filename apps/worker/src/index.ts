@@ -1,3 +1,4 @@
+import { handleAdmin } from "./admin";
 import { handleApi } from "./api";
 import { handleHome } from "./home";
 import { handleFactForm, handleReportForm, handleTagForm, handleVoteForm } from "./form-routes";
@@ -13,6 +14,8 @@ export interface Env {
   IP_HASH_KEY?: string;
   /** Turnstile のサイトキー（秘密でない。`wrangler.jsonc` の vars）。無いとフォームにウィジェットを置かない。 */
   TURNSTILE_SITE_KEY?: string;
+  /** `/admin/*` で Cloudflare Access のヘッダーを要るか（Q-021 の残り）。"0" のときだけ外す（手元とテスト）。本番は "1"。 */
+  ADMIN_REQUIRE_ACCESS?: string;
 }
 
 const safeDecode = (s: string): string | null => {
@@ -34,6 +37,10 @@ export default {
 
     if (url.pathname.startsWith("/api/")) {
       return handleApi(request, env, url.pathname.slice("/api".length));
+    }
+
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      return handleAdmin(request, env, url.pathname);
     }
 
     if (url.pathname === "/") {

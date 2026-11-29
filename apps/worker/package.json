@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --var ADMIN_REQUIRE_ACCESS:0",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

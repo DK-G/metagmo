@@ -129,11 +129,11 @@ export function notFoundResponse(): Response {
 
 const methodNotAllowed = () => new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
 
-/** `/robots.txt`。全体をクロールしてよく、API だけ外す。sitemap の場所を書く。 */
+/** `/robots.txt`。全体をクロールしてよく、API と管理のページ（/admin/）を外す。sitemap の場所を書く。 */
 export function handleRobots(request: Request): Response {
   if (request.method !== "GET") return methodNotAllowed();
   const sitemap = new URL("/sitemap.xml", request.url).toString();
-  const body = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${sitemap}\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: ${sitemap}\n`;
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 

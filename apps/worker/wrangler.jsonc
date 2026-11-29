@@ -8,7 +8,10 @@
   "vars": {
     // Turnstile のサイトキー（秘密でない）。今の値は Cloudflare が公開しているテスト用キー（いつも通る）。
     // 公開前に本番のサイトキーへ差し替える（手順は Q-019 の docs/RELEASE.md）。秘密鍵は `wrangler secret put` で別に入れる。
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    // /admin/* で Cloudflare Access のヘッダー（Cf-Access-Jwt-Assertion）を要る（Q-021 の残り）。本番は "1" のまま。
+    // 手元は `npm run dev` が --var で "0" にし、テストは vitest.config.ts の bindings で "0" にする。
+    "ADMIN_REQUIRE_ACCESS": "1"
   },
   "d1_databases": [
     {

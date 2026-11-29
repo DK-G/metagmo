@@ -81,6 +81,18 @@ npx wrangler deploy
 
 出力の URL（`https://metagmo.<アカウント>.workers.dev`）を控える。
 
+## 5-2. 管理のページ（`/admin/*`）を Cloudflare Access で守る（Q-021 の残り・D-019）
+
+`/admin/reports`（通報で隠れたものを戻す・消す）は、Worker の中に鍵や合言葉を持たない。守りは Cloudflare Access に任せる。**Access のアプリを作る前に deploy すると、`/admin/*` は誰が開いても 403**（`wrangler.jsonc` の `ADMIN_REQUIRE_ACCESS` が `"1"` で、Access が付けるヘッダーが無いため）なので、順番が前後しても開きっぱなしにはならない。
+
+1. Cloudflare のダッシュボード → Zero Trust（初めてならチーム名を決め、無料の枠を選ぶ）→ Access → Applications → Add an application → **Self-hosted**。
+2. Application domain: 5 で出たホスト名（`metagmo.<アカウント>.workers.dev`。独自ドメインを付けたらそれも）、Path: **`admin/*`**。`/admin` そのものも守るなら Path `admin` の行をもう 1 つ足す。
+3. Policy: Action「Allow」、Include「Emails」に **Kira のメール 1 つだけ**。ログインの方法は「One-time PIN」（メールのワンタイムコード）。
+4. 確かめる（ブラウザ）:
+   - 別のブラウザか秘密のウィンドウで `<URL>/admin/reports` → Access のログイン画面が出る（Worker の 403 でなく）。
+   - 許可したメールでコードを受けて入る → 見出し「通報で隠れたもの」と一覧（空なら「隠れているものはありません。」）。
+   - `curl.exe -s -o NUL -w "%{http_code}" <URL>/admin/reports` が `302` か `403`（Access が止めている）。`200` なら 2 の Path が違う。
+
 ## 6. 公開後に確かめる URL
 
 上から開いて、書いた姿になっているかを見る。`<URL>` は 5 で出た URL。
@@ -89,7 +101,7 @@ npx wrangler deploy
 |---|---|
 | `<URL>/` | 見出しと検索欄、「ページはまだありません。」（本番は空から始まる）、右上に「＋ ページを作る」 |
 | `<URL>/about` | メタグモとは・視界の読み方・IP は鍵つきハッシュだけ保存する旨 |
-| `<URL>/robots.txt` | `Disallow: /api/` と sitemap の行。sitemap の URL が本番の URL になっている |
+| `<URL>/robots.txt` | `Disallow: /api/`・`Disallow: /admin/` と sitemap の行。sitemap の URL が本番の URL になっている |
 | `<URL>/sitemap.xml` | `/` と `/about`（ページを作ると `/p/:id` が増える） |
 | `<URL>/new` | タイトル・要約のフォームと Turnstile のウィジェット（ウィジェットに「Testing only, always pass」と出ていないこと＝本番のサイトキーが効いている） |
 | `<URL>/no-such-page` | 見出しつきの 404 の HTML |
@@ -113,9 +125,9 @@ npx wrangler d1 execute metagmo --remote --command "DELETE FROM entities WHERE i
 
 - Worker を前の版へ: `npx wrangler rollback`（版の一覧は `npx wrangler deployments list`）。
 - D1 を時刻で戻す: `npx wrangler d1 time-travel restore metagmo --timestamp <UNIX 秒か RFC3339>`（30 日まで）。
-- 通報で隠れたものを戻す・消すのは README「通報で隠れたものを戻す・消す」の SQL の `--local` を `--remote` に替える。
+- 通報で隠れたものを戻す・消すのは `<URL>/admin/reports`（5-2 の Access を通って入る）。画面が使えない時は README「通報で隠れたものを戻す・消す」の SQL の `--local` を `--remote` に替える。
 
 ## 公開の前に決めること（この手順の外）
 
 - 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。
-- 通報で隠れたものを確かめるページ（Q-021 の残り）は、誰が開けるかが決まっていない。公開直後は 6 の後に README の SQL で行う。
+- 通報で隠れたものを確かめるページ（Q-021 の残り）は `/admin/reports`。開けるのは 5-2 の Access で許可したメール 1 つだけ（D-019）。
