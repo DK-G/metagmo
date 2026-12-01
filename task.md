@@ -1,11 +1,11 @@
 <!-- CURRENT-START -->
-## 現在地（2026-11-25）
+## 現在地（2026-11-29）
 - フェーズ: R1 MVP。土台は Cloudflare Workers＋D1（決定 2026-10-10、`spec.md` §7）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`。
-- main `1e3f293`（11-24・origin へ push 済み）: 書く側の画面がそろった（ページを作る `/new`・ファクト・タグ・👍👎・通報）。読む側は一覧と検索・`/p/:id` の雲・輪郭・帯・全体との差・視界 4 つ（直近・合意・論争・BOT の票）。
+- main `e2930b8`（11-26）: 書く側の画面がそろった（`/new`・ファクト・タグ・👍👎・通報）。読む側は一覧と検索・`/p/:id` の雲・輪郭・帯・全体との差・視界 4 つ。公開の手順書 `docs/RELEASE.md` と見本データ `npm run seed:local`。
 - 書き込みは API と同じ守り（`guard.ts` の `checkWrite`: 流量制限＋Turnstile、IP は `IP_HASH_KEY` の HMAC。鍵が無ければ 503）。通報 3 件で隠す（行は消さない）。
-- 採否待ちの枝: Q-019 公開の手順書 `docs/RELEASE.md` と手元の見本データ `npm run seed:local`（`1125-release-seed`）。
-- 次: Q-021 の残り（隠れたものを確かめるページ。誰が開けるかを決裁で決めてから）→ Q-022 → Q-023。
-- 本番 D1 は未作成・未 deploy。公開は Kira 同席で `docs/RELEASE.md` を上から。
+- 採否待ちの枝: Q-021 の残り `/admin/reports`（隠れたものを戻す・消す。守りは Cloudflare Access、D-019）＝`1129-admin-reports`。
+- 次: Q-022 → Q-023（Q-021 の残りが main に入ってから）。
+- 本番 D1 は未作成・未 deploy。公開は Kira 同席で `docs/RELEASE.md` を上から（Access は 5-2）。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
