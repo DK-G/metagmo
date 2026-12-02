@@ -641,4 +641,66 @@ a {
   font-size: 12px;
   text-align: center;
 }
+
+/* 票の勢いの帯（D-017）。段階ごとのタグの割合を 1 本に積む。視界を押した時は全体の区切りを薄い枠で重ねる。 */
+.vote-momentum {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vote-momentum svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.momentum-rising { fill: var(--green); }
+.momentum-peak { fill: var(--blue); }
+.momentum-revived { fill: var(--orange); }
+.momentum-fading { fill: var(--red); fill-opacity: 0.55; }
+.momentum-few { fill: var(--muted); fill-opacity: 0.3; }
+
+.momentum-all {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  opacity: 0.7;
+}
+
+.vote-momentum figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.momentum-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  margin-bottom: 4px;
+}
+
+.momentum-key::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--key, var(--muted));
+}
+
+.momentum-key-rising { --key: var(--green); }
+.momentum-key-peak { --key: var(--blue); }
+.momentum-key-revived { --key: var(--orange); }
+.momentum-key-fading { --key: color-mix(in srgb, var(--red) 55%, var(--surface)); }
+.momentum-key-few { --key: color-mix(in srgb, var(--muted) 30%, var(--surface)); }
 `;
