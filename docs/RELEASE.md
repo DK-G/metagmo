@@ -2,6 +2,7 @@
 
 > as_of: 2026-11-25（夜の列 Q-019 で作成。**ここに書いた操作は 1 つも実行していない**）
 > 誰が: Kira が同席して、上から順に打つ。外へ出る操作（D1 の作成・鍵の投入・deploy）は取り消せないので、夜の列や無人の実行では行わない。
+> **2026-12-02 に実行済み**（Kira 同席、https://metagmo.com）。手順との違い: 5 の deploy を 3 より先に打った（ホスト名を知るため）、ホスト名は workers.dev でなく独自ドメイン metagmo.com（`wrangler.jsonc` の `routes`、`workers_dev: false`）、鍵 IP_HASH_KEY は `D:\secrets\metagmo\set-ip-hash-key.ps1` で作って入れた。記録は `task.md` の CURRENT。
 > 端末: PowerShell 5.1。コマンドはどれも `apps\worker` で打つ（`cd D:\dev\repos\metagmo\apps\worker`）。
 
 ## 0. 始める前に確かめる

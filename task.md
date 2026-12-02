@@ -1,11 +1,11 @@
 <!-- CURRENT-START -->
-## 現在地（2026-11-29）
+## 現在地（2026-12-02 本番公開）
 - フェーズ: R1 MVP。土台は Cloudflare Workers＋D1（決定 2026-10-10、`spec.md` §7）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`。
-- main `e2930b8`（11-26）: 書く側の画面がそろった（`/new`・ファクト・タグ・👍👎・通報）。読む側は一覧と検索・`/p/:id` の雲・輪郭・帯・全体との差・視界 4 つ。公開の手順書 `docs/RELEASE.md` と見本データ `npm run seed:local`。
-- 書き込みは API と同じ守り（`guard.ts` の `checkWrite`: 流量制限＋Turnstile、IP は `IP_HASH_KEY` の HMAC。鍵が無ければ 503）。通報 3 件で隠す（行は消さない）。
-- 採否待ちの枝: Q-021 の残り `/admin/reports`（隠れたものを戻す・消す。守りは Cloudflare Access、D-019）＝`1129-admin-reports`。
-- 次: Q-022 → Q-023（Q-021 の残りが main に入ってから）。
-- 本番 D1 は未作成・未 deploy。公開は Kira 同席で `docs/RELEASE.md` を上から（Access は 5-2）。
+- **12-02 に https://metagmo.com で初公開**（Kira 同席、`docs/RELEASE.md` を上から）。ドメインは Kira が Cloudflare で購入、Worker の独自ドメインにつなぎ workers.dev は閉じた。Worker 版 82127f87、本番 D1 `metagmo`（APAC、migration 0001〜0005）。
+- 守り: Turnstile ウィジェット「metagmo」（metagmo.com・マネージド）、秘密鍵 2 つは `wrangler secret`（IP_HASH_KEY の控えは `D:\secrets\metagmo\`）。`/admin`・`/admin/*` は Access アプリ「metagmo.com」＋ポリシー「metagmo-admin」（Kira のメール 1 つ）。
+- 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
+- main: Q-021 の残り `/admin/reports` まで統合済み（e1d3175）＋公開の設定 4 コミット。
+- 次: Q-022 → Q-023。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
