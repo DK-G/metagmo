@@ -118,7 +118,7 @@ describe("タグを足すフォーム（POST /p/:id/tags）", () => {
     const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
     expect(html).toContain(`<form class="tag-form" id="tag-form" method="post" action="/p/${id}/tags">`);
     expect(html).toContain('name="tag_text" maxlength="64"');
-    expect(html).toContain('class="cf-turnstile" data-sitekey="1x00000000000000000000AA"');
+    expect(html).toContain(`class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY}"`);
     expect(html).toContain("challenges.cloudflare.com/turnstile/v0/api.js");
   });
 

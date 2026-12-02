@@ -42,7 +42,7 @@ npx wrangler d1 execute metagmo --remote --command "SELECT name FROM sqlite_mast
 
 1. Cloudflare のダッシュボード → Turnstile → ウィジェットを足す。ホスト名は公開する名前（`metagmo.<アカウント>.workers.dev`、独自ドメインを付けるならそれも）。種類は「マネージド」。
 2. 出てきた**サイトキー**（秘密でない）を `wrangler.jsonc` の `vars.TURNSTILE_SITE_KEY`（今は公開のテスト用キー `1x00000000000000000000AA`）へ書き換えて commit する。
-   - テスト（`vitest.config.ts`）はこの値を見ずに Turnstile の代役で通るので、書き換えても `npm test` は通る。書き換えた後に一度 `npm test` を打って確かめる。
+   - テストはこの値を env から読んで比べ、Turnstile の検証は代役で通るので、書き換えても `npm test` は通る（2026-12-02 に `tag-form.test.ts` の直書きを直した）。書き換えた後に一度 `npm test` を打って確かめる。
 3. **秘密鍵**は次の 4 で入れる。ファイルにもリポジトリにも書かない。控えを残すなら `D:\secrets\metagmo\`（`D:\dev` の外）に置く。
 
 ## 4. 鍵を 2 つ入れる

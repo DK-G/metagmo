@@ -11,9 +11,9 @@
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
-    // Turnstile のサイトキー（秘密でない）。今の値は Cloudflare が公開しているテスト用キー（いつも通る）。
-    // 公開前に本番のサイトキーへ差し替える（手順は Q-019 の docs/RELEASE.md）。秘密鍵は `wrangler secret put` で別に入れる。
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    // Turnstile のサイトキー（秘密でない）。本番のウィジェット「metagmo」（ホスト名 metagmo.com、2026-12-02 作成）。
+    // テストは env から読むので値を替えても通る。秘密鍵は `wrangler secret put` で別に入れる。
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGceB_ZgDY-8cYmU",
     // /admin/* で Cloudflare Access のヘッダー（Cf-Access-Jwt-Assertion）を要る（Q-021 の残り）。本番は "1" のまま。
     // 手元は `npm run dev` が --var で "0" にし、テストは vitest.config.ts の bindings で "0" にする。
     "ADMIN_REQUIRE_ACCESS": "1"
