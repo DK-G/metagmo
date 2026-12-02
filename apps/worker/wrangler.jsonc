@@ -5,6 +5,11 @@
   // テストが起動する最新の日付（2026-10-11 実測。2026-10-11 は同梱の workerd が未対応で起動しない）。上げる時は npm test で確かめる。
   "compatibility_date": "2026-10-10",
   "compatibility_flags": ["nodejs_compat"],
+  // 公開は独自ドメインだけ（2026-12-02 Kira が metagmo.com を Cloudflare で購入）。
+  // workers.dev の URL はアカウント名が出るので閉じる。
+  "routes": [{ "pattern": "metagmo.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     // Turnstile のサイトキー（秘密でない）。今の値は Cloudflare が公開しているテスト用キー（いつも通る）。
     // 公開前に本番のサイトキーへ差し替える（手順は Q-019 の docs/RELEASE.md）。秘密鍵は `wrangler secret put` で別に入れる。
@@ -17,8 +22,7 @@
     {
       "binding": "DB",
       "database_name": "metagmo",
-      // 本番の D1 をまだ作っていないので仮の値。公開前に `wrangler d1 create metagmo` の値へ差し替える。
-      // 手元の開発とテストはこの値のままで動く。
+      // 本番の D1（2026-12-02 作成・APAC）。手元の開発とテストはこの値を見ない。
       "database_id": "b0954f66-c5c4-45ab-af1c-74e5f0786f2e",
       "migrations_dir": "migrations"
     }
