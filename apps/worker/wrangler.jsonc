@@ -19,7 +19,7 @@
       "database_name": "metagmo",
       // 本番の D1 をまだ作っていないので仮の値。公開前に `wrangler d1 create metagmo` の値へ差し替える。
       // 手元の開発とテストはこの値のままで動く。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b0954f66-c5c4-45ab-af1c-74e5f0786f2e",
       "migrations_dir": "migrations"
     }
   ]
