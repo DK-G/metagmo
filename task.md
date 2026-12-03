@@ -4,8 +4,8 @@
 - **12-02 に https://metagmo.com で初公開**（Kira 同席、`docs/RELEASE.md` を上から）。ドメインは Kira が Cloudflare で購入、Worker の独自ドメインにつなぎ workers.dev は閉じた。Worker 版 82127f87、本番 D1 `metagmo`（APAC、migration 0001〜0005）。
 - 守り: Turnstile ウィジェット「metagmo」（metagmo.com・マネージド）、秘密鍵 2 つは `wrangler secret`（IP_HASH_KEY の控えは `D:\secrets\metagmo\`）。`/admin`・`/admin/*` は Access アプリ「metagmo.com」＋ポリシー「metagmo-admin」（Kira のメール 1 つ）。
 - 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
-- main: Q-021 の残り `/admin/reports` まで統合済み（e1d3175）＋公開の設定 4 コミット。
-- 次: Q-022 → Q-023。
+- main: 12-04 に Q-022 票の勢いの帯（D-017、`src/momentum.ts`）を統合（Kira「採用して統合」）。本番は未公開（公開済みは Q-021 まで）。
+- 次: Q-023 票の漏斗図。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
