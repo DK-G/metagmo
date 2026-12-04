@@ -5,7 +5,7 @@
 - 守り: Turnstile ウィジェット「metagmo」（metagmo.com・マネージド）、秘密鍵 2 つは `wrangler secret`（IP_HASH_KEY の控えは `D:\secrets\metagmo\`）。`/admin`・`/admin/*` は Access アプリ「metagmo.com」＋ポリシー「metagmo-admin」（Kira のメール 1 つ）。
 - 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
 - main: 12-04 に Q-022 票の勢いの帯（D-017、`src/momentum.ts`）を統合（Kira「採用して統合」）。同日本番公開（Worker 77723cfe。本番にページが無く帯は未目視、`/about` の新文言で版を確認）。
-- 次: Q-023 票の漏斗図。
+- 次: Q-023 票の漏斗図（D-018、`src/funnel.ts`）は枝 `agent/metagmo/1204-funnel` で採否待ち。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
