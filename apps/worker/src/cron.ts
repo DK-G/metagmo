@@ -5,6 +5,7 @@
 // どれかが欠けていれば何もせず、話は次の日にもう一度対象になる。
 
 import type { Env } from "./index";
+import { purgeOldViews } from "./related";
 import { ingestFeed, listSources, listWorks, type MangaEpisode, type MangaSource } from "./manga";
 import {
   claudeClassifier,
@@ -45,10 +46,17 @@ export interface DailyReport {
   feedErrors: string[];
   imported: number;
   skipped: string[];
+  /** 消した古い閲覧の記録の行数（Q-024。90 日より前）。 */
+  viewsPurged: number;
 }
 
 export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<DailyReport> {
-  const report: DailyReport = { created: 0, feedErrors: [], imported: 0, skipped: [] };
+  const report: DailyReport = { created: 0, feedErrors: [], imported: 0, skipped: [], viewsPurged: 0 };
+  try {
+    report.viewsPurged = await purgeOldViews(env, now);
+  } catch (e) {
+    report.skipped.push(`閲覧の記録の掃除: ${e instanceof Error ? e.message : String(e)}`);
+  }
   const sources = new Map((await listSources(env)).map((s) => [s.id, s]));
 
   for (const work of await listWorks(env)) {
