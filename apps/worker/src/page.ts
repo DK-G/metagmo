@@ -37,6 +37,9 @@ import {
 } from "./write-forms";
 import { notHidden } from "./reports";
 import { NEW_PAGE_LINK, notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { escapeHtml } from "./escape";
+import { getEpisodeByEntity, getWork, listImports, episodePath } from "./manga";
+import { MANGA_CSS, renderBuyLinks, renderEpisodeLead } from "./manga-lead";
 
 interface EntityRow {
   id: string;
@@ -52,8 +55,7 @@ interface FactRow {
   created_at: string;
 }
 
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
+export { escapeHtml };
 
 /** ワードクラウドの語の大きさ（px）。総票数（up + down）を最大値で割って 18〜56 に写す（D-012）。 */
 export function wordSize(total: number, maxTotal: number): number {
@@ -176,6 +178,15 @@ ${body}
 </details>`;
 }
 
+/** 漫画の話のページ（D-021）など、/p/:id の形に足す物。 */
+export interface PageExtra {
+  /** 検索に載せない（本家の感想の票が入るまでの話のページ）。 */
+  noindex?: boolean;
+  /** 見出しの下、ファクトとタグの上に置く HTML。 */
+  lead?: string;
+  css?: string;
+}
+
 /**
  * pageUrl は canonical に使う（視界の値を付けない）。path は視界ボタンのリンク先。
  * allTags は視界ボタンが押されている時の全体のタグ（輪郭を薄く重ねる用）。未押しなら null で、tags が全体。
@@ -196,6 +207,7 @@ export function renderEntityPage(
   factReportButton: ((fact: FactRow) => string) | null = null,
   statusNote = "",
   momentum = "",
+  extra: PageExtra = {},
 ): string {
   const title = escapeHtml(entity.title);
   const summary = escapeHtml(entity.summary);
@@ -208,13 +220,14 @@ export function renderEntityPage(
 <title>${title} | メタグモ</title>
 <meta name="description" content="${summary}">
 <link rel="canonical" href="${url}">
+${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="メタグモ">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}</style>
+<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${extra.css ?? ""}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -229,7 +242,7 @@ ${NEW_PAGE_LINK}
 <div><strong>${tags.length}</strong><span>Tags</span></div>
 </div>
 </section>
-${statusNote}<section class="content-grid">
+${extra.lead ?? ""}${statusNote}<section class="content-grid">
 <aside class="facts-panel">
 <div class="section-title"><h2>Facts</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
 <div class="facts-list">
@@ -273,6 +286,15 @@ export async function handlePage(request: Request, env: Env, id: string): Promis
   if (request.method !== "GET") {
     return new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
   }
+  // 漫画の話のページは /manga/<作品>/<話> が正の URL。フォームの送信後の 303 もここを通って移る。
+  const episode = await getEpisodeByEntity(env, id);
+  if (episode) {
+    const search = new URL(request.url).search;
+    return new Response(null, {
+      status: 301,
+      headers: { Location: `${episodePath(episode.work_id, episode.source_episode_id)}${search}` },
+    });
+  }
   return pageResponse(request, env, id);
 }
 
@@ -303,7 +325,8 @@ export async function pageResponse(
     listVoteTimes(env.DB, id),
   ]);
   const diff = allTags === null ? null : diffTagShares(allTags, tags, { standardize: shouldStandardizeDiff(parsed.view) });
-  const path = `/p/${encodeURIComponent(id)}`;
+  const manga = await mangaExtra(env, id);
+  const path = manga?.path ?? `/p/${encodeURIComponent(id)}`;
   const pageUrl = new URL(path, request.url).toString();
   const isFact = notice?.form === "fact";
   const tagForm = renderTagForm(id, env.TURNSTILE_SITE_KEY, isFact ? null : notice);
@@ -317,8 +340,30 @@ export async function pageResponse(
     renderEntityPage(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
       voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported,
-      momentumFor(voteTimes, tags, allTags, parsed.view, now),
+      momentumFor(voteTimes, tags, allTags, parsed.view, now), manga?.extra,
     ),
     status,
   );
+}
+
+/** 漫画の話のページなら、正の URL と上の帯。本家の感想の票が入るまでは検索に載せない。 */
+async function mangaExtra(env: Env, entityId: string): Promise<{ path: string; extra: PageExtra } | null> {
+  const episode = await getEpisodeByEntity(env, entityId);
+  if (!episode) return null;
+  const work = await getWork(env, episode.work_id);
+  if (!work) return null;
+  const [imports, source] = await Promise.all([
+    listImports(env, entityId),
+    env.DB.prepare("SELECT name, comments_enabled FROM manga_sources WHERE id = ?")
+      .bind(work.source_id)
+      .first<{ name: string; comments_enabled: number }>(),
+  ]);
+  return {
+    path: episodePath(work.id, episode.source_episode_id),
+    extra: {
+      noindex: imports.length === 0,
+      lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
+      css: MANGA_CSS,
+    },
+  };
 }

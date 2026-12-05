@@ -128,6 +128,46 @@ npx wrangler d1 execute metagmo --remote --command "DELETE FROM entities WHERE i
 - D1 を時刻で戻す: `npx wrangler d1 time-travel restore metagmo --timestamp <UNIX 秒か RFC3339>`（30 日まで）。
 - 通報で隠れたものを戻す・消すのは `<URL>/admin/reports`（5-2 の Access を通って入る）。画面が使えない時は README「通報で隠れたものを戻す・消す」の SQL の `--local` を `--remote` に替える。
 
+## 8. 漫画の区画を出す（D-021・2026-12-05 追加）
+
+Kira 決定（12-05）: マガポケのコメントは取らずに出す（取得元 `mgpk` の `comments_enabled` は 0 のまま、`src/cron.ts` の `FETCHERS` は空）。apps/worker で打つ。
+
+```powershell
+npx wrangler d1 migrations apply metagmo --remote
+```
+
+0006 だけが当たる（0001〜0005 は 12-02 に当て済み）。続けて、取得元と 10 作品を入れる（`INSERT OR IGNORE` なので二度打っても同じ）:
+
+```powershell
+npx wrangler d1 execute metagmo --remote --file scripts/manga-works.sql
+```
+
+単行本のボタンを出すなら紹介 ID を鍵として入れる（Amazon のストア ID は持ち主の名前を含むのでリポジトリに書かない。入れない間はボタンが出ないだけ）:
+
+```powershell
+npx wrangler secret put AMAZON_ASSOCIATE_TAG
+```
+
+```powershell
+npx wrangler secret put RAKUTEN_AFFILIATE_ID
+```
+
+`ANTHROPIC_API_KEY` は、コメントを取らない間は要らない。あとは 5 の `npx wrangler deploy`。出力の `schedule: 0 16 * * *` で Cron が付いたことを見る。
+
+公開後に見る:
+
+| URL | 見えるはずの姿 |
+|---|---|
+| `/manga` | 見出し「漫画」、「新しい話」と「作品」（10 作品）。話は最初の 01:00（日本時間）の実行の後に出る（それまでは空） |
+| `/manga/mgpk-01524` | 作品の見出しと話の一覧、マガポケの作品ページへのリンク |
+| `/manga/<作品>/<話>` | 公開日のファクト、固定の 10 個のタグ、「今の票は、このサイトで入った分だけです。」、`noindex` |
+| `/admin/manga` | Access を通って、マガポケ（mgpk）が「本家の感想: 止めている」 |
+| `/sitemap.xml` | `/manga` と作品のページ（話のページは本家の票が入るまで載らない） |
+
+最初の 01:00 の後、`npx wrangler tail` を開いておくか、翌朝に Cloudflare のダッシュボードの Worker の「Cron イベント」で成功を見る。手元での同じ確認は `npx wrangler dev --test-scheduled` と `/__scheduled?cron=0+16+*+*+*`。
+
+戻すとき: 区画ごと消すなら `/admin/manga` の「話のページごと全部消す」（取得元の行は止めた印として残る）。Worker は 7 の rollback（0006 の表は残っても前の版は読まない）。
+
 ## 公開の前に決めること（この手順の外）
 
 - 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。
