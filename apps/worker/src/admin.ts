@@ -9,6 +9,7 @@ import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { HIDE_THRESHOLD, type ReportTarget } from "./reports";
 import { SITE_CSS } from "./site-pages";
+import { listSourceStats, purgeSourceAll, purgeSourceVotes, renderMangaAdmin, setCommentsEnabled } from "./manga-admin";
 
 export interface HiddenItem {
   type: ReportTarget;
@@ -163,6 +164,29 @@ export async function handleAdmin(request: Request, env: Env, pathname: string):
     else await deleteTarget(env, type, m[2]);
     const done = action[1] === "clear" ? "cleared" : "deleted";
     return new Response(null, { status: 303, headers: { Location: `/admin/reports?done=${done}` } });
+  }
+
+  if (path === "/admin/manga") {
+    if (request.method !== "GET") return text("method not allowed", 405, { Allow: "GET" });
+    const done = new URL(request.url).searchParams.get("done");
+    return html(renderMangaAdmin(await listSourceStats(env), done, ADMIN_CSS));
+  }
+
+  const manga = /^\/admin\/manga\/(enable|disable|purge-votes|purge-all)$/.exec(path);
+  if (manga) {
+    if (request.method !== "POST") return text("method not allowed", 405, { Allow: "POST" });
+    if (!sameOrigin(request)) return text("forbidden", 403);
+    const form = await request.formData().catch(() => null);
+    const raw = form?.get("source");
+    const sourceId = typeof raw === "string" ? raw : "";
+    const exists = await env.DB.prepare("SELECT 1 AS x FROM manga_sources WHERE id = ?").bind(sourceId).first();
+    if (!exists) return text("bad request", 400);
+    const op = manga[1];
+    if (op === "enable" || op === "disable") await setCommentsEnabled(env, sourceId, op === "enable");
+    else if (op === "purge-votes") await purgeSourceVotes(env, sourceId);
+    else await purgeSourceAll(env, sourceId);
+    const done = op === "enable" ? "enabled" : op === "disable" ? "disabled" : op;
+    return new Response(null, { status: 303, headers: { Location: `/admin/manga?done=${done}` } });
   }
 
   return text("not found", 404);

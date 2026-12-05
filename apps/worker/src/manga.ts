@@ -1,0 +1,257 @@
+// 漫画の区画（D-021）の表まわり: 公式 RSS から話のページを作る・話と作品を引く・出どころを引く。
+// 画面は manga-pages.ts、感想の分類は manga-comments.ts、毎日の流れは cron.ts。
+
+import type { Env } from "./index";
+
+/** 話のページに最初から置くタグ。話をまたいで同じ、小さな固定の語彙（本家の感想もこの中へ分ける）。 */
+export const TAG_VOCAB = [
+  "神回",
+  "熱い展開",
+  "泣ける",
+  "笑える",
+  "尊い",
+  "意外な展開",
+  "不穏",
+  "作画がすごい",
+  "次が気になる",
+  "展開が遅い",
+] as const;
+export type VocabTag = (typeof TAG_VOCAB)[number];
+
+/** 公開から何日の間に RSS で見つけた話をページにするか。毎日回すので、取りこぼしの分だけ少し長めにする。 */
+export const NEW_EPISODE_WINDOW_DAYS = 8;
+/** 公開から何日後に本家の感想を読むか（Kira 決定 12-05: 一週間後）。 */
+export const COMMENTS_DELAY_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface MangaSource {
+  id: string;
+  name: string;
+  site_url: string;
+  terms_url: string;
+  terms_marker: string;
+  comments_enabled: number;
+  stopped_reason: string | null;
+}
+
+export interface MangaWork {
+  id: string;
+  source_id: string;
+  source_title_id: string;
+  title: string;
+  author: string | null;
+  title_url: string;
+  feed_url: string;
+}
+
+export interface MangaEpisode {
+  entity_id: string;
+  work_id: string;
+  source_episode_id: string;
+  title: string;
+  episode_url: string;
+  published_at: string;
+  comments_due_at: string;
+  comments_done_at: string | null;
+}
+
+export interface FeedItem {
+  title: string;
+  link: string;
+  guid: string;
+  publishedAt: string;
+  author: string | null;
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function decodeXml(s: string): string {
+  const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(s);
+  if (cdata) return cdata[1].trim();
+  return s
+    .replace(/&(amp|lt|gt|quot|apos);/g, (_, k: string) => XML_ENTITIES[k])
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .trim();
+}
+
+const field = (block: string, name: string): string | null => {
+  const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(block);
+  return m ? decodeXml(m[1]) : null;
+};
+
+/**
+ * RSS 2.0 の item を読む（マガポケの作品ごとの feed.xml の形）。
+ * 欠けている item（題・リンク・guid・日時のどれか）と、日時が読めない item は飛ばす。
+ */
+export function parseFeed(xml: string): FeedItem[] {
+  const items: FeedItem[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const block = m[1];
+    const title = field(block, "title");
+    const link = field(block, "link");
+    const guid = field(block, "guid");
+    const pub = field(block, "pubDate");
+    if (!title || !link || !guid || !pub) continue;
+    const time = Date.parse(pub);
+    if (Number.isNaN(time)) continue;
+    items.push({ title, link, guid, publishedAt: new Date(time).toISOString(), author: field(block, "author") });
+  }
+  return items;
+}
+
+/** 話でない item（単行本の宣伝話・休載のお知らせ。2026-12-05 に本物の RSS で両方を見た）か。 */
+export const isPromoItem = (item: FeedItem) => /宣伝|休載|お知らせ/.test(item.title);
+
+/** 日本時間の日付（2026年12月3日）。 */
+export function jstDate(iso: string): string {
+  const d = new Date(Date.parse(iso) + 9 * 60 * 60 * 1000);
+  return `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
+}
+
+export const episodePath = (workId: string, episodeId: string) =>
+  `/manga/${encodeURIComponent(workId)}/${encodeURIComponent(episodeId)}`;
+export const workPath = (workId: string) => `/manga/${encodeURIComponent(workId)}`;
+
+/** 話のページの entities.id。取得元と話の番号から決める（同じ話を二度作らない）。 */
+export const episodeEntityId = (work: MangaWork, item: FeedItem) => `${work.source_id}-${item.guid}`;
+
+/**
+ * 1 話分のページを作る（entities・公式のファクト・固定の語彙のタグ・manga_episodes）。
+ * 既にあれば何もしない（false）。
+ */
+export async function createEpisode(env: Env, source: MangaSource, work: MangaWork, item: FeedItem): Promise<boolean> {
+  const entityId = episodeEntityId(work, item);
+  const exists = await env.DB.prepare("SELECT 1 AS x FROM manga_episodes WHERE work_id = ? AND source_episode_id = ?")
+    .bind(work.id, item.guid)
+    .first();
+  if (exists) return false;
+  const author = work.author ?? item.author;
+  const day = jstDate(item.publishedAt);
+  const title = `${work.title} ${item.title}`;
+  const summary = `${work.title}${author ? `（${author}）` : ""}の${item.title}。${source.name}で${day}に公開。`;
+  const due = new Date(Date.parse(item.publishedAt) + COMMENTS_DELAY_DAYS * DAY_MS).toISOString();
+  const stmts = [
+    env.DB.prepare("INSERT INTO entities (id, title, summary) VALUES (?, ?, ?)").bind(entityId, title, summary),
+    env.DB.prepare(
+      "INSERT INTO facts (id, entity_id, content, source_url, source_type, status) VALUES (?, ?, ?, ?, '公式', 'approved')",
+    ).bind(crypto.randomUUID(), entityId, `${source.name}で${day}に公開された。`, item.link),
+    ...TAG_VOCAB.map((tag) =>
+      env.DB.prepare("INSERT INTO tags (id, entity_id, tag_text) VALUES (?, ?, ?)").bind(crypto.randomUUID(), entityId, tag),
+    ),
+    env.DB.prepare(
+      `INSERT INTO manga_episodes (entity_id, work_id, source_episode_id, title, episode_url, published_at, comments_due_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(entityId, work.id, item.guid, item.title, item.link, item.publishedAt, due),
+    env.DB.prepare(
+      "INSERT INTO history (id, action, target_type, target_id, details) VALUES (?, 'create', 'entity', ?, ?)",
+    ).bind(crypto.randomUUID(), entityId, JSON.stringify({ by: "manga-feed", source: source.id, url: item.link })),
+  ];
+  if (work.author === null && item.author) {
+    stmts.push(env.DB.prepare("UPDATE manga_works SET author = ? WHERE id = ?").bind(item.author, work.id));
+  }
+  await env.DB.batch(stmts);
+  return true;
+}
+
+/**
+ * RSS の中身から、公開して間もない話のページを作る。作った数を返す。
+ * 古い話は作らない（初回に過去の全話を作らないため）。宣伝の item も作らない。
+ */
+export async function ingestFeed(env: Env, source: MangaSource, work: MangaWork, xml: string, now: Date): Promise<number> {
+  const since = now.getTime() - NEW_EPISODE_WINDOW_DAYS * DAY_MS;
+  let created = 0;
+  for (const item of parseFeed(xml)) {
+    const t = Date.parse(item.publishedAt);
+    if (t < since || t > now.getTime() || isPromoItem(item)) continue;
+    if (await createEpisode(env, source, work, item)) created++;
+  }
+  return created;
+}
+
+export async function listSources(env: Env): Promise<MangaSource[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT id, name, site_url, terms_url, terms_marker, comments_enabled, stopped_reason FROM manga_sources ORDER BY id",
+  ).all<MangaSource>();
+  return results;
+}
+
+export async function listWorks(env: Env): Promise<MangaWork[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works ORDER BY created_at, id",
+  ).all<MangaWork>();
+  return results;
+}
+
+export async function getWork(env: Env, id: string): Promise<MangaWork | null> {
+  return env.DB.prepare(
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works WHERE id = ?",
+  )
+    .bind(id)
+    .first<MangaWork>();
+}
+
+const EPISODE_COLS =
+  "entity_id, work_id, source_episode_id, title, episode_url, published_at, comments_due_at, comments_done_at";
+
+export async function getEpisodeByEntity(env: Env, entityId: string): Promise<MangaEpisode | null> {
+  return env.DB.prepare(`SELECT ${EPISODE_COLS} FROM manga_episodes WHERE entity_id = ?`)
+    .bind(entityId)
+    .first<MangaEpisode>();
+}
+
+export async function getEpisode(env: Env, workId: string, episodeId: string): Promise<MangaEpisode | null> {
+  return env.DB.prepare(`SELECT ${EPISODE_COLS} FROM manga_episodes WHERE work_id = ? AND source_episode_id = ?`)
+    .bind(workId, episodeId)
+    .first<MangaEpisode>();
+}
+
+export async function listEpisodes(env: Env, workId: string): Promise<MangaEpisode[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${EPISODE_COLS} FROM manga_episodes WHERE work_id = ? ORDER BY published_at DESC, source_episode_id DESC`,
+  )
+    .bind(workId)
+    .all<MangaEpisode>();
+  return results;
+}
+
+export interface RecentEpisode extends MangaEpisode {
+  work_title: string;
+}
+
+export async function listRecentEpisodes(env: Env, limit: number): Promise<RecentEpisode[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title
+       FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
+      ORDER BY e.published_at DESC, e.entity_id LIMIT ?`,
+  )
+    .bind(limit)
+    .all<RecentEpisode>();
+  return results;
+}
+
+export interface VoteImport {
+  id: string;
+  source_id: string;
+  source_name: string;
+  source_url: string;
+  method: string;
+  model: string;
+  sample_size: number;
+  total_comments: number | null;
+  votes: number;
+  fetched_at: string;
+}
+
+export async function listImports(env: Env, entityId: string): Promise<VoteImport[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT i.id, i.source_id, s.name AS source_name, i.source_url, i.method, i.model, i.sample_size,
+            i.total_comments, i.votes, i.fetched_at
+       FROM vote_imports i JOIN manga_sources s ON s.id = i.source_id
+      WHERE i.entity_id = ? ORDER BY i.fetched_at`,
+  )
+    .bind(entityId)
+    .all<VoteImport>();
+  return results;
+}

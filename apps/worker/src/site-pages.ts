@@ -4,6 +4,7 @@
 import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
+import { episodePath, workPath } from "./manga";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
@@ -142,19 +143,30 @@ const xmlEscape = (s: string) => escapeHtml(s).replace(/&#39;/g, "&apos;");
 /** `/sitemap.xml`。トップ・/about と、全ページの `/p/:id`（新しい順、全体で上限 5 万件）。 */
 export async function handleSitemap(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
-  const fixed = ["/", "/about"];
+  const fixed: string[] = ["/", "/about"];
+  // 漫画の話のページは /manga/<作品>/<話> の形で、本家の感想の票が入った話だけ載せる（それまでは noindex）。
+  // /manga と作品のページも載せる。
+  const { results: works } = await env.DB.prepare("SELECT id FROM manga_works ORDER BY id").all<{ id: string }>();
+  if (works.length > 0) fixed.push("/manga", ...works.map((w) => workPath(w.id)));
   const { results } = await env.DB.prepare(
-    "SELECT id, created_at FROM entities ORDER BY created_at DESC, id LIMIT ?",
+    `SELECT e.id, e.created_at, m.work_id, m.source_episode_id
+       FROM entities e LEFT JOIN manga_episodes m ON m.entity_id = e.id
+      WHERE m.entity_id IS NULL OR EXISTS (SELECT 1 FROM vote_imports i WHERE i.entity_id = e.id)
+      ORDER BY e.created_at DESC, e.id LIMIT ?`,
   )
     .bind(SITEMAP_LIMIT - fixed.length)
-    .all<{ id: string; created_at: string }>();
+    .all<{ id: string; created_at: string; work_id: string | null; source_episode_id: string | null }>();
   const loc = (path: string) => xmlEscape(new URL(path, request.url).toString());
   const urls = [
     ...fixed.map((p) => `<url><loc>${loc(p)}</loc></url>`),
     ...results.map((r) => {
       const day = /^\d{4}-\d{2}-\d{2}/.exec(r.created_at)?.[0];
       const lastmod = day ? `<lastmod>${day}</lastmod>` : "";
-      return `<url><loc>${loc(`/p/${encodeURIComponent(r.id)}`)}</loc>${lastmod}</url>`;
+      const path =
+        r.work_id !== null && r.source_episode_id !== null
+          ? episodePath(r.work_id, r.source_episode_id)
+          : `/p/${encodeURIComponent(r.id)}`;
+      return `<url><loc>${loc(path)}</loc>${lastmod}</url>`;
     }),
   ];
   const body = `<?xml version="1.0" encoding="UTF-8"?>
@@ -186,7 +198,15 @@ const ABOUT_BODY = `<h2>メタグモとは</h2>
 
 <h2>接続元の記録について</h2>
 <p>投票の重複と、短い時間に大量の書き込みが来るのを防ぐため、書き込みのたびに接続元の IP アドレスを使います。保存するのは、秘密の鍵を使って IP アドレスから作った置き換えの値（鍵つきのハッシュ）だけで、IP アドレスそのものは保存しません。置き換えの値から元の IP アドレスを読み戻すことはできず、同じ接続元かどうかを見分けるためだけに使います。</p>
-<p>あわせて、機械による書き込みを防ぐために Cloudflare Turnstile の確認を使います。</p>`;
+<p>あわせて、機械による書き込みを防ぐために Cloudflare Turnstile の確認を使います。</p>
+
+<h2>漫画のページと本家の感想の票</h2>
+<p>漫画の話のページは、配信サイトの公式の更新情報（RSS）から運営が毎日作ります。公開日などはファクトとして公式のリンクを付けて置き、タグは話をまたいで同じ語を使います。</p>
+<p>公開から一週間たった話には、配信サイトに寄せられたコメントの一部（いいねの多い順の上位）を AI がこのタグに分け、<strong>BOT の票</strong>として入れることがあります。1 コメントは最大 1 票で、票の数を増やすことはしません。どのタグにも当たらないコメントは数えません。コメントの本文は保存も表示もしません。どこから・いつ・何件読んだかは各ページに載せ、元のコメント欄へリンクします。視界の「BOT の票」を「除く」にすると、このサイトで人が入れた票だけで見られます。配信サイトから求めがあれば、その取得元の票はまとめて消します。</p>
+<h2 id="views">閲覧の記録と「ほかの人はこんなページも見ています」</h2>
+<p>ページの下の「ほかの人はこんなページも見ています」を出すため、ページが開かれるたびに、日付・ページ・その日だけ使う置き換えの値を記録します。置き換えの値は、接続元の IP アドレスと日付から秘密の鍵で作ったもので、IP アドレスそのものは保存しません。日が変わると同じ接続元でも別の値になるので、日をまたいで同じ人を追うことはできません。cookie は使いません。検索サイトなどの自動の訪問は記録しません。</p>
+<p>同じ日に同じ置き換えの値で開かれたページどうしを組にして数え、30 日の間に 3 人以上（日が違えば別に数えます）が見た組だけを出します。記録は 90 日で消します。</p>
+<p>単行本のリンクには広告（PR）があり、そこから買われると紹介料が入ることがあります。Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。</p>`;
 
 /** `/about`。メタグモとは何か、ファクトとタグの違い、視界の読み方、接続元の記録（D-010）。 */
 export function handleAbout(request: Request): Response {
