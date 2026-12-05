@@ -154,10 +154,22 @@ describe("話のページ・作品のページ・/manga", () => {
     const body = await res.text();
     expect(body).toContain(`<link rel="canonical" href="${BASE}/manga/${work}/910001">`);
     expect(body).toContain('<meta name="robots" content="noindex">');
-    expect(body).toContain("本家の感想の票は、公開から一週間後（2026年12月10日ごろ）に入ります。");
+    // 取得元の感想の取り込みを止めている間は、一週間後の約束を出さない。
+    expect(body).not.toContain("一週間後");
+    expect(body).toContain("今の票は、このサイトで入った分だけです。");
     expect(body).toContain(`href="/manga/${work}"`);
     expect(body).toContain("マガポケでこの話を読む");
     expect(body).toContain("神回");
+  });
+
+  it("感想の取り込みが動いている取得元なら、一週間後に入ることを出す", async () => {
+    const ids = await setup({ comments: true });
+    const { fn } = fakeFetch({
+      [`https://feed.example/${ids.work}.xml`]: feed(item("910002", "【第2話】つづき", "Thu, 03 Dec 2026 00:00:00 +0900")),
+    });
+    await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
+    const body = await (await SELF.fetch(`${BASE}/manga/${ids.work}/910002`)).text();
+    expect(body).toContain("本家の感想の票は、公開から一週間後（2026年12月10日ごろ）に入ります。");
   });
 
   it("/p/:id は /manga/<作品>/<話> へ 301 で移り、視界の値を持っていく", async () => {

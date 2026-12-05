@@ -30,11 +30,23 @@ export function describeImport(imp: VoteImport, episodeUrl: string): string {
   return `<p class="manga-source">本家の感想: ${escapeHtml(imp.source_name)}の${method}${total}を、AI（${escapeHtml(imp.model)}）がこのページのタグに分け、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}取得）。1 コメント = 最大 1 票で、どれにも当たらないコメントは数えていません。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
 }
 
-export function renderEpisodeLead(work: MangaWork, episode: MangaEpisode, imports: VoteImport[], sourceName: string): string {
+/**
+ * commentsEnabled: 取得元の本家の感想の取り込みが動いているか（manga_sources.comments_enabled）。
+ * 止めている間は「一週間後に入ります」と約束しない（2026-12-05 Kira「コメント無しで出す」）。
+ */
+export function renderEpisodeLead(
+  work: MangaWork,
+  episode: MangaEpisode,
+  imports: VoteImport[],
+  sourceName: string,
+  commentsEnabled: boolean,
+): string {
   const due = jstDate(episode.comments_due_at);
   const provenance =
     imports.length === 0
-      ? `<p class="manga-source">本家の感想の票は、公開から一週間後（${due}ごろ）に入ります。今の票はこのサイトで入った分だけです。</p>`
+      ? commentsEnabled
+        ? `<p class="manga-source">本家の感想の票は、公開から一週間後（${due}ごろ）に入ります。今の票はこのサイトで入った分だけです。</p>`
+        : `<p class="manga-source">今の票は、このサイトで入った分だけです。</p>`
       : `${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
 <p class="manga-source">本家の感想を除いて見るには、視界の「BOT の票」を「除く」にします（<a href="?nobot=1">人の票だけで見る</a>）。</p>`;
   return `<section class="manga-lead" aria-label="作品と出どころ">

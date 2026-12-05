@@ -354,13 +354,15 @@ async function mangaExtra(env: Env, entityId: string): Promise<{ path: string; e
   if (!work) return null;
   const [imports, source] = await Promise.all([
     listImports(env, entityId),
-    env.DB.prepare("SELECT name FROM manga_sources WHERE id = ?").bind(work.source_id).first<{ name: string }>(),
+    env.DB.prepare("SELECT name, comments_enabled FROM manga_sources WHERE id = ?")
+      .bind(work.source_id)
+      .first<{ name: string; comments_enabled: number }>(),
   ]);
   return {
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
       noindex: imports.length === 0,
-      lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id) + renderBuyLinks(work.title, env),
+      lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
     },
   };
