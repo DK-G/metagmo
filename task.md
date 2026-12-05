@@ -6,9 +6,10 @@
 - 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
 - 12-04 Q-022 票の勢いの帯（D-017）を統合・本番公開（Worker 77723cfe、帯は未目視）。
 - 12-05 D-021 漫画の区画を統合して本番公開（Kira「コメント無しで出す」「Push and deploy」）。main 252a1ad を push、本番 D1 に 0006 と `scripts/manga-works.sql`（取得元 mgpk・10 作品）、Worker 859f7fce・Cron `0 16 * * *`。マガポケのコメントは取らない（`mgpk` は止めたまま・`FETCHERS` は空）。
-- 公開後: `/manga`・作品ページ・`/about`・sitemap 200、`/admin/manga` は Access へ 302。**話のページは最初の 01:00（12-06）の実行で出る＝未確認**。紹介 ID の鍵（`wrangler secret put AMAZON_ASSOCIATE_TAG` / `RAKUTEN_AFFILIATE_ID`）は未投入で、単行本のボタンは出ていない（Kira）。
+- 公開後: `/manga`・作品ページ・`/about`・sitemap 200。**話のページは最初の 01:00（12-06）の実行で出る＝未確認**。紹介 ID の鍵（AMAZON_ASSOCIATE_TAG・RAKUTEN_AFFILIATE_ID）は未投入（Kira）。
 - 12-05 Q-024 サイト内の周回を統合・本番公開（Kira「Merge and deploy」。main 3726ac6、本番 D1 に 0007、Worker 94e39d15）。前の話・次の話、同じ作者の作品、「ほかの人はこんなページも見ています」（`page_views`・IP を日付つきで HMAC・cookie なし・延べ 3 人以上・90 日で消す）。
-- 次: 12-06 朝に Cron の成功・話のページ・`page_views` に行が入ることを確かめる（`docs/RELEASE.md` §8）。Q-023 票の漏斗図はその後。
+- 12-05 Q-023 票の漏斗図（D-018、`src/funnel.ts`）を統合（Kira「採用して統合」）。本番は未公開。
+- 次: 12-06 朝に Cron の成功・話のページ・`page_views` を確かめる（`docs/RELEASE.md` §8）→ Q-023 の本番公開。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）

@@ -1,7 +1,7 @@
 // R1-3 ページ表示とワードクラウド。Worker が HTML をそのまま返す（検索結果と X のカードに載せるため）。
 // 構成と見た目は docs/prototype/page.jsx・globals.css を写した。視界ボタン（Q-006）は URL の値（?recent= など）で切り替える。
 // 「全体との差」（Q-011）は <details> で開く追加の 1 枚。既定の表示はワードクラウドのまま。
-// 雲の上にページの輪郭（D-013、outline.ts）を 1 枚、その下に票の集まり方の帯（D-014、spread.ts）と票の勢いの帯（D-017、momentum.ts）を 1 本ずつ置く。
+// 雲の上にページの輪郭（D-013、outline.ts）を 1 枚、その下に票の集まり方の帯（D-014、spread.ts）と票の勢いの帯（D-017、momentum.ts）を 1 本ずつ、その下に票の漏斗図（D-018、funnel.ts）を 1 枚置く。
 // タグを足すフォーム（Q-013）は write-forms.ts の部品を tag-list の下に置く。経路は form-routes.ts。
 // タグごとの賛成・反対ボタン（Q-014）も write-forms.ts の部品で、タグのフォームを form 属性で送る。
 // ファクトを足すフォーム（Q-015）も write-forms.ts の部品で、facts-list の下に置く。
@@ -25,6 +25,7 @@ import { PAGE_CSS } from "./page-css";
 import { renderOutline } from "./outline";
 import { renderSpread } from "./spread";
 import { listVoteTimes, momentumFor } from "./momentum";
+import { renderFunnel } from "./funnel";
 import {
   FORM_CSS,
   renderFactForm,
@@ -269,6 +270,7 @@ ${renderViewButtons(view, path)}
 ${allTags === null ? renderOutline(tags, null) : renderOutline(allTags, tags)}
 ${allTags === null ? renderSpread(tags, null) : renderSpread(allTags, tags)}
 ${momentum}
+${allTags === null ? renderFunnel(tags, null) : renderFunnel(allTags, tags)}
 <div class="cloud" aria-label="タグワードクラウド">
 ${renderCloud(tags)}
 </div>

@@ -703,4 +703,60 @@ a {
 .momentum-key-revived { --key: var(--orange); }
 .momentum-key-fading { --key: color-mix(in srgb, var(--red) 55%, var(--surface)); }
 .momentum-key-few { --key: color-mix(in srgb, var(--muted) 30%, var(--surface)); }
+
+/* 票の漏斗図（D-018）。票数（対数）と賛成の割合の散布図に、全体の割合と偶然の揺れの幅の線を引く。 */
+.vote-funnel {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vote-funnel svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.funnel-frame { fill: none; stroke: var(--line); stroke-width: 1; }
+.funnel-center { stroke: var(--muted); stroke-width: 1; }
+.funnel-limit { fill: none; stroke: var(--muted); stroke-width: 1; opacity: 0.7; }
+.funnel-limit-outer { stroke-dasharray: 3 2; opacity: 0.5; }
+.funnel-in { fill: var(--muted); fill-opacity: 0.45; }
+.funnel-up { fill: var(--green); }
+.funnel-down { fill: var(--red); }
+circle.funnel-strong { stroke: var(--text, currentColor); stroke-width: 1; }
+
+.vote-funnel figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.funnel-names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  margin-bottom: 4px;
+}
+
+.funnel-heading { font-weight: 600; }
+
+.funnel-name::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--key, var(--muted));
+}
+
+.funnel-name-up { --key: var(--green); }
+.funnel-name-down { --key: var(--red); }
 `;
