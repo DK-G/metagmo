@@ -20,9 +20,9 @@ export interface Env {
   ADMIN_REQUIRE_ACCESS?: string;
   /** 本家の感想を分類する Claude API の鍵（`wrangler secret put ANTHROPIC_API_KEY`）。無いと感想の取り込みは飛ばす。 */
   ANTHROPIC_API_KEY?: string;
-  /** Amazon アソシエイトのトラッキング ID（秘密でない。`wrangler.jsonc` の vars）。空なら Amazon のボタンを出さない。 */
+  /** Amazon アソシエイトのトラッキング ID（`wrangler secret put AMAZON_ASSOCIATE_TAG`。持ち主の名前を含むのでリポジトリに書かない）。無ければ Amazon のボタンを出さない。 */
   AMAZON_ASSOCIATE_TAG?: string;
-  /** 楽天アフィリエイトの ID（秘密でない。`wrangler.jsonc` の vars）。空なら楽天のボタンを出さない。 */
+  /** 楽天アフィリエイトの ID（`wrangler secret put RAKUTEN_AFFILIATE_ID`）。無ければ楽天のボタンを出さない。 */
   RAKUTEN_AFFILIATE_ID?: string;
 }
 

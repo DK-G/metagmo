@@ -16,10 +16,9 @@
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGceB_ZgDY-8cYmU",
     // /admin/* で Cloudflare Access のヘッダー（Cf-Access-Jwt-Assertion）を要る（Q-021 の残り）。本番は "1" のまま。
     // 手元は `npm run dev` が --var で "0" にし、テストは vitest.config.ts の bindings で "0" にする。
-    "ADMIN_REQUIRE_ACCESS": "1",
-    // 単行本のリンクの紹介 ID（秘密でない。D-021）。空の間はそのボタンを出さない。Kira が自分の ID を入れる。
-    "AMAZON_ASSOCIATE_TAG": "",
-    "RAKUTEN_AFFILIATE_ID": ""
+    "ADMIN_REQUIRE_ACCESS": "1"
+    // 単行本のリンクの紹介 ID（AMAZON_ASSOCIATE_TAG・RAKUTEN_AFFILIATE_ID。D-021）はここに書かない:
+    // Amazon のストア ID は持ち主の名前を含むので、リポジトリに入れず `wrangler secret put` で入れる。無い間はそのボタンを出さない。
   },
   // 毎日 01:00（日本時間）。漫画の話のページを作り、一週間たった話の本家の感想を票にする（src/cron.ts）。
   // 分類の鍵は `wrangler secret put ANTHROPIC_API_KEY`。無ければ感想の取り込みだけ飛ばす。
