@@ -18,6 +18,7 @@ import {
   type RecentEpisode,
 } from "./manga";
 import { pageResponse } from "./page";
+import { RELATED_CSS, renderRelated, renderSameAuthor, sameAuthorWorks } from "./related";
 import { PAGE_CSS } from "./page-css";
 import { NEW_PAGE_LINK, notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
 
@@ -39,7 +40,7 @@ function layout(opts: { title: string; heading: string; lead: string; canonical:
 <meta property="og:description" content="${escapeHtml(opts.lead)}">
 <meta property="og:url" content="${escapeHtml(opts.canonical)}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}</style>
+<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -121,7 +122,7 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
   if (request.method !== "GET") return methodNotAllowed();
   const work = await getWork(env, workId);
   if (!work) return notFoundResponse();
-  const episodes = await listEpisodes(env, work.id);
+  const [episodes, authors] = await Promise.all([listEpisodes(env, work.id), sameAuthorWorks(env, work)]);
   const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとのページ。読んだ人の印象をタグの票で見られます。`;
   return html(
     layout({
@@ -131,7 +132,8 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
       canonical: new URL(workPath(work.id), request.url).toString(),
       body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
 ${renderBuyLinks(work.title, env)}
-${panel("話", "新しい順。", renderEpisodeList(work, episodes))}`,
+${panel("話", "新しい順。", renderEpisodeList(work, episodes))}
+${renderRelated([renderSameAuthor(authors)])}`,
     }),
   );
 }
