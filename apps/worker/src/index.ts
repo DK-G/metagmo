@@ -1,4 +1,6 @@
 import { handleAdmin } from "./admin";
+import { productionDeps, runDaily } from "./cron";
+import { handleEpisodePage, handleMangaIndex, handleWorkPage } from "./manga-pages";
 import { handleApi } from "./api";
 import { handleHome } from "./home";
 import { handleFactForm, handleReportForm, handleTagForm, handleVoteForm } from "./form-routes";
@@ -16,6 +18,12 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** `/admin/*` で Cloudflare Access のヘッダーを要るか（Q-021 の残り）。"0" のときだけ外す（手元とテスト）。本番は "1"。 */
   ADMIN_REQUIRE_ACCESS?: string;
+  /** 本家の感想を分類する Claude API の鍵（`wrangler secret put ANTHROPIC_API_KEY`）。無いと感想の取り込みは飛ばす。 */
+  ANTHROPIC_API_KEY?: string;
+  /** Amazon アソシエイトのトラッキング ID（秘密でない。`wrangler.jsonc` の vars）。空なら Amazon のボタンを出さない。 */
+  AMAZON_ASSOCIATE_TAG?: string;
+  /** 楽天アフィリエイトの ID（秘密でない。`wrangler.jsonc` の vars）。空なら楽天のボタンを出さない。 */
+  RAKUTEN_AFFILIATE_ID?: string;
 }
 
 const safeDecode = (s: string): string | null => {
@@ -50,6 +58,15 @@ export default {
     if (url.pathname === "/sitemap.xml") return handleSitemap(request, env);
     if (url.pathname === "/about") return handleAbout(request);
     if (url.pathname === "/new") return handleNewPage(request, env);
+    if (url.pathname === "/manga" || url.pathname === "/manga/") return handleMangaIndex(request, env);
+
+    const manga = /^\/manga\/([^/]+)(?:\/([^/]+))?\/?$/.exec(url.pathname);
+    if (manga) {
+      const workId = safeDecode(manga[1]);
+      const episodeId = manga[2] === undefined ? undefined : safeDecode(manga[2]);
+      if (workId === null || episodeId === null) return notFoundResponse();
+      return episodeId === undefined ? handleWorkPage(request, env, workId) : handleEpisodePage(request, env, workId, episodeId);
+    }
 
     const page = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
     if (page) {
@@ -88,5 +105,14 @@ export default {
     }
 
     return notFoundResponse();
+  },
+
+  // 毎日の流れ（漫画の話のページを作る・一週間後に本家の感想を票にする）。cron.ts。
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      runDaily(env, new Date(controller.scheduledTime), productionDeps()).then((report) =>
+        console.log(JSON.stringify({ cron: controller.cron, ...report })),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env>;

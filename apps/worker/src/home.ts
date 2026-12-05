@@ -9,6 +9,11 @@ import { PAGE_CSS } from "./page-css";
 import { parseSearch, searchEntities, type SearchOptions } from "./search";
 import { InputError } from "./validate";
 import { NEW_PAGE_LINK, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { listRecentEpisodes, type RecentEpisode } from "./manga";
+import { renderRecentEpisodes } from "./manga-pages";
+
+/** トップに出す漫画の新着の話の数（D-021: 当面トップは漫画を前に出す）。 */
+export const HOME_MANGA_LIMIT = 10;
 
 export interface HomeEntityRow {
   id: string;
@@ -129,7 +134,12 @@ function listHeading({ q, sort }: SearchOptions): { title: string; note: string 
  * トップの HTML。canonical は検索・並びの値によらず常に値なしの `/`（pageUrl に渡す）。
  * search を省くと既定（全件・新しい順）として描く。
  */
-export function renderHomePage(entities: HomeEntityRow[], pageUrl: string, search: SearchOptions = DEFAULT_SEARCH): string {
+export function renderHomePage(
+  entities: HomeEntityRow[],
+  pageUrl: string,
+  search: SearchOptions = DEFAULT_SEARCH,
+  manga: RecentEpisode[] = [],
+): string {
   const url = escapeHtml(pageUrl);
   const description = "事実と印象を分けて、タグの賛否で見え方を比べるページの一覧。";
   const heading = listHeading(search);
@@ -161,7 +171,7 @@ ${NEW_PAGE_LINK}
 <div><strong>${entities.length}</strong><span>Pages</span></div>
 </div>
 </section>
-<section class="home-list">
+${manga.length > 0 ? renderMangaSection(manga) : ""}<section class="home-list">
 ${renderSearchForm(search)}
 <div class="facts-panel">
 <div class="section-title"><h2>${heading.title}</h2><p>${heading.note}</p></div>
@@ -174,6 +184,19 @@ ${SITE_FOOTER}
 </main>
 </body>
 </html>`;
+}
+
+/** 漫画の新着の話（検索していない時だけ、一覧より上に出す）。 */
+function renderMangaSection(episodes: RecentEpisode[]): string {
+  return `<section class="home-list">
+<div class="facts-panel">
+<div class="section-title"><h2>漫画の新しい話</h2><p>連載の 1 話ごとのページです。<a href="/manga">作品の一覧</a></p></div>
+<div class="facts-list">
+${renderRecentEpisodes(episodes)}
+</div>
+</div>
+</section>
+`;
 }
 
 const html = (body: string, status = 200) =>
@@ -202,7 +225,11 @@ export async function handleHome(request: Request, env: Env): Promise<Response> 
     if (e instanceof InputError) return badSearchPage(e.field);
     throw e;
   }
-  const entities = await searchEntities(env.DB, search, HOME_LIMIT);
+  const isDefault = search.q === "" && search.sort === DEFAULT_SEARCH.sort;
+  const [entities, manga] = await Promise.all([
+    searchEntities(env.DB, search, HOME_LIMIT),
+    isDefault ? listRecentEpisodes(env, HOME_MANGA_LIMIT) : Promise.resolve([]),
+  ]);
   const pageUrl = new URL("/", request.url).toString();
-  return html(renderHomePage(entities, pageUrl, search));
+  return html(renderHomePage(entities, pageUrl, search, manga));
 }

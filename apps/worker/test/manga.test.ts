@@ -1,0 +1,363 @@
+import { env, SELF } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { productionDeps, runDaily } from "../src/cron";
+import { parseFeed, type MangaEpisode } from "../src/manga";
+import { renderBuyLinks } from "../src/manga-lead";
+import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
+
+// D-021: 漫画の区画。公式 RSS から話のページを作り、一週間後に本家の感想を分類して票にする（取り込みは出どころ付き）。
+
+const BASE = "https://example.com";
+const NOW = new Date("2026-12-05T16:00:00.000Z"); // 12-06 01:00 JST
+const MARKER = "2025年5月25日（現規約";
+
+let seq = 0;
+
+/** テストごとに別の取得元と作品を作る（同じファイルの中で表を共有するため）。 */
+async function setup(opts: { comments?: boolean } = {}) {
+  seq++;
+  const source = `src${seq}`;
+  const work = `w${seq}-01524`;
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO manga_sources (id, name, site_url, terms_url, terms_marker, comments_enabled) VALUES (?, 'マガポケ', 'https://pocket.example/', ?, ?, ?)",
+    ).bind(source, `https://pocket.example/terms/${source}`, MARKER, opts.comments ? 1 : 0),
+    env.DB.prepare(
+      "INSERT INTO manga_works (id, source_id, source_title_id, title, title_url, feed_url) VALUES (?, ?, '01524', ?, 'https://pocket.example/title/01524', ?)",
+    ).bind(work, source, `作品${seq}`, `https://feed.example/${work}.xml`),
+  ]);
+  return { source, work };
+}
+
+const item = (guid: string, title: string, pubDate: string, author = "作者さん") => `<item>
+  <title>${title}</title>
+  <link>https://pocket.example/title/01524/episode/${guid}</link>
+  <guid isPermalink="false">${guid}</guid>
+  <pubDate>${pubDate}</pubDate>
+  <description>作品</description>
+  <author>${author}</author>
+</item>`;
+
+const feed = (...items: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>マガポケ（作品）</title>
+${items.join("\n")}
+</channel></rss>`;
+
+/** 外向きの通信の代役。URL ごとに本文を返す。呼ばれた URL を記録する。 */
+function fakeFetch(routes: Record<string, string | number>) {
+  const calls: string[] = [];
+  const fn = (async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    calls.push(url);
+    const body = routes[url];
+    if (body === undefined) return new Response("not found", { status: 404 });
+    if (typeof body === "number") return new Response("err", { status: body });
+    return new Response(body, { status: 200 });
+  }) as typeof fetch;
+  return { fn, calls };
+}
+
+const noFetchers = {};
+
+async function episodeOf(work: string, guid: string) {
+  return env.DB.prepare("SELECT * FROM manga_episodes WHERE work_id = ? AND source_episode_id = ?")
+    .bind(work, guid)
+    .first<MangaEpisode>();
+}
+
+describe("parseFeed", () => {
+  it("item の題・リンク・guid・日時・作者を読み、文字参照を戻す", () => {
+    const items = parseFeed(
+      feed(item("447433", "【第208話】厳しさ&amp;優しさ", "Thu, 03 Dec 2026 00:00:00 +0900"), "<item><title>欠け</title></item>"),
+    );
+    expect(items).toEqual([
+      {
+        title: "【第208話】厳しさ&優しさ",
+        link: "https://pocket.example/title/01524/episode/447433",
+        guid: "447433",
+        publishedAt: "2026-12-02T15:00:00.000Z",
+        author: "作者さん",
+      },
+    ]);
+  });
+});
+
+describe("毎日の流れ: 話のページを作る", () => {
+  it("公開して間もない話だけ作り、古い話と宣伝・休載のお知らせは作らない。二度目は作らない", async () => {
+    const { work } = await setup();
+    const xml = feed(
+      item("900001", "【第208話】新しい話", "Thu, 03 Dec 2026 00:00:00 +0900"),
+      item("900002", "【単行本宣伝話】", "Thu, 03 Dec 2026 00:00:00 +0900"),
+      item("900004", "【休載のお知らせ】", "Thu, 03 Dec 2026 00:00:00 +0900"),
+      item("900003", "【第200話】古い話", "Thu, 01 Oct 2026 00:00:00 +0900"),
+    );
+    const { fn } = fakeFetch({ [`https://feed.example/${work}.xml`]: xml });
+    const first = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
+    expect(first.created).toBe(1);
+    expect(await episodeOf(work, "900002")).toBeNull();
+    expect(await episodeOf(work, "900004")).toBeNull();
+    expect(await episodeOf(work, "900003")).toBeNull();
+
+    const ep = await episodeOf(work, "900001");
+    expect(ep).not.toBeNull();
+    expect(ep!.published_at).toBe("2026-12-02T15:00:00.000Z");
+    expect(ep!.comments_due_at).toBe("2026-12-09T15:00:00.000Z");
+    expect(ep!.comments_done_at).toBeNull();
+
+    const fact = await env.DB.prepare("SELECT content, source_url, source_type, status FROM facts WHERE entity_id = ?")
+      .bind(ep!.entity_id)
+      .first();
+    expect(fact).toEqual({
+      content: "マガポケで2026年12月3日に公開された。",
+      source_url: "https://pocket.example/title/01524/episode/900001",
+      source_type: "公式",
+      status: "approved",
+    });
+    const tags = await env.DB.prepare("SELECT COUNT(*) AS n FROM tags WHERE entity_id = ?").bind(ep!.entity_id).first<{ n: number }>();
+    expect(tags!.n).toBe(10);
+    const author = await env.DB.prepare("SELECT author FROM manga_works WHERE id = ?").bind(work).first<{ author: string }>();
+    expect(author!.author).toBe("作者さん");
+
+    const again = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
+    expect(again.created).toBe(0);
+  });
+
+  it("本番の依存（本物の fetch）で外へ出られる。テストでは外向きの通信の代役が 502 を返す", async () => {
+    const { work } = await setup();
+    const report = await runDaily(env, NOW, productionDeps());
+    expect(report.feedErrors).toContain(`${work}: 502`);
+  });
+
+  it("RSS が読めなかった作品は記録して、ほかの作品を続ける", async () => {
+    const { work } = await setup();
+    const { fn } = fakeFetch({ [`https://feed.example/${work}.xml`]: 503 });
+    const report = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
+    expect(report.feedErrors).toContain(`${work}: 503`);
+  });
+});
+
+describe("話のページ・作品のページ・/manga", () => {
+  async function oneEpisode() {
+    const ids = await setup();
+    const { fn } = fakeFetch({
+      [`https://feed.example/${ids.work}.xml`]: feed(item("910001", "【第1話】はじまり", "Thu, 03 Dec 2026 00:00:00 +0900")),
+    });
+    await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
+    const ep = (await episodeOf(ids.work, "910001"))!;
+    return { ...ids, ep };
+  }
+
+  it("/manga/<作品>/<話> は本体を出し、canonical はこの URL、感想の票が入るまで noindex", async () => {
+    const { work } = await oneEpisode();
+    const res = await SELF.fetch(`${BASE}/manga/${work}/910001`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(`<link rel="canonical" href="${BASE}/manga/${work}/910001">`);
+    expect(body).toContain('<meta name="robots" content="noindex">');
+    expect(body).toContain("本家の感想の票は、公開から一週間後（2026年12月10日ごろ）に入ります。");
+    expect(body).toContain(`href="/manga/${work}"`);
+    expect(body).toContain("マガポケでこの話を読む");
+    expect(body).toContain("神回");
+  });
+
+  it("/p/:id は /manga/<作品>/<話> へ 301 で移り、視界の値を持っていく", async () => {
+    const { work, ep } = await oneEpisode();
+    const res = await SELF.fetch(`${BASE}/p/${encodeURIComponent(ep.entity_id)}?nobot=1`, { redirect: "manual" });
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe(`/manga/${work}/910001?nobot=1`);
+  });
+
+  it("作品のページは話の一覧を出す。紹介 ID が空なら単行本のボタンを出さない", async () => {
+    const { work } = await oneEpisode();
+    const res = await SELF.fetch(`${BASE}/manga/${work}`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(`href="/manga/${work}/910001"`);
+    expect(body).toContain("【第1話】はじまり");
+    expect(body).not.toContain('<span class="manga-pr">');
+  });
+
+  it("/manga とトップに新しい話が出る", async () => {
+    const { work } = await oneEpisode();
+    const index = await (await SELF.fetch(`${BASE}/manga`)).text();
+    expect(index).toContain(`href="/manga/${work}/910001"`);
+    const home = await (await SELF.fetch(`${BASE}/`)).text();
+    expect(home).toContain("漫画の新しい話");
+    expect(home.indexOf("漫画の新しい話")).toBeLessThan(home.indexOf("新しいページ"));
+  });
+
+  it("無い作品・話は 404", async () => {
+    expect((await SELF.fetch(`${BASE}/manga/nope`)).status).toBe(404);
+    expect((await SELF.fetch(`${BASE}/manga/nope/1`)).status).toBe(404);
+  });
+});
+
+describe("単行本のリンク", () => {
+  it("ID があれば PR の印・紹介 ID 付きのリンク・Amazon の決まった表記を出す", () => {
+    const html = renderBuyLinks("薫る花は凛と咲く", { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
+    expect(html).toContain('<span class="manga-pr">PR</span>');
+    expect(html).toContain("tag=abc-22");
+    expect(html).toContain('rel="sponsored noopener"');
+    expect(html).toContain("https://hb.afl.rakuten.co.jp/hgc/1.2.3.4/?pc=");
+    expect(html).toContain("Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。");
+  });
+
+  it("どちらも空なら何も出さない", () => {
+    expect(renderBuyLinks("作品", { AMAZON_ASSOCIATE_TAG: "", RAKUTEN_AFFILIATE_ID: undefined })).toBe("");
+  });
+});
+
+describe("毎日の流れ: 一週間後に本家の感想を票にする", () => {
+  const LATER = new Date("2026-12-10T16:00:00.000Z");
+
+  async function dueEpisode(opts: { comments: boolean }) {
+    const ids = await setup(opts);
+    const routes: Record<string, string | number> = {
+      [`https://feed.example/${ids.work}.xml`]: feed(item("920001", "【第5話】話", "Thu, 03 Dec 2026 00:00:00 +0900")),
+      [`https://pocket.example/terms/${ids.source}`]: `<p>${MARKER}）</p>`,
+    };
+    const net = fakeFetch(routes);
+    await runDaily(env, NOW, { fetch: net.fn, fetchers: noFetchers });
+    return { ...ids, routes, net, ep: (await episodeOf(ids.work, "920001"))! };
+  }
+
+  const sampleFetcher: CommentFetcher = async (ep) => ({
+    texts: ["最高だった", "泣いた", "作者さんお疲れさま", "笑った", "泣ける"],
+    total: 889,
+    method: "likes_top",
+    sourceUrl: `${ep.episode_url}#comment`,
+    fetchedAt: "2026-12-10T16:00:00.000Z",
+  });
+  const fakeClassifier: Classifier = async (_title, texts) => ({
+    labels: texts.map((t) => (t.includes("泣") ? "泣ける" : t.includes("笑") ? "笑える" : t.includes("最高") ? "神回" : null)),
+    model: "fake-model",
+  });
+
+  it("1 コメント = 最大 1 票で、出どころ付きの BOT の票として入れる。ページは検索に載り、出どころを書く", async () => {
+    const { source, work, net, ep } = await dueEpisode({ comments: true });
+    const report = await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });
+    expect(report.imported).toBe(4);
+
+    const imp = await env.DB.prepare("SELECT * FROM vote_imports WHERE entity_id = ?").bind(ep.entity_id).first<Record<string, unknown>>();
+    expect(imp).toMatchObject({ source_id: source, method: "likes_top", model: "fake-model", sample_size: 5, total_comments: 889, votes: 4 });
+    const { results: votes } = await env.DB.prepare(
+      "SELECT t.tag_text, v.is_bot, v.import_id FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = ? ORDER BY t.tag_text",
+    )
+      .bind(ep.entity_id)
+      .all<{ tag_text: string; is_bot: number; import_id: string }>();
+    expect(votes.map((v) => v.tag_text)).toEqual(["泣ける", "泣ける", "神回", "笑える"].sort());
+    expect(votes.every((v) => v.is_bot === 1 && v.import_id === imp!.id)).toBe(true);
+    expect((await episodeOf(work, "920001"))!.comments_done_at).not.toBeNull();
+
+    const body = await (await SELF.fetch(`${BASE}/manga/${work}/920001`)).text();
+    expect(body).not.toContain('<meta name="robots" content="noindex">');
+    expect(body).toContain("いいねの多いコメント上位 5 件（その時点で全 889 件）");
+    expect(body).toContain("4 票");
+    expect(body).toContain("元のコメント欄");
+    const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
+    expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/920001</loc>`);
+
+    // 済んだ話は二度読まない
+    const again = await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });
+    expect(again.imported).toBe(0);
+  });
+
+  it("取得元を止めている間は読まない", async () => {
+    const { source, net } = await dueEpisode({ comments: false });
+    let called = false;
+    const fetcher: CommentFetcher = async (ep, f) => ((called = true), sampleFetcher(ep, f));
+    const report = await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: fetcher }, classifier: fakeClassifier });
+    expect(called).toBe(false);
+    expect(report.imported).toBe(0);
+  });
+
+  it("規約のページから今の版の印が消えたら、取得元を止めて理由を残す", async () => {
+    const { source, routes, net, ep } = await dueEpisode({ comments: true });
+    routes[`https://pocket.example/terms/${source}`] = "<p>2026年1月1日（現規約）</p>";
+    const report = await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });
+    expect(report.imported).toBe(0);
+    const row = await env.DB.prepare("SELECT comments_enabled, stopped_reason FROM manga_sources WHERE id = ?")
+      .bind(source)
+      .first<{ comments_enabled: number; stopped_reason: string }>();
+    expect(row!.comments_enabled).toBe(0);
+    expect(row!.stopped_reason).toContain("改定の可能性");
+    expect((await episodeOf(`w${seq}-01524`, "920001"))!.comments_done_at).toBeNull();
+    expect(ep.comments_done_at).toBeNull();
+  });
+
+  it("取り方が無い取得元・分類の鍵が無い時は飛ばして、次の日にもう一度対象にする", async () => {
+    const { source, work, net } = await dueEpisode({ comments: true });
+    const noWay = await runDaily(env, LATER, { fetch: net.fn, fetchers: noFetchers, classifier: fakeClassifier });
+    expect(noWay.skipped.some((s) => s.includes(`取得元 ${source} の取り方が無い`))).toBe(true);
+    const noKey = await runDaily({ ...env, ANTHROPIC_API_KEY: undefined }, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher } });
+    expect(noKey.skipped).toContain("ANTHROPIC_API_KEY が無いので感想の取り込みを飛ばした");
+    expect((await episodeOf(work, "920001"))!.comments_done_at).toBeNull();
+  });
+
+  it("/admin/manga: 本家の票を消す・全部消す・止める", async () => {
+    const { source, work, net, ep } = await dueEpisode({ comments: true });
+    await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });
+
+    const page = await (await SELF.fetch(`${BASE}/admin/manga`)).text();
+    expect(page).toContain(`value="${source}"`);
+    expect(page).toContain("本家の票 4");
+
+    const post = (op: string) =>
+      SELF.fetch(`${BASE}/admin/manga/${op}`, { method: "POST", body: new URLSearchParams({ source }), redirect: "manual" });
+
+    expect((await post("disable")).status).toBe(303);
+    let src = await env.DB.prepare("SELECT comments_enabled FROM manga_sources WHERE id = ?").bind(source).first<{ comments_enabled: number }>();
+    expect(src!.comments_enabled).toBe(0);
+    expect((await post("enable")).status).toBe(303);
+    src = await env.DB.prepare("SELECT comments_enabled FROM manga_sources WHERE id = ?").bind(source).first<{ comments_enabled: number }>();
+    expect(src!.comments_enabled).toBe(1);
+
+    expect((await post("purge-votes")).status).toBe(303);
+    const left = await env.DB.prepare(
+      "SELECT (SELECT COUNT(*) FROM vote_imports WHERE source_id = ?) AS imports, (SELECT COUNT(*) FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = ?) AS votes",
+    )
+      .bind(source, ep.entity_id)
+      .first<{ imports: number; votes: number }>();
+    expect(left).toEqual({ imports: 0, votes: 0 });
+    expect(await episodeOf(work, "920001")).not.toBeNull();
+
+    expect((await post("purge-all")).status).toBe(303);
+    expect(await episodeOf(work, "920001")).toBeNull();
+    expect(await env.DB.prepare("SELECT 1 FROM entities WHERE id = ?").bind(ep.entity_id).first()).toBeNull();
+    expect(await env.DB.prepare("SELECT 1 FROM manga_works WHERE id = ?").bind(work).first()).toBeNull();
+    src = await env.DB.prepare("SELECT comments_enabled FROM manga_sources WHERE id = ?").bind(source).first<{ comments_enabled: number }>();
+    expect(src!.comments_enabled).toBe(0);
+
+    expect((await SELF.fetch(`${BASE}/admin/manga/purge-all`, { method: "POST", body: new URLSearchParams({ source: "nope" }) })).status).toBe(400);
+  });
+});
+
+describe("claudeClassifier", () => {
+  it("Haiku に構造化出力で頼み、番号ごとのタグを読む（none と範囲外は捨てる）", async () => {
+    let sent: Record<string, unknown> | null = null;
+    const fake = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      const text = JSON.stringify({
+        labels: [
+          { index: 0, tag: "神回" },
+          { index: 1, tag: "none" },
+          { index: 2, tag: "泣ける" },
+          { index: 9, tag: "笑える" },
+        ],
+      });
+      return Response.json({
+        id: "msg_test",
+        type: "message",
+        role: "assistant",
+        model: CLASSIFIER_MODEL,
+        content: [{ type: "text", text }],
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+      });
+    }) as typeof fetch;
+    const result = await claudeClassifier("test-key", fake)("作品 第1話", ["最高", "こんにちは", "泣いた"]);
+    expect(result).toEqual({ labels: ["神回", null, "泣ける"], model: CLASSIFIER_MODEL });
+    expect(sent).toMatchObject({ model: "claude-haiku-5-5", output_config: { effort: "low", format: { type: "json_schema" } } });
+  });
+});
