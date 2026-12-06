@@ -11,7 +11,7 @@
 - 12-05 Q-023 票の漏斗図（D-018）を統合・本番公開（Worker 99c76ce3）。
 - 12-06 見た目の作り直し（Codex 1＋2 案）を `feat/design-refresh` に実装: 共通ナビ `src/site-shell.ts`（左の縦・狭い画面は上）、紙と墨・明朝、事実は墨・印象は朱（賛否の色は別）、トップと /manga に絵のヒーロー。本番公開（Worker 43a58529）。
 - 12-06 その正体: 54 人は Tencent Cloud 等の偽 iPhone、1 人は作者。人の閲覧は 0。
-- 次: 偽ブラウザを `page_views` から外すか（Kira）。
+- 次: 偽物を外す `fix/view-filter-cloud` の統合（Kira）。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
