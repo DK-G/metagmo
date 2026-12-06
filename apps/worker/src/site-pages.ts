@@ -144,14 +144,13 @@ const xmlEscape = (s: string) => escapeHtml(s).replace(/&#39;/g, "&apos;");
 export async function handleSitemap(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
   const fixed: string[] = ["/", "/about"];
-  // 漫画の話のページは /manga/<作品>/<話> の形で、本家の感想の票が入った話だけ載せる（それまでは noindex）。
+  // 漫画の話のページは /manga/<作品>/<話> の形で載せる。12-06 から票の有無にかかわらず全部（Kira 決定）。
   // /manga と作品のページも載せる。
   const { results: works } = await env.DB.prepare("SELECT id FROM manga_works ORDER BY id").all<{ id: string }>();
   if (works.length > 0) fixed.push("/manga", ...works.map((w) => workPath(w.id)));
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.created_at, m.work_id, m.source_episode_id
        FROM entities e LEFT JOIN manga_episodes m ON m.entity_id = e.id
-      WHERE m.entity_id IS NULL OR EXISTS (SELECT 1 FROM vote_imports i WHERE i.entity_id = e.id)
       ORDER BY e.created_at DESC, e.id LIMIT ?`,
   )
     .bind(SITEMAP_LIMIT - fixed.length)

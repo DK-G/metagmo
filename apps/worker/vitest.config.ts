@@ -12,13 +12,15 @@ export default defineConfig(async () => {
   const seedSql = await readFile(path.join(here, "scripts", "seed-local.sql"), "utf8");
   // 漫画の取得元と作品（D-021）。test/manga-seed.test.ts が流す。
   const mangaSql = await readFile(path.join(here, "scripts", "manga-works.sql"), "utf8");
+  // 12-06 に足す 5 作品。同じテストが続けて流す。
+  const mangaSql1206 = await readFile(path.join(here, "scripts", "manga-works-1206.sql"), "utf8");
 
   return {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, TEST_SEED_SQL: seedSql, TEST_MANGA_SQL: mangaSql, TURNSTILE_SECRET_KEY: "test-secret", IP_HASH_KEY: "test-ip-key", ADMIN_REQUIRE_ACCESS: "0" },
+          bindings: { TEST_MIGRATIONS: migrations, TEST_SEED_SQL: seedSql, TEST_MANGA_SQL: mangaSql, TEST_MANGA_SQL_1206: mangaSql1206, TURNSTILE_SECRET_KEY: "test-secret", IP_HASH_KEY: "test-ip-key", ADMIN_REQUIRE_ACCESS: "0" },
           // Worker の外向きの通信は外へ出さずにここで受ける。Turnstile は "pass" のトークンだけ通す。
           outboundService: async (request: Request) => {
             if (new URL(request.url).hostname !== "challenges.cloudflare.com") {
