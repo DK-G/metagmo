@@ -380,7 +380,7 @@ export async function pageResponse(
  * 中身にネタバレの文は無いので「ネタバレ」は入れない。 */
 export const episodeHeadTitle = (work: MangaWork, episode: MangaEpisode) => `${work.title} ${episode.title} 感想・反応`;
 
-/** 漫画の話のページなら、正の URL と上の帯。本家の感想の票が入るまでは検索に載せない。 */
+/** 漫画の話のページなら、正の URL と上の帯。話のページは最初から検索に載せる（Kira 決定 12-06。それまでは本家の感想の票が入るまで noindex）。 */
 async function mangaExtra(
   env: Env,
   entityId: string,
@@ -400,7 +400,6 @@ async function mangaExtra(
     work,
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
-      noindex: imports.length === 0,
       headTitle: episodeHeadTitle(work, episode),
       lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
