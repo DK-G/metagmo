@@ -2,17 +2,22 @@
 
 export const PAGE_CSS = `
 :root {
-  --bg: #f4f6f1;
-  --ink: #17231f;
-  --muted: #66746d;
-  --line: #d9e0d8;
-  --surface: #ffffff;
-  --surface-2: #ebf1ec;
+  /* 紙と墨（2026-12-06）。事実は墨 --ink、印象は朱 --shu。賛成・反対の票は --green・--red のまま。 */
+  --bg: #f5f2ea;
+  --ink: #1d1b17;
+  --muted: #6b665b;
+  --line: #ddd6c7;
+  --surface: #fffdf8;
+  --surface-2: #f0ebdf;
+  --shu: #c9472b;
+  --shu-soft: #f8e6de;
   --green: #0d6b57;
   --blue: #255fd4;
   --orange: #c46722;
-  --red: #b23b3b;
-  --shadow: 0 20px 70px rgba(23, 35, 31, 0.12);
+  --red: #a8323f;
+  --shadow: 0 1px 2px rgba(29, 27, 23, 0.06), 0 8px 28px rgba(29, 27, 23, 0.06);
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Noto Serif CJK JP", "BIZ UDPMincho", serif;
+  --nav-w: 232px;
 }
 
 * {
@@ -27,8 +32,20 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: Inter, "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  line-height: 1.6;
+  font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.7;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+a {
+  text-underline-offset: 0.2em;
 }
 
 button,
@@ -50,37 +67,344 @@ a {
   min-height: 100vh;
 }
 
-.topbar {
+/* ---- サイトの枠（site-shell.ts の siteHeader）。広い画面は左の縦のナビ、狭い画面は上の横のナビ ---- */
+.site-nav {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 18px clamp(18px, 4vw, 56px);
-  background: rgba(244, 246, 241, 0.88);
-  border-bottom: 1px solid rgba(217, 224, 216, 0.86);
-  backdrop-filter: blur(16px);
+  gap: 10px 18px;
+  padding: 12px clamp(14px, 4vw, 28px);
+  background: rgba(245, 242, 234, 0.94);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
 }
 
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   color: var(--ink);
-  font-weight: 900;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-decoration: none;
 }
 
 .brand-mark {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   place-items: center;
   background: var(--ink);
+  border-radius: 4px;
+  color: var(--bg);
+  font-family: var(--serif);
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.nav-links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-links a {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-links a:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.nav-links a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--surface-2);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.nav-links .new-page-link {
+  margin-left: auto;
+}
+
+.nav-legend {
+  display: none;
+}
+
+.kind-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kind-dot::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--kind, var(--ink));
+}
+
+.kind-impression {
+  --kind: var(--shu);
+}
+
+@media (min-width: 900px) {
+  .app-shell {
+    padding-left: var(--nav-w);
+  }
+
+  .site-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--nav-w);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+    padding: 28px 18px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--bg);
+    backdrop-filter: none;
+  }
+
+  .nav-links {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .nav-links a {
+    padding: 9px 12px;
+    font-size: 15px;
+  }
+
+  .nav-links a[aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+
+  .nav-links .new-page-link {
+    margin: 18px 0 0;
+  }
+
+  .nav-legend {
+    display: grid;
+    gap: 6px;
+    margin: auto 0 0;
+    padding: 14px 12px 0;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+  }
+}
+
+/* ---- ヒーロー（トップ・/manga）と右の列 ---- */
+.site-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 340px);
+  gap: clamp(20px, 4vw, 48px);
+  align-items: center;
+  padding: clamp(32px, 5vw, 64px) clamp(18px, 4vw, 56px) clamp(20px, 3vw, 32px);
+}
+
+.site-hero .eyebrow {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.site-hero h1 {
+  margin: 0;
+  font-size: clamp(32px, 4.6vw, 52px);
+  line-height: 1.25;
+}
+
+.site-hero h1 em {
+  color: var(--shu);
+  font-style: normal;
+}
+
+.site-hero p.hero-lead {
+  max-width: 620px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: clamp(15px, 1.6vw, 17px);
+}
+
+.hero-art {
+  width: 100%;
+  height: auto;
+}
+
+.art-sun { fill: var(--shu); }
+.art-mist { fill: none; stroke: var(--bg); stroke-width: 5; stroke-linecap: round; }
+.art-far { fill: var(--ink); fill-opacity: 0.16; }
+.art-mid { fill: var(--ink); fill-opacity: 0.42; }
+.art-near { fill: var(--ink); fill-opacity: 0.88; }
+
+.kinds {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.kind {
+  padding: 12px 14px;
+  border-left: 3px solid var(--kind, var(--ink));
+  background: var(--surface);
+  border-radius: 0 6px 6px 0;
+}
+
+.kind dt {
+  color: var(--kind, var(--ink));
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.kind dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hero-kinds {
+  padding: 0 clamp(18px, 4vw, 56px) clamp(20px, 3vw, 32px);
+}
+
+.hero-kinds .kinds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+}
+
+.page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  padding-right: clamp(18px, 4vw, 56px);
+}
+
+.page-columns > .page-main > section {
+  padding-right: 0;
+}
+
+.page-aside {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.aside-block {
+  padding: 18px;
+  background: var(--surface-2);
   border-radius: 8px;
-  color: white;
+}
+
+.aside-block h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.aside-block p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.aside-block .kind {
+  background: var(--surface);
+}
+
+@media (max-width: 1180px) {
+  .page-columns {
+    grid-template-columns: 1fr;
+    padding-right: 0;
+  }
+
+  .page-columns > .page-main > section {
+    padding-right: clamp(18px, 4vw, 56px);
+  }
+
+  .page-aside {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    padding: 0 clamp(18px, 4vw, 56px) 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  .site-hero,
+  .hero-kinds .kinds {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-art {
+    order: -1;
+    max-width: 200px;
+  }
+}
+
+/* ---- 事実（墨）と印象（朱）の見出しの印 ---- */
+.kind-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.kind-badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--kind, var(--ink));
+  border-radius: 3px;
+  color: var(--kind, var(--ink));
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.facts-panel.kind-fact {
+  border-top: 3px solid var(--ink);
+}
+
+.tag-experience.kind-impression {
+  border-top: 3px solid var(--shu);
+}
+
+.stat-impression strong {
+  color: var(--shu);
+}
+
+.vote-key {
+  font-weight: 700;
+}
+
+.vote-key-up {
+  color: var(--green);
+}
+
+.vote-key-down {
+  color: var(--red);
 }
 
 .entity-switcher {
@@ -110,8 +434,8 @@ a {
 }
 
 .entity-switcher .selected {
-  background: var(--green);
-  border-color: var(--green);
+  background: var(--ink);
+  border-color: var(--ink);
   color: white;
 }
 
@@ -125,7 +449,7 @@ a {
 
 .entity-type {
   margin: 0 0 10px;
-  color: var(--green);
+  color: var(--muted);
   font-size: 13px;
   font-weight: 900;
 }
@@ -133,8 +457,8 @@ a {
 .entity-hero h1 {
   margin: 0;
   max-width: 860px;
-  font-size: clamp(42px, 8vw, 88px);
-  line-height: 0.96;
+  font-size: clamp(30px, 4.4vw, 50px);
+  line-height: 1.25;
   letter-spacing: 0;
 }
 
@@ -157,11 +481,12 @@ a {
   border: 1px solid var(--line);
   border-radius: 8px;
   text-align: center;
-  box-shadow: 0 12px 40px rgba(23, 35, 31, 0.07);
+  box-shadow: none;
 }
 
 .hero-stats strong {
   display: block;
+  font-family: var(--serif);
   font-size: 30px;
   line-height: 1;
 }
@@ -223,10 +548,10 @@ a {
 }
 
 .fact-item a {
-  color: var(--green);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 900;
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 .fact-form,
@@ -251,7 +576,7 @@ a {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fbfcfa;
+  background: var(--surface);
   color: var(--ink);
   outline: none;
 }
@@ -300,7 +625,7 @@ a {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 18px 22px;
-  background: #f8faf6;
+  background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
 
@@ -347,8 +672,8 @@ a {
   flex-wrap: wrap;
   padding: clamp(26px, 5vw, 52px);
   background:
-    radial-gradient(circle at 20% 20%, rgba(13, 107, 87, 0.08), transparent 30%),
-    radial-gradient(circle at 80% 70%, rgba(37, 95, 212, 0.07), transparent 32%),
+    radial-gradient(circle at 20% 20%, rgba(29, 27, 23, 0.035), transparent 34%),
+    radial-gradient(circle at 80% 70%, rgba(201, 71, 43, 0.045), transparent 34%),
     var(--surface);
 }
 
@@ -385,7 +710,7 @@ a {
 .empty-state {
   width: 100%;
   padding: 26px;
-  background: #f8faf6;
+  background: var(--surface-2);
   border: 1px dashed var(--line);
   border-radius: 8px;
   color: var(--muted);
@@ -446,7 +771,6 @@ a {
 }
 
 @media (max-width: 980px) {
-  .topbar,
   .toolbar {
     align-items: stretch;
     flex-direction: column;

@@ -37,7 +37,8 @@ import {
   type FormNotice,
 } from "./write-forms";
 import { notHidden } from "./reports";
-import { NEW_PAGE_LINK, notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
 import { getEpisodeByEntity, getWork, listImports, episodePath, type MangaEpisode, type MangaWork } from "./manga";
 import {
@@ -199,6 +200,8 @@ export interface PageExtra {
   css?: string;
   /** ファクトとタグの下に置く、ほかのページへのおすすめ（Q-024。src/related.ts）。 */
   related?: string;
+  /** ナビで今の場所として示す項目（漫画の話のページは "manga"）。 */
+  nav?: NavKey;
 }
 
 /**
@@ -245,27 +248,24 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 </head>
 <body>
 <main class="app-shell">
-<header class="topbar">
-<a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a>
-${NEW_PAGE_LINK}
-</header>
+${siteHeader(extra.nav ?? null)}
 <section class="entity-hero" id="top">
 <div><h1>${title}</h1><p>${summary}</p></div>
 <div class="hero-stats" aria-label="現在のページ統計">
-<div><strong>${facts.length}</strong><span>Facts</span></div>
-<div><strong>${tags.length}</strong><span>Tags</span></div>
+<div><strong>${facts.length}</strong><span>事実</span></div>
+<div class="stat-impression"><strong>${tags.length}</strong><span>タグ</span></div>
 </div>
 </section>
 ${extra.lead ?? ""}${statusNote}<section class="content-grid">
-<aside class="facts-panel">
-<div class="section-title"><h2>Facts</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
+<aside class="facts-panel kind-fact">
+<div class="section-title"><h2 class="kind-title"><span class="kind-badge">事実</span>ファクト</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
 <div class="facts-list">
 ${renderFacts(facts, factReportButton)}
 </div>
 ${factForm}
 </aside>
-<section class="tag-experience" aria-label="タグ視界">
-<div class="toolbar"><div><h2>Word Cloud</h2><p>ボタンを押すと、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
+<section class="tag-experience kind-impression" aria-label="タグ視界">
+<div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>ボタンを押すと、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
 ${renderViewButtons(view, path)}
 ${allTags === null ? renderOutline(tags, null) : renderOutline(allTags, tags)}
 ${allTags === null ? renderSpread(tags, null) : renderSpread(allTags, tags)}
@@ -396,6 +396,7 @@ async function mangaExtra(
       noindex: imports.length === 0,
       lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
+      nav: "manga",
     },
   };
 }

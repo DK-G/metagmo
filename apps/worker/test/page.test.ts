@@ -77,7 +77,7 @@ describe("ページ表示（/p/:id）", () => {
     expect(html).toContain("審査待ちのファクト");
     expect(html).toContain("承認済みのファクト");
     expect(html).not.toContain("却下されたファクト");
-    expect(html).toContain("<strong>2</strong><span>Facts</span>");
+    expect(html).toContain("<strong>2</strong><span>事実</span>");
   });
 
   it("ワードクラウドの語の大きさは総票数、濃さは偏りの確かさで決まり、反対寄りは別の色（D-012）", async () => {

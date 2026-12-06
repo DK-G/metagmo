@@ -4,12 +4,13 @@
 - **12-02 に https://metagmo.com で初公開**（Kira 同席、`docs/RELEASE.md` を上から）。ドメインは Kira が Cloudflare で購入、Worker の独自ドメインにつなぎ workers.dev は閉じた。Worker 版 82127f87、本番 D1 `metagmo`（APAC、migration 0001〜0005）。
 - 守り: Turnstile ウィジェット「metagmo」（metagmo.com・マネージド）、秘密鍵 2 つは `wrangler secret`（IP_HASH_KEY の控えは `D:\secrets\metagmo\`）。`/admin`・`/admin/*` は Access アプリ「metagmo.com」＋ポリシー「metagmo-admin」（Kira のメール 1 つ）。
 - 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
-- 12-04 Q-022 票の勢いの帯（D-017）を統合・本番公開（Worker 77723cfe、帯は未目視）。
+- 12-04 Q-022 票の勢いの帯（D-017）を本番公開（帯は未目視）。
 - 12-05 D-021 漫画の区画を統合して本番公開（Kira「コメント無しで出す」「Push and deploy」）。main 252a1ad を push、本番 D1 に 0006 と `scripts/manga-works.sql`（取得元 mgpk・10 作品）、Worker 859f7fce・Cron `0 16 * * *`。マガポケのコメントは取らない（`mgpk` は止めたまま・`FETCHERS` は空）。
 - 12-06 01:00 の初回 Cron は成功: 10 作品で話のページ 11、前の話・次の話の帯も本番で出た。`page_views` は朝までに 38 人・39 行（1 人 1 ページが大半、クローラー混入を疑う）。紹介 ID は 12-06 に楽天・Amazon（`metagmo-22`）とも投入。
-- 12-05 Q-024 サイト内の周回を統合・本番公開（Kira「Merge and deploy」。main 3726ac6、本番 D1 に 0007、Worker 94e39d15）。前の話・次の話、同じ作者の作品、「ほかの人はこんなページも見ています」（`page_views`・IP を日付つきで HMAC・cookie なし・延べ 3 人以上・90 日で消す）。
-- 12-05 Q-023 票の漏斗図（D-018、`src/funnel.ts`）を統合・本番公開（Kira「採用して統合」「Push and deploy」、Worker 99c76ce3）。
-- 次: 見た目の作り直し（Codex 案 1＋2 を提案中）。閲覧の 38 人の正体を Cloudflare で見る。
+- 12-05 Q-024 サイト内の周回を統合・本番公開（main 3726ac6、本番 D1 に 0007）。前後の話・同じ作者・「ほかの人は…」（`page_views`・日付つき HMAC・cookie なし・90 日で消す）。
+- 12-05 Q-023 票の漏斗図（D-018）を統合・本番公開（Worker 99c76ce3）。
+- 12-06 見た目の作り直し（Codex 1＋2 案）を `feat/design-refresh` に実装: 共通ナビ `src/site-shell.ts`（左の縦・狭い画面は上）、紙と墨・明朝、事実は墨・印象は朱（賛否の緑・赤は別のまま）、トップと /manga に絵のヒーロー。未統合。
+- 次: 作り直しの採否（Kira）。閲覧の 38 人の正体を Cloudflare で見る。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）

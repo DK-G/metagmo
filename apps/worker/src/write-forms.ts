@@ -193,7 +193,7 @@ export const FORM_CSS = `
   padding: 11px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fbfcfa;
+  background: var(--surface);
   color: var(--ink);
 }
 

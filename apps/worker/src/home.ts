@@ -8,7 +8,8 @@ import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { parseSearch, searchEntities, type SearchOptions } from "./search";
 import { InputError } from "./validate";
-import { NEW_PAGE_LINK, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { HERO_ART, KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
 import { listRecentEpisodes, type RecentEpisode } from "./manga";
 import { renderRecentEpisodes } from "./manga-pages";
 
@@ -161,16 +162,14 @@ export function renderHomePage(
 </head>
 <body>
 <main class="app-shell">
-<header class="topbar">
-<a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a>
-${NEW_PAGE_LINK}
-</header>
-<section class="entity-hero" id="top">
-<div><h1>メタグモ</h1><p>${description}</p></div>
-<div class="hero-stats" aria-label="ページ数">
-<div><strong>${entities.length}</strong><span>Pages</span></div>
-</div>
+${siteHeader("home")}
+<section class="site-hero" id="top">
+<div><p class="eyebrow">メタグモ</p><h1>事実と<em>印象</em>を、<br>分けて見る。</h1><p class="hero-lead">${description}</p></div>
+${HERO_ART}
 </section>
+<div class="hero-kinds">${KINDS_LEGEND}</div>
+<div class="page-columns">
+<div class="page-main">
 ${manga.length > 0 ? renderMangaSection(manga) : ""}<section class="home-list">
 ${renderSearchForm(search)}
 <div class="facts-panel">
@@ -180,6 +179,9 @@ ${renderList(entities, search)}
 </div>
 </div>
 </section>
+</div>
+${SITE_ASIDE}
+</div>
 ${SITE_FOOTER}
 </main>
 </body>
