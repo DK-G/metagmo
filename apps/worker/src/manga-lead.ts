@@ -23,11 +23,24 @@ export const MANGA_CSS = `
 
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? escapeHtml(url) : "#");
 
+/**
+ * 数を荒く丸める（上 2 桁。12-06 Kira「荒く丸めて表示」）。10 未満はそのまま。例: 889 → 「約 890」、4539 → 「約 4,500」。
+ */
+export function roughCount(n: number): string {
+  if (n < 10) return String(n);
+  const step = 10 ** (Math.floor(Math.log10(n)) - 1);
+  return `約 ${(Math.round(n / step) * step).toLocaleString("en-US")}`;
+}
+
 /** 取り込み 1 回分の説明。票は水増ししない（1 コメント = 最大 1 票）ことと、元のコメント欄へのリンクを必ず付ける。 */
 export function describeImport(imp: VoteImport, episodeUrl: string): string {
-  const total = imp.total_comments === null ? "" : `（その時点で全 ${imp.total_comments} 件）`;
+  const total = imp.total_comments === null ? "" : `（その時点で ${roughCount(imp.total_comments)} 件）`;
+  const manual = imp.method === "manual_read";
   const method = imp.method === "likes_top" ? `いいねの多いコメント上位 ${imp.sample_size} 件` : `コメント ${imp.sample_size} 件`;
-  return `<p class="manga-source">本家の感想: ${escapeHtml(imp.source_name)}の${method}${total}を、AI（${escapeHtml(imp.model)}）がこのページのタグに分け、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}取得）。1 コメント = 最大 1 票で、どれにも当たらないコメントは数えていません。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
+  const how = manual
+    ? `${escapeHtml(imp.source_name)}の画面に出ていた${method}${total}を${escapeHtml(imp.model)}が読み、このページのタグに荒く分け`
+    : `${escapeHtml(imp.source_name)}の${method}${total}を、AI（${escapeHtml(imp.model)}）がこのページのタグに分け`;
+  return `<p class="manga-source">本家の感想: ${how}、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}${manual ? "に読んだ分" : "取得"}）。1 コメント = 最大 1 票で、どれにも当たらないコメントは数えていません。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
 }
 
 /**
