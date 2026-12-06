@@ -3,9 +3,14 @@
 //   - 止める / 再開する: 本家の感想の取り込み（comments_enabled）を切り替える。話のページ作りは続く。
 //   - 本家の票を消す: その取得元の vote_imports と、そこから来た票を全部消す。話のページは残す。
 //   - 全部消す: 本家の票に加えて、その取得元の作品・話のページ（ファクト・タグ・人の票ごと）を消し、取り込みも止める。
+//   - 画面で読んだ感想の傾向を入れる（12-06 Kira 決定「画面で読み管理画面で入れる」）: 本家のコメント欄は署名つきの
+//     内部 API からしか読めず、真似て自動で取らない。運営か手元のブラウザの Claude が画面に出たコメントを読み、
+//     タグごとの件数だけをここで入れる。本文はどこにも入れない。1 コメント = 最大 1 票（件数の合計は読んだ件数以下）。
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
+import { TAG_VOCAB, jstDate, type MangaEpisode, type MangaSource, type VocabTag } from "./manga";
+import { importClassified } from "./manga-comments";
 import { PAGE_CSS } from "./page-css";
 import { SITE_CSS } from "./site-pages";
 
@@ -64,15 +69,128 @@ export async function purgeSourceAll(env: Env, sourceId: string): Promise<void> 
   ]);
 }
 
+/** 手で入れる時の読み手（vote_imports.model に入れ、話のページの出どころに出す）。 */
+export const MANUAL_READERS = ["運営", "Claude（ブラウザ）"] as const;
+export const MANUAL_METHOD = "manual_read";
+/** 1 回に読む件数の上限（自動の SAMPLE_SIZE より余裕を持たせる）。 */
+export const MANUAL_MAX_SAMPLE = 200;
+
+export interface ManualTarget {
+  entity_id: string;
+  title: string;
+  work_title: string;
+  source_name: string;
+  published_at: string;
+}
+
+/** 本家の感想がまだ入っていない話（新しい順）。取得元の comments_enabled には関係なく出す（手の経路は自動と別）。 */
+export async function listManualTargets(env: Env, limit = 50): Promise<ManualTarget[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT e.entity_id, e.title, w.title AS work_title, s.name AS source_name, e.published_at
+       FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
+      WHERE e.comments_done_at IS NULL
+      ORDER BY e.published_at DESC LIMIT ?`,
+  )
+    .bind(limit)
+    .all<ManualTarget>();
+  return results;
+}
+
+export interface ManualInput {
+  entityId: string;
+  reader: string;
+  sample: number;
+  total: number | null;
+  counts: Partial<Record<VocabTag, number>>;
+}
+
+const intOf = (v: ReturnType<FormData["get"]>): number | null => {
+  if (typeof v !== "string" || v.trim() === "") return null;
+  return /^\d{1,7}$/.test(v.trim()) ? Number(v.trim()) : NaN;
+};
+
+/** フォームを読む。おかしければ理由の文字列を返す。 */
+export function parseManualForm(form: FormData): ManualInput | string {
+  const entityId = form.get("episode");
+  if (typeof entityId !== "string" || entityId === "") return "話を選んでください";
+  const reader = form.get("reader");
+  if (typeof reader !== "string" || !(MANUAL_READERS as readonly string[]).includes(reader)) return "読み手が不正です";
+  const sample = intOf(form.get("sample"));
+  if (sample === null || Number.isNaN(sample) || sample < 1 || sample > MANUAL_MAX_SAMPLE) return `読んだ件数は 1〜${MANUAL_MAX_SAMPLE}`;
+  const total = intOf(form.get("total"));
+  if (total !== null && (Number.isNaN(total) || total < sample)) return "総数は読んだ件数以上";
+  const counts: Partial<Record<VocabTag, number>> = {};
+  let sum = 0;
+  for (const [i, tag] of TAG_VOCAB.entries()) {
+    const n = intOf(form.get(`tag${i}`));
+    if (n === null) continue;
+    if (Number.isNaN(n)) return `「${tag}」の件数が不正です`;
+    if (n > 0) counts[tag] = n;
+    sum += n;
+  }
+  if (sum > sample) return "タグの件数の合計が読んだ件数を超えています（1 コメント = 最大 1 票）";
+  return { entityId, reader, sample, total, counts };
+}
+
+/** 手で読んだ結果を 1 回分の取り込みとして入れる。返り値は入れた票の数。済んだ話・知らない話は null。 */
+export async function recordManualImport(env: Env, input: ManualInput, now: Date): Promise<number | null> {
+  const row = await env.DB.prepare(
+    `SELECT e.*, s.id AS s_id, s.name AS s_name, s.site_url, s.terms_url, s.terms_marker, s.comments_enabled, s.stopped_reason
+       FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
+      WHERE e.entity_id = ? AND e.comments_done_at IS NULL`,
+  )
+    .bind(input.entityId)
+    .first<MangaEpisode & { s_id: string; s_name: string; site_url: string; terms_url: string; terms_marker: string; comments_enabled: number; stopped_reason: string | null }>();
+  if (!row) return null;
+  const source: MangaSource = {
+    id: row.s_id, name: row.s_name, site_url: row.site_url, terms_url: row.terms_url,
+    terms_marker: row.terms_marker, comments_enabled: row.comments_enabled, stopped_reason: row.stopped_reason,
+  };
+  // importClassified は「読んだコメントごとのタグ」を受け取る。本文は持たないので、件数どおりのタグと null を並べる。
+  const labels: (VocabTag | null)[] = [];
+  for (const [tag, n] of Object.entries(input.counts) as [VocabTag, number][]) for (let i = 0; i < n; i++) labels.push(tag);
+  while (labels.length < input.sample) labels.push(null);
+  const fetchedAt = now.toISOString();
+  return importClassified(
+    env, source, row,
+    { texts: labels.map(() => ""), total: input.total, method: MANUAL_METHOD, sourceUrl: `${row.episode_url}#comment`, fetchedAt },
+    { labels, model: input.reader },
+    now,
+  );
+}
+
 const NOTICES: Record<string, string> = {
+  manual: "読んだ感想の傾向を票として入れました。",
   enabled: "本家の感想の取り込みを再開しました。",
   disabled: "本家の感想の取り込みを止めました。",
   "purge-votes": "その取得元の本家の票を消しました。",
   "purge-all": "その取得元の分を全部消しました。",
 };
 
-export function renderMangaAdmin(sources: SourceStats[], done: string | null, css: string): string {
-  const notice = done && NOTICES[done] ? `<p class="admin-notice" role="status">${NOTICES[done]}</p>` : "";
+function renderManualForm(targets: ManualTarget[]): string {
+  if (targets.length === 0) return `<p class="empty-state">感想を入れる話はありません。</p>`;
+  const options = targets
+    .map((t) => `<option value="${escapeHtml(t.entity_id)}">${escapeHtml(t.work_title)} ${escapeHtml(t.title)}（${escapeHtml(t.source_name)}・${jstDate(t.published_at)}）</option>`)
+    .join("");
+  const readers = MANUAL_READERS.map((r) => `<option>${escapeHtml(r)}</option>`).join("");
+  const tags = TAG_VOCAB.map(
+    (tag, i) => `<label>${escapeHtml(tag)} <input type="number" name="tag${i}" min="0" max="${MANUAL_MAX_SAMPLE}" inputmode="numeric"></label>`,
+  ).join("\n");
+  return `<form method="post" action="/admin/manga/manual" class="manual-form">
+<p><label>話 <select name="episode" required>${options}</select></label></p>
+<p><label>読み手 <select name="reader">${readers}</select></label>
+<label>読んだ件数 <input type="number" name="sample" min="1" max="${MANUAL_MAX_SAMPLE}" required inputmode="numeric"></label>
+<label>その時点の総数（任意） <input type="number" name="total" min="1" inputmode="numeric"></label></p>
+<p class="admin-meta">タグごとに、そう読めたコメントの件数を荒く入れます（空欄は 0）。どれにも当たらないコメントは入れません。合計は読んだ件数以下。本文はどこにも残しません。</p>
+<div class="admin-actions">${tags}</div>
+<p><button type="submit">票として入れる</button></p>
+</form>`;
+}
+
+export function renderMangaAdmin(sources: SourceStats[], done: string | null, css: string, targets: ManualTarget[] = [], error: string | null = null): string {
+  const notice =
+    (done && NOTICES[done] ? `<p class="admin-notice" role="status">${NOTICES[done]}</p>` : "") +
+    (error ? `<p class="admin-notice" role="alert">入れられませんでした: ${escapeHtml(error)}</p>` : "");
   const list =
     sources.length === 0
       ? `<p class="empty-state">取得元はまだありません。</p>`
@@ -110,6 +228,11 @@ ${toggle}
 <section class="prose-panel"><div class="facts-panel">
 ${notice}
 ${list}
+</div></section>
+<section class="prose-panel"><div class="facts-panel">
+<h2>画面で読んだ感想の傾向を入れる</h2>
+<p class="admin-meta">本家のコメント欄は自動では読みません。運営か手元のブラウザの Claude が画面で読み、タグごとの件数だけをここで入れます。入れた票は BOT の票として出どころ付きで載り、上の「本家の票を消す」で取得元ごと消せます。</p>
+${renderManualForm(targets)}
 </div></section>
 </main>
 </body>

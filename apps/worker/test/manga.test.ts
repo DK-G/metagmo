@@ -2,7 +2,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
 import { parseFeed, type MangaEpisode } from "../src/manga";
-import { renderBuyLinks } from "../src/manga-lead";
+import { renderBuyLinks, roughCount } from "../src/manga-lead";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
 // D-021: 漫画の区画。公式 RSS から話のページを作り、一週間後に本家の感想を分類して票にする（取り込みは出どころ付き）。
@@ -263,7 +263,7 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
 
     const body = await (await SELF.fetch(`${BASE}/manga/${work}/920001`)).text();
     expect(body).not.toContain('<meta name="robots" content="noindex">');
-    expect(body).toContain("いいねの多いコメント上位 5 件（その時点で全 889 件）");
+    expect(body).toContain("いいねの多いコメント上位 5 件（その時点で 約 890 件）");
     expect(body).toContain("4 票");
     expect(body).toContain("元のコメント欄");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
@@ -341,6 +341,55 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect(src!.comments_enabled).toBe(0);
 
     expect((await SELF.fetch(`${BASE}/admin/manga/purge-all`, { method: "POST", body: new URLSearchParams({ source: "nope" }) })).status).toBe(400);
+  });
+});
+
+describe("/admin/manga/manual: 画面で読んだ感想の傾向を手で入れる", () => {
+  async function pendingEpisode() {
+    const ids = await setup({ comments: false });
+    const net = fakeFetch({ [`https://feed.example/${ids.work}.xml`]: feed(item("930001", "【第6話】話", "Thu, 03 Dec 2026 00:00:00 +0900")) });
+    await runDaily(env, NOW, { fetch: net.fn, fetchers: noFetchers });
+    return { ...ids, ep: (await episodeOf(ids.work, "930001"))! };
+  }
+  const post = (fields: Record<string, string>) =>
+    SELF.fetch(`${BASE}/admin/manga/manual`, { method: "POST", body: new URLSearchParams(fields), redirect: "manual" });
+
+  it("件数どおりの BOT の票を出どころ付きで入れ、話のページに丸めた総数を出す。二度は入れない", async () => {
+    const { work, ep } = await pendingEpisode();
+    const page = await (await SELF.fetch(`${BASE}/admin/manga`)).text();
+    expect(page).toContain(`value="${ep.entity_id}"`);
+
+    const res = await post({ episode: ep.entity_id, reader: "運営", sample: "30", total: "4539", tag0: "5", tag2: "3", tag8: "" });
+    expect(res.status).toBe(303);
+    const imp = await env.DB.prepare("SELECT * FROM vote_imports WHERE entity_id = ?").bind(ep.entity_id).first<Record<string, unknown>>();
+    expect(imp).toMatchObject({ method: "manual_read", model: "運営", sample_size: 30, total_comments: 4539, votes: 8 });
+    const { results } = await env.DB.prepare(
+      "SELECT t.tag_text, COUNT(*) AS n, MIN(v.is_bot) AS bot FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = ? GROUP BY t.tag_text ORDER BY t.tag_text",
+    )
+      .bind(ep.entity_id)
+      .all<{ tag_text: string; n: number; bot: number }>();
+    expect(results).toEqual([{ tag_text: "泣ける", n: 3, bot: 1 }, { tag_text: "神回", n: 5, bot: 1 }].sort((a, b) => (a.tag_text < b.tag_text ? -1 : 1)));
+
+    const body = await (await SELF.fetch(`${BASE}/manga/${work}/930001`)).text();
+    expect(body).toContain("画面に出ていたコメント 30 件（その時点で 約 4,500 件）を運営が読み");
+    expect(body).toContain("8 票");
+
+    expect((await post({ episode: ep.entity_id, reader: "運営", sample: "10", tag0: "1" })).status).toBe(400);
+  });
+
+  it("合計が読んだ件数を超える・読み手が不正・知らない話は断る", async () => {
+    const { ep } = await pendingEpisode();
+    expect((await post({ episode: ep.entity_id, reader: "運営", sample: "3", tag0: "2", tag1: "2" })).status).toBe(400);
+    expect((await post({ episode: ep.entity_id, reader: "だれか", sample: "3", tag0: "1" })).status).toBe(400);
+    expect((await post({ episode: "nope", reader: "運営", sample: "3", tag0: "1" })).status).toBe(400);
+    expect((await post({ episode: ep.entity_id, reader: "運営", sample: "3", total: "2" })).status).toBe(400);
+    expect(await env.DB.prepare("SELECT 1 FROM vote_imports WHERE entity_id = ?").bind(ep.entity_id).first()).toBeNull();
+  });
+});
+
+describe("roughCount", () => {
+  it("上 2 桁に丸める", () => {
+    expect([5, 12, 889, 4539, 12345].map(roughCount)).toEqual(["5", "約 12", "約 890", "約 4,500", "約 12,000"]);
   });
 });
 
