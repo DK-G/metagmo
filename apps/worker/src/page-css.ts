@@ -167,6 +167,23 @@ a {
   margin-left: auto;
 }
 
+@media (max-width: 899px) {
+  .site-nav {
+    padding: 10px 12px;
+    gap: 6px 10px;
+  }
+
+  .nav-links a {
+    padding: 6px 7px;
+    font-size: 13px;
+  }
+
+  .nav-links .new-page-link {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
 .nav-legend {
   display: none;
 }
@@ -626,7 +643,7 @@ a {
 }
 
 .tag-experience {
-  overflow: hidden;
+  overflow: clip;
   scroll-margin-top: 96px;
 }
 
