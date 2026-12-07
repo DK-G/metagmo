@@ -123,16 +123,17 @@ describe("ページ（/p/:id?nobot=1）", () => {
   it("BOT の票のボタンは、押すと ?nobot=1 へ、もう一度押すと外れる。他の視界は保つ", async () => {
     const entityId = await newEntity();
     await tag(entityId, "BOT が押した", [...n(3, ["up", "bot"]), ["down", "human"]]);
-    const button = (html: string) => html.match(/<a class="view-button[^>]*data-view="nobot"[^>]*>.*?<\/a>/)?.[0] ?? "";
+    const group = (html: string) =>
+      html.match(/<div class="view-group[^>]*data-view="nobot"[^>]*>[\s\S]*?<\/div>\n<\/div>/)?.[0] ?? "";
 
     const off = await (await SELF.fetch(`${BASE}/p/${entityId}?consensus=1`)).text();
-    expect(button(off)).toContain(`href="/p/${entityId}?consensus=1&amp;nobot=1"`);
-    expect(button(off)).toContain("<strong>含める</strong>");
+    expect(group(off)).toContain(`href="/p/${entityId}?consensus=1&amp;nobot=1"`);
+    expect(group(off)).toContain('<strong class="view-group-current">含める</strong>');
 
     const on = await (await SELF.fetch(`${BASE}/p/${entityId}?consensus=1&nobot=1`)).text();
-    expect(button(on)).toContain(`href="/p/${entityId}?consensus=1"`);
-    expect(button(on)).toContain('class="view-button state-1"');
-    expect(button(on)).toContain("<strong>除く</strong>");
+    expect(group(on)).toContain(`href="/p/${entityId}?consensus=1"`);
+    expect(group(on)).toContain('class="view-group state-1 is-engaged"');
+    expect(group(on)).toContain('<strong class="view-group-current">除く</strong>');
     // 他の視界のボタンも nobot=1 を引き継ぐ。
     expect(on).toContain(`href="/p/${entityId}?recent=1&amp;consensus=1&amp;nobot=1"`);
   });

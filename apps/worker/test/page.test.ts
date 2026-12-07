@@ -158,26 +158,28 @@ function listedTags(html: string): string[] {
   return [...list.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
 }
 
-/** 視界ボタン 1 つ分の <a> タグを返す。 */
-function viewButton(html: string, id: string): string {
-  const m = new RegExp(`<a class="view-button[^>]*data-view="${id}"[^>]*>`).exec(html);
+/** 視界グループ 1 つ分の HTML を返す。 */
+function viewGroup(html: string, id: string): string {
+  const m = new RegExp(`<div class="view-group[^>]*data-view="${id}"[^>]*>[\\s\\S]*?<\\/div>\\n<\\/div>`).exec(html);
   expect(m).not.toBeNull();
   return m![0];
 }
 
 describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
-  it("既定ではボタン 3 つが未押しで、押した先のリンクを持つ", async () => {
+  it("既定ではボタン 3 つが未押しで、各選択肢への直接リンクを持つ", async () => {
     const id = await newEntity("視界ボタンの既定", "未押しの確認。");
     await newTag(id, "合意される語", 4, 0);
     const html = await (await get(`/p/${id}`)).text();
     expect(html).toContain('<nav class="view-controls" aria-label="視界ボタン">');
     for (const view of ["recent", "consensus", "controversy"]) {
-      expect(viewButton(html, view)).toContain("state-0");
+      expect(viewGroup(html, view)).toContain('data-state="0"');
     }
-    expect(viewButton(html, "consensus")).toContain(`href="/p/${id}?consensus=1"`);
+    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=1"`);
+    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=2"`);
+    expect(html).toContain('data-lens="default"');
   });
 
-  it("?consensus=1 で合意ボタンが state-1 になり、表示するタグが既定と変わる", async () => {
+  it("?consensus=1 で合意が state-1 になり、表示タグと背景に沈むゴーストタグが分かれる", async () => {
     const id = await newEntity("視界ボタンの合意", "合意の確認。");
     await newTag(id, "合意される語", 4, 0);
     await newTag(id, "拒否される語", 0, 4);
@@ -189,13 +191,18 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     const res = await get(`/p/${id}?consensus=1`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    const consensus = viewButton(html, "consensus");
-    expect(consensus).toContain("view-button state-1");
+    const consensus = viewGroup(html, "consensus");
+    expect(consensus).toContain("view-group state-1 is-engaged");
     expect(consensus).toContain(`href="/p/${id}?consensus=2"`);
-    expect(html).toContain("<span>合意</span><strong>合意</strong>");
-    // 他のボタンは今の視界を保ったまま、自分だけ次の状態へ進める。
-    expect(viewButton(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1"`);
+    expect(consensus).toContain('<strong class="view-group-current">合意</strong>');
+    // 他の軸のセグメントは今の視界を保ったまま、自分だけ切り替える。
+    expect(viewGroup(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1"`);
     expect(listedTags(html)).toEqual(["合意される語"]);
+    // アクティブ視界バーとファインダー演出、および背景に沈んだゴーストタグが出る。
+    expect(html).toContain('data-lens="active"');
+    expect(html).toContain('data-remove-view="consensus"');
+    expect(html).toContain('class="cloud-ghosts"');
+    expect(html).toContain('class="cloud-word is-ghost"');
     // canonical は視界の値を付けない。
     expect(html).toContain(`<link rel="canonical" href="${BASE}/p/${id}">`);
   });
@@ -207,12 +214,12 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     await newTag(id, "割れる語", 2, 2);
 
     const rejected = await (await get(`/p/${id}?consensus=2`)).text();
-    expect(viewButton(rejected, "consensus")).toContain("state-2");
-    expect(viewButton(rejected, "consensus")).toContain(`href="/p/${id}"`);
+    expect(viewGroup(rejected, "consensus")).toContain("state-2 is-engaged");
+    expect(viewGroup(rejected, "consensus")).toContain(`href="/p/${id}"`);
     expect(listedTags(rejected)).toEqual(["拒否される語"]);
 
     const disputed = await (await get(`/p/${id}?controversy=1`)).text();
-    expect(viewButton(disputed, "controversy")).toContain("state-1");
+    expect(viewGroup(disputed, "controversy")).toContain("state-1 is-engaged");
     expect(listedTags(disputed)).toEqual(["割れる語"]);
   });
 

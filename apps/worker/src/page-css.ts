@@ -1,6 +1,23 @@
 // ページの見た目。docs/prototype/globals.css をそのまま写し、票数の表示だけ足した。
 
 export const PAGE_CSS = `
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(*) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+  }
+}
+
 :root {
   /* 紙と墨（2026-12-06）。事実は墨 --ink、印象は朱 --shu。賛成・反対の票は --green・--red のまま。 */
   --bg: #f5f2ea;
@@ -622,58 +639,304 @@ a {
 
 .view-controls {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  padding: 18px 22px;
+  padding: 16px 22px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
 
-.view-button {
+.view-group {
   display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.view-group.state-1 {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  background: color-mix(in srgb, var(--blue) 4%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.view-group.state-2 {
+  border-color: color-mix(in srgb, var(--orange) 50%, var(--line));
+  background: color-mix(in srgb, var(--orange) 5%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+
+.view-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.view-group-label {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  min-height: 70px;
-  padding: 12px;
-  color: var(--ink);
-  text-align: left;
-  text-decoration: none;
-}
-
-.view-button span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
+  letter-spacing: 0.03em;
 }
 
-.view-button strong {
-  font-size: 18px;
-  line-height: 1.15;
+.view-icon {
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1;
 }
 
-.view-button.state-1 {
-  background: #eaf1ff;
-  border-color: #acc4ff;
+.view-group.state-1 .view-group-label,
+.view-group.state-1 .view-group-current {
   color: var(--blue);
 }
 
-.view-button.state-2 {
-  background: #fff0e4;
-  border-color: #f0bc8a;
+.view-group.state-2 .view-group-label,
+.view-group.state-2 .view-group-current {
   color: var(--orange);
 }
 
-.cloud {
+.view-group-current {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.view-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.view-seg {
   display: flex;
-  min-height: 340px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.view-seg:hover {
+  color: var(--ink);
+  background: rgba(29, 27, 23, 0.05);
+}
+
+.view-seg.is-active.state-0 {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(29, 27, 23, 0.12);
+}
+
+.view-seg.is-active.state-1 {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(37, 95, 212, 0.3);
+}
+
+.view-seg.is-active.state-2 {
+  background: var(--orange);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(196, 103, 34, 0.3);
+}
+
+/* ---- 光学ファインダー（視界の現在地バー＋雲キャンバス） ---- */
+.lens-stage {
+  --lens-accent: var(--ink);
+  --lens-tint: transparent;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 220ms ease;
+}
+
+.lens-stage.tone-1 {
+  --lens-accent: var(--blue);
+  --lens-tint: rgba(37, 95, 212, 0.045);
+}
+
+.lens-stage.tone-2 {
+  --lens-accent: var(--orange);
+  --lens-tint: rgba(196, 103, 34, 0.05);
+}
+
+.lens-stage[data-lens="active"] {
+  box-shadow: inset 0 3px 0 var(--lens-accent);
+}
+
+.lens-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.lens-bar.is-active {
+  background: color-mix(in srgb, var(--lens-accent) 7%, var(--surface));
+  border-bottom-color: color-mix(in srgb, var(--lens-accent) 24%, var(--line));
+}
+
+.lens-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.lens-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.lens-bar.is-active .lens-kicker {
+  background: var(--lens-accent);
+  color: #fff;
+}
+
+.lens-status {
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.lens-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lens-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lens-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.lens-chip.state-1 {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  color: var(--blue);
+}
+
+.lens-chip.state-2 {
+  border-color: color-mix(in srgb, var(--orange) 50%, var(--line));
+  color: var(--orange);
+}
+
+.lens-chip:hover {
+  transform: translateY(-1px);
+  background: var(--surface-2);
+}
+
+.lens-chip-x {
+  margin-left: 2px;
+  font-weight: 900;
+  opacity: 0.7;
+}
+
+.lens-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.lens-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lens-count strong {
+  color: var(--ink);
+}
+
+.lens-reset {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.lens-reset:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.cloud {
+  position: relative;
+  display: flex;
+  min-height: 300px;
   align-items: center;
   justify-content: center;
   align-content: center;
   gap: 14px 20px;
   flex-wrap: wrap;
-  padding: clamp(26px, 5vw, 52px);
+  padding: clamp(28px, 5vw, 52px) clamp(22px, 4vw, 44px);
   background:
-    radial-gradient(circle at 20% 20%, rgba(29, 27, 23, 0.035), transparent 34%),
-    radial-gradient(circle at 80% 70%, rgba(201, 71, 43, 0.045), transparent 34%),
+    radial-gradient(circle at 20% 20%, rgba(29, 27, 23, 0.03), transparent 34%),
+    radial-gradient(circle at 80% 70%, rgba(201, 71, 43, 0.04), transparent 34%),
+    var(--surface);
+}
+
+.lens-stage[data-lens="active"] .cloud {
+  background:
+    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px 14px / 14px 2px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px 14px / 2px 14px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) 14px / 14px 2px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) 14px / 2px 14px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px calc(100% - 14px) / 14px 2px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px calc(100% - 14px) / 2px 14px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) calc(100% - 14px) / 14px 2px no-repeat,
+    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) calc(100% - 14px) / 2px 14px no-repeat,
+    linear-gradient(180deg, var(--lens-tint), var(--lens-tint)),
     var(--surface);
 }
 
@@ -689,7 +952,8 @@ a {
   font-size: var(--size);
   font-weight: 900;
   letter-spacing: 0;
-  line-height: 1;
+  line-height: 1.05;
+  transition: transform 180ms ease, opacity 220ms ease, filter 220ms ease;
 }
 
 .cloud-word.negative {
@@ -705,6 +969,92 @@ a {
 
 .cloud-word:hover {
   transform: translateY(-2px);
+}
+
+/* Focus + Context: 現在の視界から外れたタグは消さずに背景へ沈めて残す */
+.cloud-ghosts {
+  width: 100%;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+  text-align: center;
+}
+
+.cloud-ghosts-label {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+}
+
+.cloud-ghost-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+
+.cloud-word.is-ghost {
+  color: var(--muted);
+  opacity: 0.28;
+  filter: grayscale(1);
+  font-weight: 700;
+}
+
+.cloud-word.is-ghost:hover {
+  opacity: 0.72;
+  transform: none;
+}
+
+/* 雲の下へまとめた分析データ帯（輪郭・広がり・勢い・漏斗図） */
+.analysis-deck {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.analysis-deck-head {
+  padding: 16px 22px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.analysis-deck-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.analysis-deck-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.analysis-grid > figure {
+  border-right: 1px solid var(--line);
+}
+
+.analysis-grid > figure:nth-child(2n) {
+  border-right: 0;
+}
+
+@media (max-width: 780px) {
+  .view-controls,
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analysis-grid > figure {
+    border-right: 0;
+  }
 }
 
 .empty-state {

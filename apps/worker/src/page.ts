@@ -20,7 +20,7 @@ import {
   type ViewState,
   type ViewTag,
 } from "./views";
-import { renderViewButtons, viewQuery } from "./view-buttons";
+import { lensTone, renderActiveLensBar, renderViewButtons, viewQuery } from "./view-buttons";
 import { PAGE_CSS } from "./page-css";
 import { renderOutline } from "./outline";
 import { renderSpread } from "./spread";
@@ -117,15 +117,34 @@ function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string)
     .join("\n");
 }
 
-function renderCloud(tags: ViewTag[]): string {
-  if (tags.length === 0) return `<div class="empty-state">この視界に一致するタグはまだありません。</div>`;
+const safeVtId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
+
+function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string {
+  const visibleIds = new Set(tags.map((t) => t.id));
+  const ghosts = allTags === null ? [] : allTags.filter((t) => !visibleIds.has(t.id));
+  const maxAll = Math.max(1, ...(allTags ?? tags).map((t) => t.up + t.down));
+
+  const ghostHtml =
+    ghosts.length === 0
+      ? ""
+      : `\n<div class="cloud-ghosts" aria-label="この視界では背景に沈んだタグ"><span class="cloud-ghosts-label">背景に沈んだタグ（他の視界に存在）</span><div class="cloud-ghost-words">\n${ghosts
+          .map((t) => {
+            const ghostSize = Math.max(14, Math.round(wordSize(t.up + t.down, maxAll) * 0.62));
+            return `<span class="cloud-word is-ghost" style="--sure: 0; view-transition-name: tag-${safeVtId(t.id)}; --size: ${ghostSize}px" title="この視界では条件外（全体: 👍${t.up} 👎${t.down}）">${escapeHtml(t.tag_text)}</span>`;
+          })
+          .join("\n")}\n</div></div>`;
+
+  if (tags.length === 0) {
+    return `<div class="empty-state">この視界に一致するタグはまだありません。</div>${ghostHtml}`;
+  }
   const max = Math.max(1, ...tags.map((t) => t.up + t.down));
-  return tags
+  const activeHtml = tags
     .map((t) => {
       const cls = t.score < 0 ? "cloud-word negative" : "cloud-word";
-      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; --size: ${wordSize(t.up + t.down, max)}px" title="👍${t.up} 👎${t.down} 合計${t.up + t.down}">${escapeHtml(t.tag_text)}<small>👍${t.up} 👎${t.down}</small></span>`;
+      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${wordSize(t.up + t.down, max)}px" title="👍${t.up} 👎${t.down} 合計${t.up + t.down}">${escapeHtml(t.tag_text)}<small>👍${t.up} 👎${t.down}</small></span>`;
     })
     .join("\n");
+  return `${activeHtml}${ghostHtml}`;
 }
 
 /** voteButtons があれば票数の代わりに賛成・反対ボタン（Q-014、write-forms.ts）を置く。 */
@@ -229,6 +248,24 @@ export function renderEntityPage(
   const title = escapeHtml(entity.title);
   const summary = escapeHtml(entity.summary);
   const url = escapeHtml(pageUrl);
+  const isDefault = isDefaultView(view);
+  const totalTagCount = allTags === null ? tags.length : allTags.length;
+  const stageTone = lensTone(view);
+  const analysisBlocks = [
+    allTags === null ? renderOutline(tags, null) : renderOutline(allTags, tags),
+    allTags === null ? renderSpread(tags, null) : renderSpread(allTags, tags),
+    momentum,
+    allTags === null ? renderFunnel(tags, null) : renderFunnel(allTags, tags),
+  ].filter(Boolean);
+  const analysisDeck =
+    analysisBlocks.length === 0
+      ? ""
+      : `<section class="analysis-deck" aria-label="この視界のデータ内訳">
+<div class="analysis-deck-head"><h2>この視界のデータ内訳</h2><p>票の偏り・広がり・勢い・ばらつきを図で見られます。</p></div>
+<div class="analysis-grid">
+${analysisBlocks.join("\n")}
+</div>
+</section>`;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -265,19 +302,19 @@ ${renderFacts(facts, factReportButton)}
 ${factForm}
 </aside>
 <section class="tag-experience kind-impression" aria-label="タグ視界">
-<div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>ボタンを押すと、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
+<div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
 ${renderViewButtons(view, path)}
-${allTags === null ? renderOutline(tags, null) : renderOutline(allTags, tags)}
-${allTags === null ? renderSpread(tags, null) : renderSpread(allTags, tags)}
-${momentum}
-${allTags === null ? renderFunnel(tags, null) : renderFunnel(allTags, tags)}
+<div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
+${renderActiveLensBar(view, path, tags.length, totalTagCount)}
 <div class="cloud" aria-label="タグワードクラウド">
-${renderCloud(tags)}
+${renderCloud(tags, allTags)}
+</div>
 </div>
 <div class="tag-list">
 ${tags.length > 0 ? voteNote : ""}${renderTagList(tags, voteButtons)}
 </div>
 ${tagForm}
+${analysisDeck}
 ${renderViewDiff(diff, shouldStandardizeDiff(view))}
 </section>
 </section>

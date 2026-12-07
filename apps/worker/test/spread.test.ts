@@ -115,7 +115,7 @@ describe("票の集まり方の部品（D-014）", () => {
 });
 
 describe("票の集まり方（/p/:id）", () => {
-  it("輪郭の下、雲の上に帯が 1 本出る", async () => {
+  it("雲の下で輪郭の次に帯が 1 本出る", async () => {
     const id = await newEntity("帯あり");
     await newTag(id, "合意", 4, 0);
     await newTag(id, "割れ", 2, 2);
@@ -125,7 +125,7 @@ describe("票の集まり方（/p/:id）", () => {
     const at = html.indexOf('<figure class="vote-spread">');
     expect(at).toBeGreaterThan(outline);
     expect(outline).toBeGreaterThan(0);
-    expect(at).toBeLessThan(html.indexOf('<div class="cloud"'));
+    expect(at).toBeGreaterThan(html.indexOf('<div class="cloud"'));
     expect(html).toContain("票のあるタグ 3 個のうち、実質 3.0 個");
   });
 

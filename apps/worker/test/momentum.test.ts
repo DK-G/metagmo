@@ -128,7 +128,7 @@ async function tagWithVotes(entityId: string, text: string, n: number, bot = fal
 }
 
 describe("票の勢い（/p/:id）", () => {
-  it("集まり方の帯の下、雲の上に 1 本出る", async () => {
+  it("雲の下で集まり方の帯の次に 1 本出る", async () => {
     const id = await newEntity();
     await tagWithVotes(id, "多い", 6);
     await tagWithVotes(id, "少ない", 2);
@@ -138,7 +138,7 @@ describe("票の勢い（/p/:id）", () => {
     const at = html.indexOf('<figure class="vote-momentum">');
     expect(spread).toBeGreaterThan(0);
     expect(at).toBeGreaterThan(spread);
-    expect(at).toBeLessThan(html.indexOf('<div class="cloud"'));
+    expect(at).toBeGreaterThan(html.indexOf('<div class="cloud"'));
     expect(html).toContain("伸びている 1");
     expect(html).toContain("まだ少ない 2");
   });
