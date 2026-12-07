@@ -12,6 +12,7 @@
 - 12-06 見た目の作り直し（Codex 1＋2 案）を `feat/design-refresh` に実装: 共通ナビ `src/site-shell.ts`（左の縦・狭い画面は上）、紙と墨・明朝、事実は墨・印象は朱（賛否の色は別）、トップと /manga に絵のヒーロー。本番公開（Worker 43a58529）。
 - 12-06 その正体: 54 人は Tencent Cloud 等の偽 iPhone、1 人は作者。人の閲覧は 0。
 - 12-07 偽物を外す `fix/view-filter-cloud` を main に統合・push・本番 deploy（Worker 3b5a56f5）。本番で偽 iPhone の閲覧が数えられないことを確認（page_views 151 のまま）。次: 12-14 に人の閲覧数を見る。
+- 12-07 視界セグメントバー・光学ファインダー・ゴースト表示・トップ体験デモを `feat/lens-ui`（99d4a3a）で main に統合・push・本番 deploy（Worker 22c2b767）。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
