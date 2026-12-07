@@ -26,21 +26,19 @@ import { HERO_ART, KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
 /** /manga とトップに出す新着の話の数。 */
 export const RECENT_EPISODES = 30;
 
-// /manga の作品の行（題・作者・最新の話）。
+// /manga の作品の行（題・作者・最新の話）。長大タイトルが縦長に潰れないよう上段全幅＋下段メタの 2 段組にする。
 const MANGA_INDEX_CSS = `
 .work-rows { display: grid; margin: 18px 0 0; }
-.work-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; align-items: baseline; padding: 14px 2px; border-top: 1px solid var(--line); }
+.work-row { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 16px 4px; border-top: 1px solid var(--line); }
 .work-row:last-child { border-bottom: 1px solid var(--line); }
-.work-row h3 { margin: 0; font-size: 19px; line-height: 1.35; }
-.work-row h3 a { color: var(--ink); text-decoration: none; }
-.work-row h3 a:hover { text-decoration: underline; }
-.work-row .work-author { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.work-row .work-latest { margin: 0; color: var(--muted); font-size: 13px; text-align: right; }
-.work-row .work-latest a { color: var(--ink); font-weight: 700; }
-@media (max-width: 640px) {
-  .work-row { grid-template-columns: 1fr; }
-  .work-row .work-latest { text-align: left; }
-}
+.work-row h3 { margin: 0; font-size: 18px; line-height: 1.4; text-wrap: pretty; }
+.work-row h3 a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--ink) 28%, transparent); text-underline-offset: 0.22em; }
+.work-row h3 a:hover { text-decoration-color: var(--ink); }
+.work-row .work-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+.work-row .work-author { margin: 0; color: var(--muted); font-size: 13px; }
+.work-row .work-latest { margin: 0; color: var(--muted); font-size: 13px; }
+.work-row .work-latest a { color: var(--ink); font-weight: 700; text-decoration: none; }
+.work-row .work-latest a:hover { text-decoration: underline; }
 `;
 
 function layout(opts: {
@@ -54,7 +52,7 @@ function layout(opts: {
 }): string {
   const hero = opts.index
     ? `<section class="site-hero" id="top">
-<div><p class="eyebrow">漫画</p><h1>${escapeHtml(opts.heading)}</h1><p class="hero-lead">${escapeHtml(opts.lead)}</p></div>
+<div><p class="eyebrow">メタグモ</p><h1>${escapeHtml(opts.heading)}</h1><p class="hero-lead">${escapeHtml(opts.lead)}</p></div>
 ${HERO_ART}
 </section>
 <div class="hero-kinds">${KINDS_LEGEND}</div>`
@@ -121,7 +119,8 @@ function renderWorks(works: MangaWork[], recent: RecentEpisode[]): string {
       ? `<p class="work-latest">最新 <a href="${episodePath(w.id, e.source_episode_id)}">${escapeHtml(e.title)}</a> ${jstDate(e.published_at)}</p>`
       : "";
     const author = w.author ? `<p class="work-author">${escapeHtml(w.author)}</p>` : "";
-    return `<article class="work-row"><div><h3><a href="${workPath(w.id)}">${escapeHtml(w.title)}</a></h3>${author}</div>${last}</article>`;
+    const meta = author || last ? `<div class="work-meta">${author}${last}</div>` : "";
+    return `<article class="work-row"><h3><a href="${workPath(w.id)}">${escapeHtml(w.title)}</a></h3>${meta}</article>`;
   });
   return `<div class="work-rows">${rows.join("")}</div>`;
 }

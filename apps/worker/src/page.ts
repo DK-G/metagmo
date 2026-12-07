@@ -301,7 +301,7 @@ ${renderFacts(facts, factReportButton)}
 </div>
 ${factForm}
 </aside>
-<section class="tag-experience kind-impression" aria-label="タグ視界">
+<section id="tag-experience" class="tag-experience kind-impression" aria-label="タグ視界">
 <div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
 ${renderViewButtons(view, path)}
 <div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">

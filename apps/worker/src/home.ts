@@ -46,13 +46,19 @@ const HOME_CSS = `
 
 .home-list .fact-item h2 {
   margin: 0 0 6px;
-  font-size: 20px;
-  line-height: 1.3;
+  font-size: 19px;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .home-list .fact-item h2 a {
   color: var(--ink);
   font-size: inherit;
+  text-decoration: none;
+}
+
+.home-list .fact-item h2 a:hover {
+  text-decoration: underline;
 }
 
 .home-list .fact-item p {
@@ -280,6 +286,14 @@ const HOME_CSS = `
 #hl-consensus:checked ~ .hero-demo-stage .hero-demo-word[data-consensus],
 #hl-controversy:checked ~ .hero-demo-stage .hero-demo-word[data-controversy] {
   transform: scale(1.08);
+}
+
+#hl-all:focus-visible ~ .hero-demo-tabs label[for="hl-all"],
+#hl-recent:focus-visible ~ .hero-demo-tabs label[for="hl-recent"],
+#hl-consensus:focus-visible ~ .hero-demo-tabs label[for="hl-consensus"],
+#hl-controversy:focus-visible ~ .hero-demo-tabs label[for="hl-controversy"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 @media (max-width: 520px) {

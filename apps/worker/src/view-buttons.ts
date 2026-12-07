@@ -135,6 +135,9 @@ export function lensTone(view: ViewState): "default" | "tone-1" | "tone-2" {
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
+/** 視界切替時にページ先頭へ戻らずタグの雲の位置を保つためのアンカー。 */
+export const VIEW_ANCHOR = "#tag-experience";
+
 /**
  * 視界ボタン 4 軸のセグメントバー HTML。
  * 各軸は全選択肢を横に並べ、現在選ばれている視界と他の視界が一目で分かる。
@@ -147,7 +150,7 @@ export function renderViewButtons(view: ViewState, path: string): string {
         .map((opt) => {
           const cls = opt.active ? `view-seg is-active state-${opt.state}` : `view-seg state-${opt.state}`;
           const currentAttr = opt.active ? ` aria-current="true"` : "";
-          return `<a class="${cls}" href="${escapeAttr(opt.href)}" data-view="${group.id}" data-option="${opt.state}"${currentAttr}>${opt.label}</a>`;
+          return `<a class="${cls}" href="${escapeAttr(opt.href)}${VIEW_ANCHOR}" data-view="${group.id}" data-option="${opt.state}"${currentAttr}>${opt.label}</a>`;
         })
         .join("");
       return `<div class="view-group ${activeCls}" data-view="${group.id}" data-state="${group.currentState}">
@@ -178,7 +181,7 @@ export function renderActiveLensBar(
   const chips = activeLensChips(view, path)
     .map(
       (c) =>
-        `<a class="lens-chip state-${c.state}" href="${escapeAttr(c.removeHref)}" data-remove-view="${c.id}" title="${escapeAttr(c.label)}の視界を外す"><span class="lens-chip-icon" aria-hidden="true">${c.icon}</span><span>${c.label}: <strong>${c.stateLabel}</strong></span><span class="lens-chip-x" aria-hidden="true">×</span></a>`,
+        `<a class="lens-chip state-${c.state}" href="${escapeAttr(c.removeHref)}${VIEW_ANCHOR}" data-remove-view="${c.id}" title="${escapeAttr(c.label)}の視界を外す"><span class="lens-chip-icon" aria-hidden="true">${c.icon}</span><span>${c.label}: <strong>${c.stateLabel}</strong></span><span class="lens-chip-x" aria-hidden="true">×</span></a>`,
     )
     .join("");
   const hiddenCount = Math.max(0, totalCount - visibleCount);
@@ -188,6 +191,6 @@ export function renderActiveLensBar(
       : `全 ${totalCount} タグ中 <strong>${visibleCount}</strong> 件が浮上`;
   return `<div class="lens-bar is-active ${lensTone(view)}" data-lens-state="active">
 <div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><div class="lens-chips">${chips}</div></div>
-<div class="lens-bar-meta"><span class="lens-count">${countText}</span><a class="lens-reset" href="${escapeAttr(path)}">素の視界に戻す</a></div>
+<div class="lens-bar-meta"><span class="lens-count">${countText}</span><a class="lens-reset" href="${escapeAttr(path)}${VIEW_ANCHOR}">素の視界に戻す</a></div>
 </div>`;
 }

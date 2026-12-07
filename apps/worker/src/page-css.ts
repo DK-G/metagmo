@@ -19,6 +19,7 @@ export const PAGE_CSS = `
 }
 
 :root {
+  color-scheme: light;
   /* 紙と墨（2026-12-06）。事実は墨 --ink、印象は朱 --shu。賛成・反対の票は --green・--red のまま。 */
   --bg: #f5f2ea;
   --ink: #1d1b17;
@@ -80,6 +81,11 @@ a {
   color: inherit;
 }
 
+:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .app-shell {
   min-height: 100vh;
 }
@@ -90,9 +96,11 @@ a {
   top: 0;
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
-  padding: 12px clamp(14px, 4vw, 28px);
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px clamp(14px, 4vw, 28px);
   background: rgba(245, 242, 234, 0.94);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
@@ -126,20 +134,19 @@ a {
 
 .nav-links {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .nav-links a {
   flex: none;
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -351,6 +358,14 @@ a {
 
 .aside-block .kind {
   background: var(--surface);
+}
+
+@media (min-width: 1181px) {
+  .page-aside {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -595,7 +610,6 @@ a {
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
-  outline: none;
 }
 
 .fact-form textarea,
@@ -613,6 +627,14 @@ a {
 
 .tag-experience {
   overflow: hidden;
+  scroll-margin-top: 96px;
+}
+
+@media (min-width: 981px) {
+  .content-grid .facts-panel {
+    position: sticky;
+    top: 24px;
+  }
 }
 
 .toolbar {
@@ -657,14 +679,14 @@ a {
 }
 
 .view-group.state-1 {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
-  background: color-mix(in srgb, var(--blue) 4%, var(--surface));
+  border-color: color-mix(in oklab, var(--blue) 45%, var(--line));
+  background: color-mix(in oklab, var(--blue) 4%, var(--surface));
   box-shadow: inset 3px 0 0 var(--blue);
 }
 
 .view-group.state-2 {
-  border-color: color-mix(in srgb, var(--orange) 50%, var(--line));
-  background: color-mix(in srgb, var(--orange) 5%, var(--surface));
+  border-color: color-mix(in oklab, var(--orange) 50%, var(--line));
+  background: color-mix(in oklab, var(--orange) 5%, var(--surface));
   box-shadow: inset 3px 0 0 var(--orange);
 }
 
@@ -793,8 +815,8 @@ a {
 }
 
 .lens-bar.is-active {
-  background: color-mix(in srgb, var(--lens-accent) 7%, var(--surface));
-  border-bottom-color: color-mix(in srgb, var(--lens-accent) 24%, var(--line));
+  background: color-mix(in oklab, var(--lens-accent) 7%, var(--surface));
+  border-bottom-color: color-mix(in oklab, var(--lens-accent) 24%, var(--line));
 }
 
 .lens-bar-main {
@@ -854,12 +876,12 @@ a {
 }
 
 .lens-chip.state-1 {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  border-color: color-mix(in oklab, var(--blue) 45%, var(--line));
   color: var(--blue);
 }
 
 .lens-chip.state-2 {
-  border-color: color-mix(in srgb, var(--orange) 50%, var(--line));
+  border-color: color-mix(in oklab, var(--orange) 50%, var(--line));
   color: var(--orange);
 }
 
@@ -948,7 +970,7 @@ a {
   background: transparent;
   color: var(--green);
   /* 濃さ --sure（0〜1）で灰色から向きの色へ寄せる（D-012）。--sure の無い差の 2 段は 1＝今の色のまま。 */
-  color: color-mix(in srgb, var(--green) calc(var(--sure, 1) * 100%), var(--muted));
+  color: color-mix(in oklab, var(--green) calc(var(--sure, 1) * 100%), var(--muted));
   font-size: var(--size);
   font-weight: 900;
   letter-spacing: 0;
@@ -958,7 +980,7 @@ a {
 
 .cloud-word.negative {
   color: var(--red);
-  color: color-mix(in srgb, var(--red) calc(var(--sure, 1) * 100%), var(--muted));
+  color: color-mix(in oklab, var(--red) calc(var(--sure, 1) * 100%), var(--muted));
 }
 
 .cloud-word small {
@@ -1054,6 +1076,33 @@ a {
 
   .analysis-grid > figure {
     border-right: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .view-seg {
+    min-height: 44px;
+  }
+
+  .lens-chip,
+  .lens-reset {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .cloud-word.is-ghost {
+    opacity: 0.45;
+  }
+}
+
+@media (forced-colors: active) {
+  .lens-stage[data-lens="active"] {
+    border: 2px solid Highlight;
+  }
+
+  .view-seg.is-active {
+    border: 2px solid Highlight;
   }
 }
 
@@ -1375,8 +1424,8 @@ a {
 .momentum-key-rising { --key: var(--green); }
 .momentum-key-peak { --key: var(--blue); }
 .momentum-key-revived { --key: var(--orange); }
-.momentum-key-fading { --key: color-mix(in srgb, var(--red) 55%, var(--surface)); }
-.momentum-key-few { --key: color-mix(in srgb, var(--muted) 30%, var(--surface)); }
+.momentum-key-fading { --key: color-mix(in oklab, var(--red) 55%, var(--surface)); }
+.momentum-key-few { --key: color-mix(in oklab, var(--muted) 30%, var(--surface)); }
 
 /* 票の漏斗図（D-018）。票数（対数）と賛成の割合の散布図に、全体の割合と偶然の揺れの幅の線を引く。 */
 .vote-funnel {

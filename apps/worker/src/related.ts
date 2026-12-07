@@ -26,7 +26,9 @@ export const RELATED_CSS = `
 .related-block { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .related-block h2 { margin: 0 0 8px; font-size: 16px; }
 .related-block ul { margin: 0; padding-left: 1.2em; }
-.related-block li { margin: 4px 0; overflow-wrap: anywhere; }
+.related-block li { margin: 6px 0; overflow-wrap: anywhere; }
+.related-block li a { text-decoration: none; }
+.related-block li a:hover { text-decoration: underline; }
 .related-block .note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .episode-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-weight: 800; }
 .episode-nav a { overflow-wrap: anywhere; }

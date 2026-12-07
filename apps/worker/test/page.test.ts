@@ -174,8 +174,8 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     for (const view of ["recent", "consensus", "controversy"]) {
       expect(viewGroup(html, view)).toContain('data-state="0"');
     }
-    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=1"`);
-    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=2"`);
+    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=1#tag-experience"`);
+    expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=2#tag-experience"`);
     expect(html).toContain('data-lens="default"');
   });
 
@@ -193,10 +193,10 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     const html = await res.text();
     const consensus = viewGroup(html, "consensus");
     expect(consensus).toContain("view-group state-1 is-engaged");
-    expect(consensus).toContain(`href="/p/${id}?consensus=2"`);
+    expect(consensus).toContain(`href="/p/${id}?consensus=2#tag-experience"`);
     expect(consensus).toContain('<strong class="view-group-current">合意</strong>');
     // 他の軸のセグメントは今の視界を保ったまま、自分だけ切り替える。
-    expect(viewGroup(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1"`);
+    expect(viewGroup(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1#tag-experience"`);
     expect(listedTags(html)).toEqual(["合意される語"]);
     // アクティブ視界バーとファインダー演出、および背景に沈んだゴーストタグが出る。
     expect(html).toContain('data-lens="active"');
@@ -215,7 +215,7 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
 
     const rejected = await (await get(`/p/${id}?consensus=2`)).text();
     expect(viewGroup(rejected, "consensus")).toContain("state-2 is-engaged");
-    expect(viewGroup(rejected, "consensus")).toContain(`href="/p/${id}"`);
+    expect(viewGroup(rejected, "consensus")).toContain(`href="/p/${id}#tag-experience"`);
     expect(listedTags(rejected)).toEqual(["拒否される語"]);
 
     const disputed = await (await get(`/p/${id}?controversy=1`)).text();

@@ -84,12 +84,12 @@ describe("renderViewButtons（セグメント型）", () => {
     expect(html).toContain('aria-label="視界ボタン"');
     expect(html.match(/<div class="view-group /g)).toHaveLength(4);
     expect(html).toContain('data-view="recent" data-state="0"');
-    expect(html).toContain('class="view-seg is-active state-0" href="/p/abc?consensus=1&amp;controversy=2" data-view="recent" data-option="0" aria-current="true">全期間</a>');
-    expect(html).toContain('class="view-seg state-1" href="/p/abc?recent=1&amp;consensus=1&amp;controversy=2" data-view="recent" data-option="1">7日以内</a>');
-    expect(html).toContain('class="view-seg state-2" href="/p/abc?recent=2&amp;consensus=1&amp;controversy=2" data-view="recent" data-option="2">7日より前</a>');
-    expect(html).toContain('class="view-seg is-active state-1" href="/p/abc?consensus=1&amp;controversy=2" data-view="consensus" data-option="1" aria-current="true">合意</a>');
-    expect(html).toContain('class="view-seg is-active state-2" href="/p/abc?consensus=1&amp;controversy=2" data-view="controversy" data-option="2" aria-current="true">決着済み</a>');
-    expect(html).toContain('class="view-seg state-1" href="/p/abc?consensus=1&amp;controversy=2&amp;nobot=1" data-view="nobot" data-option="1">除く</a>');
+    expect(html).toContain('class="view-seg is-active state-0" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="0" aria-current="true">全期間</a>');
+    expect(html).toContain('class="view-seg state-1" href="/p/abc?recent=1&amp;consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="1">7日以内</a>');
+    expect(html).toContain('class="view-seg state-2" href="/p/abc?recent=2&amp;consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="2">7日より前</a>');
+    expect(html).toContain('class="view-seg is-active state-1" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="consensus" data-option="1" aria-current="true">合意</a>');
+    expect(html).toContain('class="view-seg is-active state-2" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="controversy" data-option="2" aria-current="true">決着済み</a>');
+    expect(html).toContain('class="view-seg state-1" href="/p/abc?consensus=1&amp;controversy=2&amp;nobot=1#tag-experience" data-view="nobot" data-option="1">除く</a>');
   });
 
   it("viewSegmentGroups は 1 クリックで任意の状態へ直接飛ぶリンクを返す", () => {
@@ -103,7 +103,7 @@ describe("renderViewButtons（セグメント型）", () => {
   });
 
   it("パスに混じった記号はエスケープする", () => {
-    expect(renderViewButtons(DEFAULT_VIEW, '/p/"x<')).toContain('href="/p/&quot;x&lt;?recent=1"');
+    expect(renderViewButtons(DEFAULT_VIEW, '/p/"x<')).toContain('href="/p/&quot;x&lt;?recent=1#tag-experience"');
   });
 });
 
@@ -124,9 +124,9 @@ describe("renderActiveLensBar", () => {
     const html = renderActiveLensBar(view, PATH, 3, 10);
     expect(html).toContain('data-lens-state="active"');
     expect(html).toContain('data-remove-view="recent"');
-    expect(html).toContain('href="/p/abc?controversy=2"');
+    expect(html).toContain('href="/p/abc?controversy=2#tag-experience"');
     expect(html).toContain("<strong>3</strong> 件が浮上（7 件が背景に沈み）");
-    expect(html).toContain('<a class="lens-reset" href="/p/abc">素の視界に戻す</a>');
+    expect(html).toContain('<a class="lens-reset" href="/p/abc#tag-experience">素の視界に戻す</a>');
   });
 });
 
