@@ -22,7 +22,7 @@ const RELATED_LIMIT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const RELATED_CSS = `
-.related { margin: 0 clamp(18px, 4vw, 56px) 24px; display: grid; gap: 14px; }
+.related { max-width: 1160px; margin: 0 auto 24px; padding: 0 clamp(18px, 4vw, 40px); display: grid; gap: 14px; }
 .related-block { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .related-block h2 { margin: 0 0 8px; font-size: 16px; }
 .related-block ul { margin: 0; padding-left: 1.2em; }

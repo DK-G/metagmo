@@ -209,62 +209,35 @@ a {
 }
 
 @media (min-width: 900px) {
-  .app-shell {
-    padding-left: var(--nav-w);
-  }
-
   .site-nav {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: var(--nav-w);
-    flex-direction: column;
-    align-items: stretch;
-    gap: 28px;
-    padding: 28px 18px;
-    border-right: 1px solid var(--line);
-    border-bottom: 0;
-    background: var(--bg);
-    backdrop-filter: none;
+    padding: 12px max(28px, calc((100vw - 1160px) / 2 + 28px));
   }
 
   .nav-links {
-    flex: none;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    overflow: visible;
+    flex: 1;
+    gap: 6px;
   }
 
   .nav-links a {
-    padding: 9px 12px;
-    font-size: 15px;
-  }
-
-  .nav-links a[aria-current="page"] {
-    box-shadow: inset 3px 0 0 var(--ink);
+    padding: 7px 12px;
+    font-size: 14px;
   }
 
   .nav-links .new-page-link {
-    margin: 18px 0 0;
-  }
-
-  .nav-legend {
-    display: grid;
-    gap: 6px;
-    margin: auto 0 0;
-    padding: 14px 12px 0;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
+    margin-left: auto;
+    padding: 0 16px;
   }
 }
 
 /* ---- ヒーロー（トップ・/manga）と右の列 ---- */
 .site-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 340px);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 400px);
   gap: clamp(20px, 4vw, 48px);
   align-items: center;
-  padding: clamp(32px, 5vw, 64px) clamp(18px, 4vw, 56px) clamp(20px, 3vw, 32px);
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: clamp(32px, 5vw, 56px) clamp(18px, 4vw, 40px) clamp(20px, 3vw, 28px);
 }
 
 .site-hero .eyebrow {
@@ -331,7 +304,9 @@ a {
 }
 
 .hero-kinds {
-  padding: 0 clamp(18px, 4vw, 56px) clamp(20px, 3vw, 32px);
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 0 clamp(18px, 4vw, 40px) clamp(20px, 3vw, 28px);
 }
 
 .hero-kinds .kinds {
@@ -343,7 +318,9 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: 24px;
-  padding-right: clamp(18px, 4vw, 56px);
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-right: clamp(18px, 4vw, 40px);
 }
 
 .page-columns > .page-main > section {
@@ -491,9 +468,11 @@ a {
 .entity-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(28px, 5vw, 72px);
+  gap: clamp(24px, 4vw, 56px);
   align-items: end;
-  padding: clamp(44px, 7vw, 84px) clamp(18px, 4vw, 56px) 34px;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: clamp(32px, 5vw, 56px) clamp(18px, 4vw, 40px) 24px;
 }
 
 .entity-type {
@@ -548,41 +527,78 @@ a {
 
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 0.42fr) minmax(0, 1fr);
-  gap: 22px;
-  padding: 0 clamp(18px, 4vw, 56px) clamp(48px, 7vw, 82px);
+  grid-template-columns: 1fr;
+  gap: 20px;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 0 clamp(18px, 4vw, 40px) clamp(48px, 7vw, 82px);
 }
 
 .facts-panel,
 .tag-experience {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: var(--shadow);
 }
 
 .facts-panel {
   align-self: start;
-  padding: 22px;
+  padding: 18px 22px;
 }
 
 .section-title h2,
 .toolbar h2 {
   margin: 0;
-  font-size: 26px;
-  line-height: 1.1;
+  font-size: 24px;
+  line-height: 1.15;
 }
 
 .section-title p,
 .toolbar p {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
 }
 
 .facts-list {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px;
-  margin: 22px 0;
+  margin: 14px 0 0;
+}
+
+.fact-form-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.fact-form-wrap > summary {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fact-form-wrap > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fact-form-wrap > summary:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.fact-form-wrap[open] > summary {
+  margin-bottom: 12px;
 }
 
 .fact-item {
@@ -644,14 +660,7 @@ a {
 
 .tag-experience {
   overflow: clip;
-  scroll-margin-top: 96px;
-}
-
-@media (min-width: 981px) {
-  .content-grid .facts-panel {
-    position: sticky;
-    top: 24px;
-  }
+  scroll-margin-top: 84px;
 }
 
 .toolbar {
@@ -678,11 +687,17 @@ a {
 
 .view-controls {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
   padding: 16px 22px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 1020px) {
+  .view-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .view-group {
@@ -762,12 +777,13 @@ a {
   align-items: center;
   justify-content: center;
   min-height: 34px;
-  padding: 5px 8px;
+  padding: 5px 6px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   line-height: 1.2;
+  white-space: nowrap;
   text-align: center;
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
@@ -952,13 +968,13 @@ a {
 .cloud {
   position: relative;
   display: flex;
-  min-height: 300px;
+  min-height: 380px;
   align-items: center;
   justify-content: center;
   align-content: center;
-  gap: 14px 20px;
+  gap: 18px 28px;
   flex-wrap: wrap;
-  padding: clamp(28px, 5vw, 52px) clamp(22px, 4vw, 44px);
+  padding: clamp(36px, 6vw, 68px) clamp(24px, 5vw, 56px);
   background:
     radial-gradient(circle at 20% 20%, rgba(29, 27, 23, 0.03), transparent 34%),
     radial-gradient(circle at 80% 70%, rgba(201, 71, 43, 0.04), transparent 34%),
@@ -988,10 +1004,10 @@ a {
   color: var(--green);
   /* 濃さ --sure（0〜1）で灰色から向きの色へ寄せる（D-012）。--sure の無い差の 2 段は 1＝今の色のまま。 */
   color: color-mix(in oklab, var(--green) calc(var(--sure, 1) * 100%), var(--muted));
-  font-size: var(--size);
+  font-size: clamp(20px, calc(var(--size) * 1.28), 72px);
   font-weight: 900;
   letter-spacing: 0;
-  line-height: 1.05;
+  line-height: 1.08;
   transition: transform 180ms ease, opacity 220ms ease, filter 220ms ease;
 }
 
@@ -1002,8 +1018,9 @@ a {
 
 .cloud-word small {
   color: var(--muted);
-  font-size: max(11px, calc(var(--size) * 0.28));
-  font-weight: 800;
+  font-size: max(11px, calc(var(--size) * 0.25));
+  font-weight: 700;
+  opacity: 0.72;
 }
 
 .cloud-word:hover {

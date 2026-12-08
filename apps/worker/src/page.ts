@@ -266,6 +266,13 @@ export function renderEntityPage(
 ${analysisBlocks.join("\n")}
 </div>
 </section>`;
+  const wrappedFactForm =
+    factForm === ""
+      ? ""
+      : `<details class="fact-form-wrap"${factForm.includes('class="form-error"') ? " open" : ""}>
+<summary>＋ ファクトを追加する</summary>
+${factForm}
+</details>`;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -299,7 +306,7 @@ ${extra.lead ?? ""}${statusNote}<section class="content-grid">
 <div class="facts-list">
 ${renderFacts(facts, factReportButton)}
 </div>
-${factForm}
+${wrappedFactForm}
 </aside>
 <section id="tag-experience" class="tag-experience kind-impression" aria-label="タグ視界">
 <div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>

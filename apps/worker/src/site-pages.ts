@@ -16,7 +16,9 @@ export const SITE_CSS = `
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
-  padding: 22px clamp(18px, 4vw, 56px) 32px;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 22px clamp(18px, 4vw, 40px) 32px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
