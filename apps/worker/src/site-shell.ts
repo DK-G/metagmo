@@ -1,5 +1,5 @@
-// 全ページ共通の枠（2026-12-06 デザインの作り直し、Codex の案 1 の骨組み＋案 2 の文字と色）。
-// 広い画面では左の縦のナビ、狭い画面では上の横のナビになる（CSS は page-css.ts の「サイトの枠」）。
+// 全ページ共通の枠（2026-12-08 左端アコーディオン形式）。
+// 普段は左端のスリムなトグル（幅 52px / 狭い画面は左上のコンパクトボタン）だけに畳み、開くと縦メニューが展開される。
 // 色の決まり: 事実は墨（--ink）、印象は朱（--shu）。賛成・反対の票の色（--green・--red）はこれと別に保つ。
 // ほかのモジュールを読み込まない（site-pages.ts と page.ts の循環を増やさない）。
 
@@ -15,16 +15,21 @@ const NAV: { key: Exclude<NavKey, null | "new">; href: string; label: string }[]
 /** トップバーの右に置く「ページを作る」へのリンク（Q-016）。ナビの中に置く。 */
 export const NEW_PAGE_LINK = `<a class="new-page-link" href="/new">＋ ページを作る</a>`;
 
-/** 全ページの先頭に置くナビ。 */
+/** 全ページの左端に置くアコーディオン式ナビ（JS なしの <details>）。 */
 export function siteHeader(active: NavKey): string {
   const links = NAV.map(
     (n) => `<a href="${n.href}"${n.key === active ? ` aria-current="page"` : ""}>${n.label}</a>`,
   ).join("");
   const newLink = active === "new" ? NEW_PAGE_LINK.replace(`href="/new"`, `href="/new" aria-current="page"`) : NEW_PAGE_LINK;
   return `<header class="site-nav">
+<details class="nav-drawer">
+<summary class="nav-toggle" aria-label="メニューを開く"><span class="nav-toggle-bars" aria-hidden="true"></span><span class="brand-mark" aria-hidden="true">メ</span><span class="nav-toggle-text">閉じる</span></summary>
+<div class="nav-panel">
 <a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark" aria-hidden="true">メ</span><span class="brand-name">メタグモ</span></a>
 <nav class="nav-links" aria-label="サイト内">${links}${newLink}</nav>
 <p class="nav-legend" aria-hidden="true"><span class="kind-dot kind-fact">事実</span><span class="kind-dot kind-impression">印象</span></p>
+</div>
+</details>
 </header>`;
 }
 

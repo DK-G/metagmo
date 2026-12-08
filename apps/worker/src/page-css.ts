@@ -90,20 +90,127 @@ a {
   min-height: 100vh;
 }
 
-/* ---- サイトの枠（site-shell.ts の siteHeader）。広い画面は左の縦のナビ、狭い画面は上の横のナビ ---- */
+/* ---- サイトの枠（site-shell.ts の siteHeader）。左端アコーディオン形式（JS なし <details>） ---- */
 .site-nav {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+}
+
+.nav-drawer {
+  position: relative;
+}
+
+.nav-toggle {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 10px clamp(14px, 4vw, 28px);
-  background: rgba(245, 242, 234, 0.94);
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(12px);
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 2px 10px rgba(29, 27, 23, 0.1);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.nav-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.nav-toggle:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+}
+
+.nav-toggle-bars {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 12px;
+  flex: none;
+}
+
+.nav-toggle-bars::before,
+.nav-toggle-bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: transform 180ms ease, top 180ms ease, box-shadow 180ms ease;
+}
+
+.nav-toggle-bars::before {
+  top: 1px;
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.nav-toggle-bars::after {
+  top: 9px;
+}
+
+.nav-toggle-text {
+  display: none;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nav-drawer[open] {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(252px, 82vw);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  box-shadow: 8px 0 32px rgba(29, 27, 23, 0.16);
+  overflow-y: auto;
+}
+
+.nav-drawer[open] .nav-toggle {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.nav-drawer[open] .nav-toggle .brand-mark {
+  display: none;
+}
+
+.nav-drawer[open] .nav-toggle-text {
+  display: inline;
+}
+
+.nav-drawer[open] .nav-toggle-bars::before {
+  top: 5px;
+  box-shadow: none;
+  transform: rotate(45deg);
+}
+
+.nav-drawer[open] .nav-toggle-bars::after {
+  top: 5px;
+  transform: rotate(-45deg);
+}
+
+.nav-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 18px;
 }
 
 .brand {
@@ -121,32 +228,29 @@ a {
 
 .brand-mark {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   background: var(--ink);
   border-radius: 4px;
   color: var(--bg);
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: 0;
 }
 
 .nav-links {
   display: flex;
-  flex: 1 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 4px;
-  min-width: 0;
 }
 
 .nav-links a {
-  flex: none;
-  padding: 6px 9px;
+  padding: 9px 12px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -160,32 +264,20 @@ a {
 .nav-links a[aria-current="page"] {
   color: var(--ink);
   background: var(--surface-2);
-  box-shadow: inset 0 -2px 0 var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 
 .nav-links .new-page-link {
-  margin-left: auto;
-}
-
-@media (max-width: 899px) {
-  .site-nav {
-    padding: 10px 12px;
-    gap: 6px 10px;
-  }
-
-  .nav-links a {
-    padding: 6px 7px;
-    font-size: 13px;
-  }
-
-  .nav-links .new-page-link {
-    padding: 0 10px;
-    font-size: 13px;
-  }
+  margin-top: 14px;
 }
 
 .nav-legend {
-  display: none;
+  display: grid;
+  gap: 6px;
+  margin: auto 0 0;
+  padding: 14px 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
 }
 
 .kind-dot {
@@ -208,24 +300,40 @@ a {
   --kind: var(--shu);
 }
 
+@media (max-width: 899px) {
+  .site-hero,
+  .entity-hero {
+    padding-top: 68px;
+  }
+}
+
 @media (min-width: 900px) {
+  .app-shell {
+    padding-left: 52px;
+  }
+
   .site-nav {
-    padding: 12px max(28px, calc((100vw - 1160px) / 2 + 28px));
+    inset: 0 auto 0 0;
+    width: 52px;
+    background: var(--bg);
+    border-right: 1px solid var(--line);
   }
 
-  .nav-links {
-    flex: 1;
-    gap: 6px;
+  .nav-drawer:not([open]) .nav-toggle {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    width: 52px;
+    padding: 16px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
   }
 
-  .nav-links a {
-    padding: 7px 12px;
-    font-size: 14px;
-  }
-
-  .nav-links .new-page-link {
-    margin-left: auto;
-    padding: 0 16px;
+  .nav-drawer:not([open]) .nav-toggle:hover {
+    background: var(--surface-2);
   }
 }
 
@@ -660,7 +768,7 @@ a {
 
 .tag-experience {
   overflow: clip;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 24px;
 }
 
 .toolbar {
