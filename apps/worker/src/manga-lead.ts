@@ -1,9 +1,9 @@
-// 話のページ（/manga/<作品>/<話>）の上に置く帯: 作品と公式の話へのリンク、本家の感想の票の出どころ。
+// 話のページ（/manga/<作品>/<話>）の部品: 見出しの下の事実の 1 行と、雲の下に置く本家の感想の票の出どころ。
+// 作品と単行本のリンクは書影のバナー（cloud-cards.ts の renderWorkBanner）。
 // ページの本体は /p/:id と同じ renderEntityPage（page.ts）。
 
-import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { jstDate, workPath, type MangaEpisode, type MangaWork, type VoteImport } from "./manga";
+import { jstDate, type MangaEpisode, type VoteImport } from "./manga";
 
 export const MANGA_CSS = `
 .manga-lead {
@@ -35,7 +35,6 @@ export function describeImport(imp: VoteImport, episodeUrl: string): string {
  * 止めている間は「一週間後に入ります」と約束しない（2026-12-05 Kira「コメント無しで出す」）。
  */
 export function renderEpisodeLead(
-  work: MangaWork,
   episode: MangaEpisode,
   imports: VoteImport[],
   sourceName: string,
@@ -49,34 +48,16 @@ export function renderEpisodeLead(
         : `<p class="manga-source">今の票は、このサイトで入った分だけです。</p>`
       : `${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
 <p class="manga-source">本家の感想を除いて見るには、視界の「BOT の票」を「除く」にします（<a href="?nobot=1">人の票だけで見る</a>）。</p>`;
-  return `<section class="manga-lead" aria-label="作品と出どころ">
-<p class="manga-links"><a href="${workPath(work.id)}">${escapeHtml(work.title)} の話の一覧</a><a href="${safeHref(episode.episode_url)}" rel="noopener" target="_blank">${escapeHtml(sourceName)}でこの話を読む</a></p>
+  return `<section class="manga-lead" aria-label="票の出どころ">
 ${provenance}
 </section>
 `;
 }
 
+/** 話のページの見出しの下の 1 行（事実）: 公開日と、公式でこの話を読むリンク。 */
+export function renderEpisodeFactLine(episode: MangaEpisode, sourceName: string): string {
+  return `<span class="kind-badge">事実</span><span>${jstDate(episode.published_at)}公開</span><a href="${safeHref(episode.episode_url)}" rel="noopener" target="_blank">${escapeHtml(sourceName)}でこの話を読む ↗</a>`;
+}
+
 /** Amazon アソシエイトの決まった表記（運営規約で求められる文）。タグがある時だけ出す。 */
 export const AMAZON_DISCLOSURE = "Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。";
-
-/** 単行本を探すリンク（広告）。紹介の ID が無い取得先のボタンは出さない（ID の無い素のリンクも置かない）。 */
-export function renderBuyLinks(title: string, env: Pick<Env, "AMAZON_ASSOCIATE_TAG" | "RAKUTEN_AFFILIATE_ID">): string {
-  const links: string[] = [];
-  const amazonTag = env.AMAZON_ASSOCIATE_TAG?.trim();
-  const rakutenId = env.RAKUTEN_AFFILIATE_ID?.trim();
-  if (amazonTag) {
-    const url = `https://www.amazon.co.jp/s?k=${encodeURIComponent(title)}&i=stripbooks&tag=${encodeURIComponent(amazonTag)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">Amazon で単行本を探す</a>`);
-  }
-  if (rakutenId) {
-    const search = `https://books.rakuten.co.jp/search?sitem=${encodeURIComponent(title)}`;
-    const url = `https://hb.afl.rakuten.co.jp/hgc/${encodeURIComponent(rakutenId)}/?pc=${encodeURIComponent(search)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">楽天ブックスで単行本を探す</a>`);
-  }
-  if (links.length === 0) return "";
-  return `<div class="manga-lead" aria-label="単行本">
-<p><span class="manga-pr">PR</span>単行本を探すリンクです。ここから買われると、メタグモに紹介料が入ることがあります。</p>
-<div class="manga-buy">${links.join("")}</div>
-${amazonTag ? `<p class="manga-source">${AMAZON_DISCLOSURE}</p>` : ""}
-</div>`;
-}

@@ -5,7 +5,7 @@ import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { episodePath, workPath } from "./manga";
-import { siteHeader, type NavKey } from "./site-shell";
+import { COLOR_KEY, HERO_LENS_DEMO, HERO_LENS_DEMO_CSS, KINDS_LEGEND, siteHeader, type NavKey } from "./site-shell";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
@@ -101,7 +101,7 @@ function shell(opts: { title: string; heading: string; lead: string; body: strin
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${head}
-<style>${PAGE_CSS}${SITE_CSS}</style>
+<style>${PAGE_CSS}${SITE_CSS}${HERO_LENS_DEMO_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -191,11 +191,15 @@ const ABOUT_BODY = `<h2>メタグモとは</h2>
 <p>ひとつの話題について、確かめられる事実と、人それぞれの印象を分けて置くページです。印象はタグへの賛成・反対の票として集まり、その集まり方を雲や帯の形で見られます。</p>
 
 <h2>ファクトとタグの違い</h2>
+${KINDS_LEGEND}
 <p><strong>ファクト</strong>は、出典のリンクで確かめられる事実です。出典が無いものはファクトとして入りません。良い・悪いといった価値判断は書きません。</p>
 <p><strong>タグ</strong>は、その話題への印象です。誰でもタグを足せて、誰でも賛成か反対の票を入れられます。</p>
 
 <h2>視界の読み方</h2>
-<p>ページの「視界」のボタンを押すと、同じタグが別の条件で数え直されます。</p>
+<p>雲の上の「視界」のタブを押すと、同じタグが別の条件で数え直されます。下の見本で試せます。</p>
+${HERO_LENS_DEMO}
+${COLOR_KEY}
+<p>「7日より前」「拒否」「決着済み」や、条件の掛け合わせは、各ページの「詳しく見る」から選べます。</p>
 <ul>
 <li><strong>直近一週間</strong>: 7 日以内の票だけ、または 7 日より前の票だけで数えます。</li>
 <li><strong>合意</strong>: 賛成が 7 割以上のタグだけ、または反対が 7 割以上のタグだけを残します。</li>

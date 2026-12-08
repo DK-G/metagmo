@@ -43,6 +43,8 @@ export interface MangaWork {
   author: string | null;
   title_url: string;
   feed_url: string;
+  /** 書影の URL（0009）。無ければ null。 */
+  cover_url?: string | null;
 }
 
 export interface MangaEpisode {
@@ -179,14 +181,14 @@ export async function listSources(env: Env): Promise<MangaSource[]> {
 
 export async function listWorks(env: Env): Promise<MangaWork[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works ORDER BY created_at, id",
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url, cover_url FROM manga_works ORDER BY created_at, id",
   ).all<MangaWork>();
   return results;
 }
 
 export async function getWork(env: Env, id: string): Promise<MangaWork | null> {
   return env.DB.prepare(
-    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works WHERE id = ?",
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url, cover_url FROM manga_works WHERE id = ?",
   )
     .bind(id)
     .first<MangaWork>();
@@ -218,11 +220,12 @@ export async function listEpisodes(env: Env, workId: string): Promise<MangaEpiso
 
 export interface RecentEpisode extends MangaEpisode {
   work_title: string;
+  work_cover_url: string | null;
 }
 
 export async function listRecentEpisodes(env: Env, limit: number): Promise<RecentEpisode[]> {
   const { results } = await env.DB.prepare(
-    `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title
+    `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title, w.cover_url AS work_cover_url
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
       ORDER BY e.published_at DESC, e.entity_id LIMIT ?`,
   )

@@ -1,9 +1,11 @@
-// 漫画の区画の画面（D-021）: /manga（作品と新着の話）・/manga/<作品>（話の一覧と単行本のリンク）・/manga/<作品>/<話>。
+// 漫画の区画の画面（D-021）: /manga（新しい話・作品のタブ）・/manga/<作品>（書影のバナーと話の一覧）・/manga/<作品>/<話>。
+// 2026-12-08 雲を主役にする作り直し: 話は書影と小さな雲つきのカードで並べる（cloud-cards.ts）。
 // 話のページの本体は /p/:id と同じ（page.ts の pageResponse）。正の URL がこちらになる。
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { MANGA_CSS, renderBuyLinks } from "./manga-lead";
+import { MANGA_CSS } from "./manga-lead";
+import { CLOUD_FIRST_CSS, miniClouds, renderCover, renderEpisodeCards, renderWorkBanner } from "./cloud-cards";
 import {
   getEpisode,
   getWork,
@@ -13,7 +15,6 @@ import {
   listWorks,
   episodePath,
   workPath,
-  type MangaEpisode,
   type MangaWork,
   type RecentEpisode,
 } from "./manga";
@@ -21,50 +22,26 @@ import { pageResponse } from "./page";
 import { RELATED_CSS, renderRelated, renderSameAuthor, sameAuthorWorks } from "./related";
 import { PAGE_CSS } from "./page-css";
 import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
-import { HERO_ART, KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
+import { siteHeader } from "./site-shell";
 
 /** /manga とトップに出す新着の話の数。 */
 export const RECENT_EPISODES = 30;
 
-// /manga の作品の行（題・作者・最新の話）。長大タイトルが縦長に潰れないよう上段全幅＋下段メタの 2 段組にする。
+// /manga の作品の行（書影・題・作者・最新の話）。
 const MANGA_INDEX_CSS = `
-.work-rows { display: grid; margin: 18px 0 0; }
-.work-row { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 16px 4px; border-top: 1px solid var(--line); }
-.work-row:last-child { border-bottom: 1px solid var(--line); }
-.work-row h3 { margin: 0; font-size: 18px; line-height: 1.4; text-wrap: pretty; }
-.work-row h3 a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--ink) 28%, transparent); text-underline-offset: 0.22em; }
-.work-row h3 a:hover { text-decoration-color: var(--ink); }
-.work-row .work-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
-.work-row .work-author { margin: 0; color: var(--muted); font-size: 13px; }
-.work-row .work-latest { margin: 0; color: var(--muted); font-size: 13px; }
-.work-row .work-latest a { color: var(--ink); font-weight: 700; text-decoration: none; }
-.work-row .work-latest a:hover { text-decoration: underline; }
+.work-rows { display: grid; gap: 8px; }
+.work-row { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.work-row > div { min-width: 0; }
+.work-row h3 { margin: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.work-row h3 a { color: var(--ink); text-decoration: none; }
+.work-row h3 a:hover { text-decoration: underline; }
+.work-row p { margin: 2px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.work-row p a { color: var(--ink); font-weight: 700; text-decoration: none; }
+.list-page .lens-tabs { margin: 0 0 14px; max-width: none; }
+.list-page .work-banner { margin: 0 0 18px; }
 `;
 
-function layout(opts: {
-  title: string;
-  heading: string;
-  lead: string;
-  canonical: string;
-  body: string;
-  /** /manga だけ: 絵つきのヒーローと右の列にする。 */
-  index?: boolean;
-}): string {
-  const hero = opts.index
-    ? `<section class="site-hero" id="top">
-<div><p class="eyebrow">メタグモ</p><h1>${escapeHtml(opts.heading)}</h1><p class="hero-lead">${escapeHtml(opts.lead)}</p></div>
-${HERO_ART}
-</section>
-<div class="hero-kinds">${KINDS_LEGEND}</div>`
-    : `<section class="entity-hero" id="top">
-<div><h1>${escapeHtml(opts.heading)}</h1><p>${escapeHtml(opts.lead)}</p></div>
-</section>`;
-  const body = opts.index
-    ? `<div class="page-columns"><div class="page-main">
-${opts.body}
-</div>
-${SITE_ASIDE}</div>`
-    : opts.body;
+function layout(opts: { title: string; heading: string; lead: string; canonical: string; body: string }): string {
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -79,13 +56,16 @@ ${SITE_ASIDE}</div>`
 <meta property="og:description" content="${escapeHtml(opts.lead)}">
 <meta property="og:url" content="${escapeHtml(opts.canonical)}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${opts.index ? MANGA_INDEX_CSS : ""}</style>
+<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${CLOUD_FIRST_CSS}${MANGA_INDEX_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
 ${siteHeader("manga")}
-${hero}
-${body}
+<div class="list-page" id="top">
+<h1>${escapeHtml(opts.heading)}</h1>
+<p class="list-lead">${escapeHtml(opts.lead)}</p>
+${opts.body}
+</div>
 ${SITE_FOOTER}
 </main>
 </body>
@@ -97,17 +77,6 @@ const html = (body: string, status = 200) =>
 
 const methodNotAllowed = () => new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
 
-/** 新着の話の一覧（/manga とトップで使う）。 */
-export function renderRecentEpisodes(episodes: RecentEpisode[]): string {
-  if (episodes.length === 0) return `<div class="empty-state">話のページはまだありません。</div>`;
-  return episodes
-    .map(
-      (e) => `<article class="fact-item"><h2><a href="${episodePath(e.work_id, e.source_episode_id)}">${escapeHtml(e.work_title)} ${escapeHtml(e.title)}</a></h2>
-<p>${jstDate(e.published_at)}公開</p></article>`,
-    )
-    .join("\n");
-}
-
 /** 作品の行。最新の話は新着の話（recent）から引く（新着に無い作品は最新を出さない）。 */
 function renderWorks(works: MangaWork[], recent: RecentEpisode[]): string {
   if (works.length === 0) return `<div class="empty-state">作品はまだありません。</div>`;
@@ -115,49 +84,34 @@ function renderWorks(works: MangaWork[], recent: RecentEpisode[]): string {
   for (const e of recent) if (!latest.has(e.work_id)) latest.set(e.work_id, e);
   const rows = works.map((w) => {
     const e = latest.get(w.id);
-    const last = e
-      ? `<p class="work-latest">最新 <a href="${episodePath(w.id, e.source_episode_id)}">${escapeHtml(e.title)}</a> ${jstDate(e.published_at)}</p>`
-      : "";
-    const author = w.author ? `<p class="work-author">${escapeHtml(w.author)}</p>` : "";
-    const meta = author || last ? `<div class="work-meta">${author}${last}</div>` : "";
-    return `<article class="work-row"><h3><a href="${workPath(w.id)}">${escapeHtml(w.title)}</a></h3>${meta}</article>`;
+    const last = e ? `最新 <a href="${episodePath(w.id, e.source_episode_id)}">${escapeHtml(e.title)}</a> ${jstDate(e.published_at)}` : "";
+    const meta = [w.author ? escapeHtml(w.author) : "", last].filter(Boolean).join("・");
+    return `<article class="work-row"><a href="${workPath(w.id)}" tabindex="-1" aria-hidden="true">${renderCover(w.cover_url, w.title, "s")}</a><div><h3><a href="${workPath(w.id)}">${escapeHtml(w.title)}</a></h3>${meta ? `<p>${meta}</p>` : ""}</div></article>`;
   });
   return `<div class="work-rows">${rows.join("")}</div>`;
 }
 
-function renderEpisodeList(work: MangaWork, episodes: MangaEpisode[]): string {
-  if (episodes.length === 0) return `<div class="empty-state">話のページはまだありません。新しい話が出た日に作られます。</div>`;
-  return episodes
-    .map(
-      (e) => `<article class="fact-item"><h2><a href="${episodePath(work.id, e.source_episode_id)}">${escapeHtml(e.title)}</a></h2>
-<p>${jstDate(e.published_at)}公開</p></article>`,
-    )
-    .join("\n");
+/** /manga のタブ（新しい話・作品）。?tab=works で作品。ほかの値は新しい話として扱う。 */
+function renderIndexTabs(tab: "episodes" | "works"): string {
+  const one = (key: "episodes" | "works", href: string, label: string) =>
+    `<a class="lens-tab${tab === key ? " is-active" : ""}" href="${href}"${tab === key ? ` aria-current="true"` : ""}>${label}</a>`;
+  return `<nav class="lens-tabs" aria-label="一覧の切り替え">${one("episodes", "/manga", "新しい話")}${one("works", "/manga?tab=works", "作品")}</nav>`;
 }
-
-const panel = (title: string, note: string, inner: string) => `<section class="prose-panel"><div class="facts-panel">
-<div class="section-title"><h2>${title}</h2><p>${note}</p></div>
-<div class="facts-list">
-${inner}
-</div>
-</div></section>`;
 
 /** `/manga`。 */
 export async function handleMangaIndex(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
+  const tab = new URL(request.url).searchParams.get("tab") === "works" ? "works" : "episodes";
   const [recent, works] = await Promise.all([listRecentEpisodes(env, RECENT_EPISODES), listWorks(env)]);
+  const clouds = tab === "episodes" ? await miniClouds(env.DB, recent.map((e) => e.entity_id)) : new Map();
   return html(
     layout({
       title: "漫画 | メタグモ",
       heading: "漫画",
-      lead: "連載の 1 話ごとに、公開日などの事実と、読んだ人の印象（タグの票）を分けて置いています。",
+      lead: "連載の 1 話ごとに、読んだ人の感想を雲で見られます。",
       canonical: new URL("/manga", request.url).toString(),
-      index: true,
-      body: `<section class="prose-panel"><div class="facts-panel">
-<div class="section-title"><h2>作品</h2><p>${works.length} 作品。題を押すと話の一覧へ。</p></div>
-${renderWorks(works, recent)}
-</div></section>
-${panel("新しい話", "公式の更新から毎日作っています。", renderRecentEpisodes(recent))}`,
+      body: `${renderIndexTabs(tab)}
+${tab === "works" ? renderWorks(works, recent) : renderEpisodeCards(recent, clouds)}`,
     }),
   );
 }
@@ -168,16 +122,20 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
   const work = await getWork(env, workId);
   if (!work) return notFoundResponse();
   const [episodes, authors] = await Promise.all([listEpisodes(env, work.id), sameAuthorWorks(env, work)]);
-  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとのページ。読んだ人の印象をタグの票で見られます。`;
+  const clouds = await miniClouds(env.DB, episodes.map((e) => e.entity_id));
+  const cards: RecentEpisode[] = episodes.map((e) => ({ ...e, work_title: work.title, work_cover_url: work.cover_url ?? null }));
+  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想。`;
   return html(
     layout({
       title: `${work.title} | メタグモ`,
       heading: work.title,
       lead,
       canonical: new URL(workPath(work.id), request.url).toString(),
-      body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
-${renderBuyLinks(work.title, env)}
-${panel("話", "新しい順。", renderEpisodeList(work, episodes))}
+      body: `${renderWorkBanner(work, work.title_url, env)}
+<section class="list-section">
+<div class="list-section-head"><h2>話</h2><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ ↗</a></div>
+${cards.length === 0 ? `<div class="empty-state">話のページはまだありません。新しい話が出た日に作られます。</div>` : renderEpisodeCards(cards, clouds)}
+</section>
 ${renderRelated([renderSameAuthor(authors)])}`,
     }),
   );
