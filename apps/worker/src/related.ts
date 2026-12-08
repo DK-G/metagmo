@@ -126,7 +126,7 @@ export async function sameAuthorWorks(env: Env, work: MangaWork): Promise<Author
   const mine = new Set(authorNames(work.author));
   if (mine.size === 0) return [];
   const { results } = await env.DB.prepare(
-    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works WHERE id <> ? AND author IS NOT NULL",
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url, cover_url FROM manga_works WHERE id <> ? AND author IS NOT NULL",
   )
     .bind(work.id)
     .all<MangaWork>();

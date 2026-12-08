@@ -2,7 +2,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
 import { parseFeed, type MangaEpisode } from "../src/manga";
-import { renderBuyLinks } from "../src/manga-lead";
+import { renderCover, renderWorkBanner } from "../src/cloud-cards";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
 // D-021: 漫画の区画。公式 RSS から話のページを作り、一週間後に本家の感想を分類して票にする（取り込みは出どころ付き）。
@@ -204,9 +204,14 @@ describe("話のページ・作品のページ・/manga", () => {
   });
 });
 
-describe("単行本のリンク", () => {
+describe("書影のバナー（単行本のリンク）", () => {
+  const work = {
+    id: "w1", source_id: "s", source_title_id: "1", title: "薫る花は凛と咲く", author: "三香見サカ",
+    title_url: "https://example.com/t", feed_url: "https://example.com/f", cover_url: null,
+  };
+
   it("ID があれば PR の印・紹介 ID 付きのリンク・Amazon の決まった表記を出す", () => {
-    const html = renderBuyLinks("薫る花は凛と咲く", { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
+    const html = renderWorkBanner(work, "/manga/w1", { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
     expect(html).toContain('<span class="manga-pr">PR</span>');
     expect(html).toContain("tag=abc-22");
     expect(html).toContain('rel="sponsored noopener"');
@@ -214,8 +219,18 @@ describe("単行本のリンク", () => {
     expect(html).toContain("Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。");
   });
 
-  it("どちらも空なら何も出さない", () => {
-    expect(renderBuyLinks("作品", { AMAZON_ASSOCIATE_TAG: "", RAKUTEN_AFFILIATE_ID: undefined })).toBe("");
+  it("どちらも空なら PR の印と買うボタンを出さず、書影と作品へのリンクだけ", () => {
+    const html = renderWorkBanner(work, "/manga/w1", { AMAZON_ASSOCIATE_TAG: "", RAKUTEN_AFFILIATE_ID: undefined });
+    expect(html).not.toContain("manga-pr");
+    expect(html).not.toContain("sponsored");
+    expect(html).toContain('href="/manga/w1"');
+    expect(html).toContain("薫る花は凛と咲く");
+  });
+
+  it("書影は https の URL だけを画像にし、無ければ題の頭の字の札を出す", () => {
+    expect(renderCover("https://thumbnail.image.rakuten.co.jp/a.jpg", "作品")).toContain('<img class="cover cover-m" src="https://thumbnail.image.rakuten.co.jp/a.jpg"');
+    expect(renderCover("javascript:alert(1)", "作品")).not.toContain("<img");
+    expect(renderCover(null, "薫る花は凛と咲く")).toContain(">薫る</span>");
   });
 });
 

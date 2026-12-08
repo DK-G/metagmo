@@ -37,7 +37,7 @@ async function newFact(entityId: string, content: string, status?: string) {
 /** ワードクラウドの中の語ごとの大きさ（px）を、出てくる順に返す。 */
 function cloudSizes(html: string): Array<[string, number]> {
   const cloud = html.slice(html.indexOf('class="cloud"'), html.indexOf('class="tag-list"'));
-  return [...cloud.matchAll(/--size: (\d+)px"[^>]*>([^<]+)<small>/g)].map((m) => [m[2], Number(m[1])]);
+  return [...cloud.matchAll(/--size: (\d+)px"[^>]*><summary[^>]*>([^<]+)<\/summary>/g)].map((m) => [m[2], Number(m[1])]);
 }
 
 describe("ページ表示（/p/:id）", () => {
@@ -77,7 +77,7 @@ describe("ページ表示（/p/:id）", () => {
     expect(html).toContain("審査待ちのファクト");
     expect(html).toContain("承認済みのファクト");
     expect(html).not.toContain("却下されたファクト");
-    expect(html).toContain("<strong>2</strong><span>事実</span>");
+    expect(html).toContain("出典のある事実（2）");
   });
 
   it("ワードクラウドの語の大きさは総票数、濃さは偏りの確かさで決まり、反対寄りは別の色（D-012）", async () => {
@@ -90,9 +90,9 @@ describe("ページ表示（/p/:id）", () => {
     const html = await (await get(`/p/${id}`)).text();
     const sizes = Object.fromEntries(cloudSizes(html));
     expect(sizes).toEqual({ 割れている: 56, 賛成寄り: 43, 反対寄り: 31, 票なし: 18 });
-    expect(html).toMatch(/class="cloud-word" style="--sure: 0;[^>]*>割れている/);
-    expect(html).toMatch(/class="cloud-word" style="--sure: 0.67;[^>]*>賛成寄り/);
-    expect(html).toMatch(/class="cloud-word negative" style="--sure: 0.47;[^>]*>反対寄り/);
+    expect(html).toMatch(/class="cloud-word" style="--sure: 0;[^>]*><summary[^>]*>割れている/);
+    expect(html).toMatch(/class="cloud-word" style="--sure: 0.67;[^>]*><summary[^>]*>賛成寄り/);
+    expect(html).toMatch(/class="cloud-word negative" style="--sure: 0.47;[^>]*><summary[^>]*>反対寄り/);
     expect(html).toContain("語の大きさは票の総数（賛成 + 反対）");
   });
 
@@ -198,9 +198,10 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     // 他の軸のセグメントは今の視界を保ったまま、自分だけ切り替える。
     expect(viewGroup(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1#tag-experience"`);
     expect(listedTags(html)).toEqual(["合意される語"]);
-    // アクティブ視界バーとファインダー演出、および背景に沈んだゴーストタグが出る。
+    // 雲の上のタブは合意に印が付き、浮かんだ語には票数と 👍・👎、外れた語は背景に沈む（2026-12-08）。
     expect(html).toContain('data-lens="active"');
-    expect(html).toContain('data-remove-view="consensus"');
+    expect(html).toContain('data-tab="consensus" aria-current="true"');
+    expect(html).toMatch(/class="cloud-word is-chip"[^>]*>合意される語<div class="tag-actions"><div class="vote-buttons">/);
     expect(html).toContain('class="cloud-ghosts"');
     expect(html).toContain('class="cloud-word is-ghost"');
     // canonical は視界の値を付けない。

@@ -1,9 +1,10 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
-  activeLensChips,
+  currentLensTab,
   nextMode,
-  renderActiveLensBar,
+  renderLensNote,
+  renderLensTabs,
   renderViewButtons,
   viewButtonLinks,
   viewQuery,
@@ -107,26 +108,31 @@ describe("renderViewButtons（セグメント型）", () => {
   });
 });
 
-describe("renderActiveLensBar", () => {
-  it("素の視界では控えめな案内と全件数を出す", () => {
-    const html = renderActiveLensBar(DEFAULT_VIEW, PATH, 8, 8);
-    expect(html).toContain('data-lens-state="default"');
-    expect(html).toContain("素の視界（すべて）");
-    expect(html).toContain("全 8 タグを表示中");
+describe("雲の上の視界のタブ（2026-12-08）", () => {
+  it("4 つのタブを出し、今の視界のタブに印を付ける。BOT の票の状態は保つ", () => {
+    const html = renderLensTabs({ recent: 0, consensus: 0, controversy: 1, nobot: 1 }, PATH);
+    expect(html).toContain('href="/p/abc?nobot=1#tag-experience" data-tab="all"');
+    expect(html).toContain('href="/p/abc?recent=1&amp;nobot=1#tag-experience" data-tab="recent"');
+    expect(html).toContain('href="/p/abc?controversy=1&amp;nobot=1#tag-experience" data-tab="controversy" aria-current="true"');
+    expect(html.match(/aria-current/g)).toHaveLength(1);
   });
 
-  it("視界 ON では解除チップ・浮上件数・リセットリンクを出す", () => {
-    const view: ViewState = { recent: 1, consensus: 0, controversy: 2, nobot: 0 };
-    expect(activeLensChips(view, PATH).map((c) => [c.id, c.removeHref])).toEqual([
-      ["recent", "/p/abc?controversy=2"],
-      ["controversy", "/p/abc?recent=1"],
-    ]);
-    const html = renderActiveLensBar(view, PATH, 3, 10);
-    expect(html).toContain('data-lens-state="active"');
-    expect(html).toContain('data-remove-view="recent"');
-    expect(html).toContain('href="/p/abc?controversy=2#tag-experience"');
-    expect(html).toContain("<strong>3</strong> 件が浮上（7 件が背景に沈み）");
-    expect(html).toContain('<a class="lens-reset" href="/p/abc#tag-experience">素の視界に戻す</a>');
+  it("どのタブとも違う組み合わせなら、どのタブにも印を付けない", () => {
+    const view: ViewState = { recent: 2, consensus: 1, controversy: 0, nobot: 0 };
+    expect(currentLensTab(view)).toBeNull();
+    expect(renderLensTabs(view, PATH)).not.toContain("aria-current");
+    expect(renderLensNote(view, PATH, 2, 5, "")).toContain("細かい条件で数えています（2 / 5）");
+  });
+
+  it("タブを選んだ時は意味と数・すべてに戻すリンク、素の視界では投票の案内を出す", () => {
+    const note = renderLensNote({ recent: 0, consensus: 0, controversy: 1, nobot: 0 }, PATH, 3, 8, "x");
+    expect(note).toContain("論争：");
+    expect(note).toContain("（3 / 8）");
+    expect(note).toContain('href="/p/abc#tag-experience">すべてに戻す</a>');
+    expect(note).toContain('href="/p/abc?controversy=1&amp;nobot=1#tag-experience">人の票だけで見る</a>');
+    const plain = renderLensNote(DEFAULT_VIEW, PATH, 8, 8, "語を押すと 👍・👎 できます。");
+    expect(plain).toContain("語を押すと 👍・👎 できます。");
+    expect(plain).not.toContain("すべてに戻す");
   });
 });
 

@@ -20,7 +20,8 @@ import {
   type ViewState,
   type ViewTag,
 } from "./views";
-import { lensTone, renderActiveLensBar, renderViewButtons, viewQuery } from "./view-buttons";
+import { renderLensNote, renderLensTabs, renderViewButtons, viewQuery } from "./view-buttons";
+import { CLOUD_FIRST_CSS, renderWorkBanner } from "./cloud-cards";
 import { PAGE_CSS } from "./page-css";
 import { renderOutline } from "./outline";
 import { renderSpread } from "./spread";
@@ -38,9 +39,9 @@ import {
 } from "./write-forms";
 import { notHidden } from "./reports";
 import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
-import { siteHeader, type NavKey } from "./site-shell";
+import { COLOR_KEY, siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
-import { getEpisodeByEntity, getWork, listImports, episodePath, type MangaEpisode, type MangaWork } from "./manga";
+import { getEpisodeByEntity, getWork, listImports, episodePath, workPath, type MangaEpisode, type MangaWork } from "./manga";
 import {
   coViewed,
   episodeNeighbors,
@@ -52,7 +53,7 @@ import {
   renderSameAuthor,
   sameAuthorWorks,
 } from "./related";
-import { MANGA_CSS, renderBuyLinks, renderEpisodeLead } from "./manga-lead";
+import { MANGA_CSS, renderEpisodeFactLine, renderEpisodeLead } from "./manga-lead";
 
 interface EntityRow {
   id: string;
@@ -119,7 +120,15 @@ function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string)
 
 const safeVtId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
 
-function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string {
+/**
+ * 雲。視界が素の時（allTags が null）は語を押すと 👍・👎 が出る形（voteButtons があれば）。
+ * 視界を選んだ時は、浮かんだ語に票数と 👍・👎 を付け、外れた語は背景に薄く沈めて残す（2026-12-08 の作り直し）。
+ */
+function renderCloud(
+  tags: ViewTag[],
+  allTags: ViewTag[] | null = null,
+  voteButtons: ((tag: ViewTag) => string) | null = null,
+): string {
   const visibleIds = new Set(tags.map((t) => t.id));
   const ghosts = allTags === null ? [] : allTags.filter((t) => !visibleIds.has(t.id));
   const maxAll = Math.max(1, ...(allTags ?? tags).map((t) => t.up + t.down));
@@ -127,7 +136,7 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
   const ghostHtml =
     ghosts.length === 0
       ? ""
-      : `\n<div class="cloud-ghosts" aria-label="この視界では背景に沈んだタグ"><span class="cloud-ghosts-label">背景に沈んだタグ（他の視界に存在）</span><div class="cloud-ghost-words">\n${ghosts
+      : `\n<div class="cloud-ghosts" aria-label="この視界では背景に沈んだタグ"><span class="cloud-ghosts-label">背景に沈んだタグ（ほかの視界では浮かぶ）</span><div class="cloud-ghost-words">\n${ghosts
           .map((t) => {
             const ghostSize = Math.max(14, Math.round(wordSize(t.up + t.down, maxAll) * 0.62));
             return `<span class="cloud-word is-ghost" style="--sure: 0; view-transition-name: tag-${safeVtId(t.id)}; --size: ${ghostSize}px" title="この視界では条件外（全体: 👍${t.up} 👎${t.down}）">${escapeHtml(t.tag_text)}</span>`;
@@ -138,10 +147,20 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
     return `<div class="empty-state">この視界に一致するタグはまだありません。</div>${ghostHtml}`;
   }
   const max = Math.max(1, ...tags.map((t) => t.up + t.down));
+  const lensOn = allTags !== null;
   const activeHtml = tags
     .map((t) => {
       const cls = t.score < 0 ? "cloud-word negative" : "cloud-word";
-      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${wordSize(t.up + t.down, max)}px" title="👍${t.up} 👎${t.down} 合計${t.up + t.down}">${escapeHtml(t.tag_text)}<small>👍${t.up} 👎${t.down}</small></span>`;
+      const style = `--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${wordSize(t.up + t.down, max)}px`;
+      const title = `👍${t.up} 👎${t.down} 合計${t.up + t.down}`;
+      const text = escapeHtml(t.tag_text);
+      if (voteButtons === null) {
+        return `<span class="${cls}" style="${style}" title="${title}">${text}<small>👍${t.up} 👎${t.down}</small></span>`;
+      }
+      if (lensOn) {
+        return `<span class="${cls} is-chip" style="${style}" title="${title}">${text}${voteButtons(t)}</span>`;
+      }
+      return `<details class="${cls}" style="${style}"><summary title="${title}">${text}</summary><div class="word-pop">${voteButtons(t)}</div></details>`;
     })
     .join("\n");
   return `${activeHtml}${ghostHtml}`;
@@ -152,7 +171,7 @@ function renderTagList(tags: ViewTag[], voteButtons: ((tag: ViewTag) => string) 
   return tags
     .map(
       (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>
-<p>net ${t.score} / total ${t.up + t.down}</p></div>
+<p>差 ${t.score > 0 ? "+" : ""}${t.score}・計 ${t.up + t.down} 票</p></div>
 ${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span>👍 ${t.up}</span><span>👎 ${t.down}</span></div>`}</article>`,
     )
     .join("\n");
@@ -214,8 +233,12 @@ ${body}
 export interface PageExtra {
   /** 検索に載せない（本家の感想の票が入るまでの話のページ）。 */
   noindex?: boolean;
-  /** 見出しの下、ファクトとタグの上に置く HTML。 */
+  /** 雲の下の「票の出どころ」など、畳まずに置く HTML（漫画の本家の感想の票の説明）。 */
   lead?: string;
+  /** 見出しの下の 1 行（漫画の話は公開日と公式で読むリンク）。無ければページの要約。 */
+  factLine?: string;
+  /** 書影のバナー（cloud-cards.ts の renderWorkBanner）。狭い画面は見出しの下、広い画面は右の列の一番上。 */
+  banner?: string;
   css?: string;
   /** ファクトとタグの下に置く、ほかのページへのおすすめ（Q-024。src/related.ts）。 */
   related?: string;
@@ -250,7 +273,6 @@ export function renderEntityPage(
   const url = escapeHtml(pageUrl);
   const isDefault = isDefaultView(view);
   const totalTagCount = allTags === null ? tags.length : allTags.length;
-  const stageTone = lensTone(view);
   const analysisBlocks = [
     allTags === null ? renderOutline(tags, null) : renderOutline(allTags, tags),
     allTags === null ? renderSpread(tags, null) : renderSpread(allTags, tags),
@@ -261,11 +283,12 @@ export function renderEntityPage(
     analysisBlocks.length === 0
       ? ""
       : `<section class="analysis-deck" aria-label="この視界のデータ内訳">
-<div class="analysis-deck-head"><h2>この視界のデータ内訳</h2><p>票の偏り・広がり・勢い・ばらつきを図で見られます。</p></div>
 <div class="analysis-grid">
 ${analysisBlocks.join("\n")}
 </div>
 </section>`;
+  const cloudHint = tags.length > 0 && voteButtons ? `語を押すと 👍・👎 できます。` : "";
+  const factLine = extra.factLine ?? summary;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -281,44 +304,51 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${extra.css ?? ""}</style>
+<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${CLOUD_FIRST_CSS}${extra.css ?? ""}</style>
 </head>
 <body>
 <main class="app-shell">
 ${siteHeader(extra.nav ?? null)}
-<section class="entity-hero" id="top">
-<div><h1>${title}</h1><p>${summary}</p></div>
-<div class="hero-stats" aria-label="現在のページ統計">
-<div><strong>${facts.length}</strong><span>事実</span></div>
-<div class="stat-impression"><strong>${tags.length}</strong><span>タグ</span></div>
+<div class="ent-layout">
+<header class="ent-head" id="top"><h1>${title}</h1>
+<p class="ent-fact">${factLine}</p></header>
+${statusNote}<section id="tag-experience" class="ent-stage tag-experience kind-impression" aria-label="感想の雲">
+${renderLensTabs(view, path)}
+${renderLensNote(view, path, tags.length, totalTagCount, cloudHint)}
+<div class="lens-stage" data-lens="${isDefault ? "default" : "active"}">
+<div class="cloud" aria-label="タグワードクラウド">
+${renderCloud(tags, allTags, voteButtons)}
 </div>
+</div>
+${tags.length > 0 ? voteNote : ""}${tagForm}
 </section>
-${extra.lead ?? ""}${statusNote}<section class="content-grid">
-<aside class="facts-panel kind-fact">
-<div class="section-title"><h2 class="kind-title"><span class="kind-badge">事実</span>ファクト</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
+<div class="ent-more">
+${extra.lead ?? ""}<details class="more-block" id="all-tags">
+<summary>すべてのタグと票数（${tags.length}）</summary>
+<div class="tag-list">
+${renderTagList(tags, voteButtons)}
+</div>
+</details>
+<details class="more-block" id="details">
+<summary>詳しく見る（条件の細かい指定・内訳・全体との差）</summary>
+<p class="more-note">語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p>
+${renderViewButtons(view, path)}
+${analysisDeck}
+${renderViewDiff(diff, shouldStandardizeDiff(view))}
+</details>
+<section class="more-block facts-block kind-fact" aria-label="事実">
+<h2 class="kind-title"><span class="kind-badge">事実</span>出典のある事実（${facts.length}）</h2>
 <div class="facts-list">
 ${renderFacts(facts, factReportButton)}
 </div>
-${factForm}
+${factForm ? `<details${factForm.includes("form-error") ? " open" : ""}><summary>事実を足す</summary>${factForm}</details>` : ""}
+</section>
+</div>
+<aside class="ent-side" aria-label="作品とほかのページ">
+${extra.banner ?? ""}${extra.related ?? ""}<section class="side-block"><h2>色の見方</h2>${COLOR_KEY}<p><a href="/about">メタグモの読み方</a></p></section>
 </aside>
-<section id="tag-experience" class="tag-experience kind-impression" aria-label="タグ視界">
-<div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
-${renderViewButtons(view, path)}
-<div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
-${renderActiveLensBar(view, path, tags.length, totalTagCount)}
-<div class="cloud" aria-label="タグワードクラウド">
-${renderCloud(tags, allTags)}
 </div>
-</div>
-<div class="tag-list">
-${tags.length > 0 ? voteNote : ""}${renderTagList(tags, voteButtons)}
-</div>
-${tagForm}
-${analysisDeck}
-${renderViewDiff(diff, shouldStandardizeDiff(view))}
-</section>
-</section>
-${extra.related ?? ""}${SITE_FOOTER}
+${SITE_FOOTER}
 </main>
 </body>
 </html>`;
@@ -425,13 +455,16 @@ async function mangaExtra(
       .bind(work.source_id)
       .first<{ name: string; comments_enabled: number }>(),
   ]);
+  const sourceName = source?.name ?? work.source_id;
   return {
     episode,
     work,
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
       noindex: imports.length === 0,
-      lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
+      lead: renderEpisodeLead(episode, imports, sourceName, source?.comments_enabled === 1),
+      factLine: renderEpisodeFactLine(episode, sourceName),
+      banner: renderWorkBanner(work, workPath(work.id), env),
       css: MANGA_CSS,
       nav: "manga",
     },

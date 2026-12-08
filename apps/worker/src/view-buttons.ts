@@ -3,7 +3,7 @@
 // 2026-12-07: 全選択肢が最初から見えて 1 クリックで切り替えられるセグメント型へ進化。
 // すべての選択肢は JS を使わないリンクで、押すとその状態を URL の値（?recent= など）に入れたページへ移る（D-005）。
 
-import { isDefaultView, type ViewMode, type ViewState } from "./views";
+import { type ViewMode, type ViewState } from "./views";
 
 export interface ViewButtonDef {
   id: keyof ViewState;
@@ -95,43 +95,6 @@ export function viewSegmentGroups(view: ViewState, path: string): ViewSegmentGro
   });
 }
 
-export interface ActiveLensChip {
-  id: keyof ViewState;
-  label: string;
-  state: ViewMode;
-  stateLabel: string;
-  icon: string;
-  /** この視界だけを外した URL（他の視界は保つ）。 */
-  removeHref: string;
-}
-
-/** 現在 ON になっている視界の一覧（解除用リンク付き）。 */
-export function activeLensChips(view: ViewState, path: string): ActiveLensChip[] {
-  const chips: ActiveLensChip[] = [];
-  for (const button of VIEW_BUTTONS) {
-    const state = view[button.id];
-    if (state === 0) continue;
-    chips.push({
-      id: button.id,
-      label: button.label,
-      state,
-      stateLabel: button.states[state],
-      icon: button.icon,
-      removeHref: path + viewQuery({ ...view, [button.id]: 0 }),
-    });
-  }
-  return chips;
-}
-
-/** ファインダー枠の見た目切替用。主となる視界トーンを返す（複数が ON の時は最初の非 0 軸のトーン）。 */
-export function lensTone(view: ViewState): "default" | "tone-1" | "tone-2" {
-  for (const { id } of VIEW_BUTTONS) {
-    if (view[id] === 1) return "tone-1";
-    if (view[id] === 2) return "tone-2";
-  }
-  return "default";
-}
-
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
@@ -162,35 +125,60 @@ export function renderViewButtons(view: ViewState, path: string): string {
   return `<nav class="view-controls" aria-label="視界ボタン">\n${groups}\n</nav>`;
 }
 
-/**
- * 雲キャンバスの直上に置く「現在の視界」ステータスバー。
- * 素の視界では控えめに案内し、1 つでも視界が ON の時は適用中のレンズをチップと件数・リセットリンクで明示する。
- */
-export function renderActiveLensBar(
-  view: ViewState,
-  path: string,
-  visibleCount: number,
-  totalCount: number,
-): string {
-  if (isDefaultView(view)) {
-    return `<div class="lens-bar is-default" data-lens-state="default">
-<div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><strong class="lens-status">素の視界（すべて）</strong><span class="lens-count">全 ${totalCount} タグを表示中</span></div>
-<p class="lens-hint">上のレンズを選ぶと、当てはまるタグが浮き上がり、他が背景に沈みます。</p>
-</div>`;
-  }
-  const chips = activeLensChips(view, path)
-    .map(
-      (c) =>
-        `<a class="lens-chip state-${c.state}" href="${escapeAttr(c.removeHref)}${VIEW_ANCHOR}" data-remove-view="${c.id}" title="${escapeAttr(c.label)}の視界を外す"><span class="lens-chip-icon" aria-hidden="true">${c.icon}</span><span>${c.label}: <strong>${c.stateLabel}</strong></span><span class="lens-chip-x" aria-hidden="true">×</span></a>`,
-    )
-    .join("");
-  const hiddenCount = Math.max(0, totalCount - visibleCount);
-  const countText =
-    hiddenCount > 0
-      ? `全 ${totalCount} タグ中 <strong>${visibleCount}</strong> 件が浮上（${hiddenCount} 件が背景に沈み）`
-      : `全 ${totalCount} タグ中 <strong>${visibleCount}</strong> 件が浮上`;
-  return `<div class="lens-bar is-active ${lensTone(view)}" data-lens-state="active">
-<div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><div class="lens-chips">${chips}</div></div>
-<div class="lens-bar-meta"><span class="lens-count">${countText}</span><a class="lens-reset" href="${escapeAttr(path)}${VIEW_ANCHOR}">素の視界に戻す</a></div>
-</div>`;
+// ---- 2026-12-08 雲を主役にする作り直し: 雲のすぐ上に置く 1 行のタブ ----
+// 4 軸 × 3 択の操作盤（renderViewButtons）は「詳しく見る」の中へ移し、ふだんはよく使う 4 つだけをタブで出す。
+// タブは「BOT の票」（nobot）の状態を保ったまま、ほかの 3 軸をそのタブの形に置き換える。
+
+const DEFAULT_LENS = { recent: 0, consensus: 0, controversy: 0 } as const;
+
+export interface LensTab {
+  key: "all" | "recent" | "consensus" | "controversy";
+  label: string;
+  /** タブを選んだ時に雲の上へ出す 1 行。 */
+  note: string;
+  view: Omit<ViewState, "nobot">;
 }
+
+export const LENS_TABS: readonly LensTab[] = [
+  { key: "all", label: "すべて", note: "", view: { recent: 0, consensus: 0, controversy: 0 } },
+  { key: "recent", label: "7日以内", note: "この一週間に入った票だけで数えています", view: { recent: 1, consensus: 0, controversy: 0 } },
+  { key: "consensus", label: "合意", note: "賛成が 7 割以上のタグだけが浮かんでいます", view: { recent: 0, consensus: 1, controversy: 0 } },
+  { key: "controversy", label: "論争", note: "賛成が 3〜7 割で、意見が割れているタグだけが浮かんでいます", view: { recent: 0, consensus: 0, controversy: 1 } },
+];
+
+/** 今の視界に当たるタブ。どのタブとも違う組み合わせ（「7日より前」や 2 軸の掛け合わせ）なら null。 */
+export function currentLensTab(view: ViewState): LensTab | null {
+  return (
+    LENS_TABS.find(
+      (t) => t.view.recent === view.recent && t.view.consensus === view.consensus && t.view.controversy === view.controversy,
+    ) ?? null
+  );
+}
+
+/** 雲の上の 1 行のタブ。押すとその視界のページへ移る（JS なしのリンク）。 */
+export function renderLensTabs(view: ViewState, path: string): string {
+  const current = currentLensTab(view);
+  const tabs = LENS_TABS.map((t) => {
+    const href = path + viewQuery({ ...t.view, nobot: view.nobot });
+    const active = current?.key === t.key;
+    return `<a class="lens-tab${active ? " is-active" : ""}" href="${escapeAttr(href)}${VIEW_ANCHOR}" data-tab="${t.key}"${active ? ` aria-current="true"` : ""}>${t.label}</a>`;
+  }).join("");
+  return `<nav class="lens-tabs" aria-label="視界">${tabs}</nav>`;
+}
+
+/**
+ * タブの下の 1 行。選んだ視界の意味と、浮かんだタグの数、BOT の票の切り替え。
+ * 素の視界では「語を押すと 👍・👎 できます」を出す（voteNote）。
+ */
+export function renderLensNote(view: ViewState, path: string, visibleCount: number, totalCount: number, voteNote: string): string {
+  const current = currentLensTab(view);
+  const botHref = path + viewQuery({ ...view, nobot: view.nobot === 1 ? 0 : 1 });
+  const bot = `<a class="lens-bot" href="${escapeAttr(botHref)}${VIEW_ANCHOR}">${view.nobot === 1 ? "BOT の票も数える" : "人の票だけで見る"}</a>`;
+  const botNow = view.nobot === 1 ? "人の票だけ・" : "";
+  if (current?.key === "all") {
+    return `<p class="lens-note">${botNow}${voteNote}${bot}</p>`;
+  }
+  const what = current ? `${current.label}：${current.note}` : "細かい条件で数えています";
+  return `<p class="lens-note is-active">${botNow}${what}（${visibleCount} / ${totalCount}）・<a href="${escapeAttr(path + viewQuery({ ...DEFAULT_LENS, nobot: view.nobot }))}${VIEW_ANCHOR}">すべてに戻す</a>${bot}</p>`;
+}
+
