@@ -147,13 +147,19 @@ describe("話のページ・作品のページ・/manga", () => {
     return { ...ids, ep };
   }
 
-  it("/manga/<作品>/<話> は本体を出し、canonical はこの URL、感想の票が入るまで noindex", async () => {
+  it("/manga/<作品>/<話> は本体を出し、canonical はこの URL。票が無くても検索に載せ、sitemap に入れる", async () => {
     const { work } = await oneEpisode();
     const res = await SELF.fetch(`${BASE}/manga/${work}/910001`);
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain(`<link rel="canonical" href="${BASE}/manga/${work}/910001">`);
-    expect(body).toContain('<meta name="robots" content="noindex">');
+    expect(body).not.toContain('<meta name="robots" content="noindex">');
+    const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
+    expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/910001</loc>`);
+    // 題は「作品名 話の題 感想・反応」（検索の言葉に合わせる。12-06）。本文の見出しはページ名のまま。
+    expect(body).toMatch(/<title>[^<]* 【第1話】はじまり 感想・反応 \| メタグモ<\/title>/);
+    expect(body).toMatch(/<meta property="og:title" content="[^"]* 【第1話】はじまり 感想・反応">/);
+    expect(body).not.toMatch(/<h1>[^<]*感想・反応/);
     // 取得元の感想の取り込みを止めている間は、一週間後の約束を出さない。
     expect(body).not.toContain("一週間後");
     expect(body).toContain("今の票は、このサイトで入った分だけです。");

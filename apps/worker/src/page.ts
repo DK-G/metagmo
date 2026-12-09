@@ -214,6 +214,8 @@ ${body}
 export interface PageExtra {
   /** 検索に載せない（本家の感想の票が入るまでの話のページ）。 */
   noindex?: boolean;
+  /** <title> と og:title に使う題。無ければページ名。漫画の話は「感想・反応」を足す（検索の言葉に合わせる。2026-12-06）。 */
+  headTitle?: string;
   /** 見出しの下、ファクトとタグの上に置く HTML。 */
   lead?: string;
   css?: string;
@@ -246,6 +248,7 @@ export function renderEntityPage(
   extra: PageExtra = {},
 ): string {
   const title = escapeHtml(entity.title);
+  const headTitle = escapeHtml(extra.headTitle ?? entity.title);
   const summary = escapeHtml(entity.summary);
   const url = escapeHtml(pageUrl);
   const isDefault = isDefaultView(view);
@@ -278,13 +281,13 @@ ${factForm}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | メタグモ</title>
+<title>${headTitle} | メタグモ</title>
 <meta name="description" content="${summary}">
 <link rel="canonical" href="${url}">
 ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="メタグモ">
-<meta property="og:title" content="${title}">
+<meta property="og:title" content="${headTitle}">
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
@@ -417,7 +420,11 @@ export async function pageResponse(
   );
 }
 
-/** 漫画の話のページなら、正の URL と上の帯。本家の感想の票が入るまでは検索に載せない。 */
+/** 話のページの題: 「作品名 【第48話】題 感想・反応」。人は「作品名 最新話 感想」「ネタバレ」で探す（12-06 の検索の確認）。
+ * 中身にネタバレの文は無いので「ネタバレ」は入れない。 */
+export const episodeHeadTitle = (work: MangaWork, episode: MangaEpisode) => `${work.title} ${episode.title} 感想・反応`;
+
+/** 漫画の話のページなら、正の URL と上の帯。話のページは最初から検索に載せる（Kira 決定 12-06。それまでは本家の感想の票が入るまで noindex）。 */
 async function mangaExtra(
   env: Env,
   entityId: string,
@@ -437,7 +444,7 @@ async function mangaExtra(
     work,
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
-      noindex: imports.length === 0,
+      headTitle: episodeHeadTitle(work, episode),
       lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
       nav: "manga",
