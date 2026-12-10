@@ -85,7 +85,7 @@ export function renderReportButton(entityId: string, type: "tag" | "fact", id: s
 /** 投票の前に済ませることの 1 行。ウィジェットがある時だけ出す。 */
 export function voteHint(siteKey: string | undefined): string {
   return siteKey
-    ? `<p class="vote-hint">👍・👎 を押す前に、下の「タグを追加」にあるロボットでないことの確認を済ませてください。</p>`
+    ? `<p class="vote-hint">👍・👎 を押す前に、<a href="#tag-form">下の「タグを追加」にあるロボットでないことの確認</a>を済ませてください。</p>`
     : "";
 }
 
@@ -158,6 +158,7 @@ export const FORM_CSS = `
   gap: 10px;
   padding: 22px;
   border-top: 1px solid var(--line);
+  scroll-margin-top: 96px;
 }
 
 .form-error {
@@ -193,7 +194,7 @@ export const FORM_CSS = `
   padding: 11px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fbfcfa;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -209,15 +210,20 @@ export const FORM_CSS = `
 
 .tag-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
 .report-button {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 6px;
   border: 0;
   background: none;
   color: var(--muted);
   font-size: 12px;
+  white-space: nowrap;
   text-decoration: underline;
   cursor: pointer;
 }

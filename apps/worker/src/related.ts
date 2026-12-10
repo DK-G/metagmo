@@ -22,11 +22,13 @@ const RELATED_LIMIT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const RELATED_CSS = `
-.related { margin: 0 clamp(18px, 4vw, 56px) 24px; display: grid; gap: 14px; }
+.related { max-width: 1160px; margin: 0 auto 24px; padding: 0 clamp(18px, 4vw, 40px); display: grid; gap: 14px; }
 .related-block { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .related-block h2 { margin: 0 0 8px; font-size: 16px; }
 .related-block ul { margin: 0; padding-left: 1.2em; }
-.related-block li { margin: 4px 0; overflow-wrap: anywhere; }
+.related-block li { margin: 6px 0; overflow-wrap: anywhere; }
+.related-block li a { text-decoration: none; }
+.related-block li a:hover { text-decoration: underline; }
 .related-block .note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .episode-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-weight: 800; }
 .episode-nav a { overflow-wrap: anywhere; }
@@ -167,8 +169,35 @@ export function renderSameAuthor(works: AuthorWork[]): string {
 // 記録しない User-Agent（検索サイト・SNS のカード取得・監視・自動の取得）。空の User-Agent も記録しない。
 const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|fetch|curl|wget|python|httpclient|headless|lighthouse|monitor|scan/i;
 
+// 名乗らずに普通のブラウザを装う取得。2026-12-06 に本番の page_views 55 人中 54 人がこれだった:
+// 2019 年の iPhone（iOS 13.2.3）の User-Agent を、Tencent Cloud などの IP から 1 ページずつ。
+const FAKE_BROWSER_UA = /iPhone OS 13_2_3 like Mac OS X/;
+
 export function isBotUserAgent(ua: string | null): boolean {
-  return !ua || BOT_UA.test(ua);
+  return !ua || BOT_UA.test(ua) || FAKE_BROWSER_UA.test(ua);
+}
+
+// 人が直接つなぐことのまず無い、貸しサーバー・クラウドの AS 番号（Cloudflare が request.cf.asn に入れる）。
+// ここからの閲覧は自動の取得とみなして記録しない。iCloud プライベートリレー（Akamai・Cloudflare・Fastly）は含めない。
+const CLOUD_ASNS = new Set([
+  45090, 132203, 132591, 133478, 137876, // Tencent Cloud
+  45102, 37963, 24429, // Alibaba Cloud
+  136907, 55990, // Huawei Cloud
+  16509, 14618, // Amazon AWS
+  396982, // Google Cloud
+  8075, // Microsoft Azure
+  31898, // Oracle Cloud
+  14061, // DigitalOcean
+  63949, // Akamai Connected Cloud（Linode）
+  20473, // Vultr
+  16276, // OVH
+  24940, // Hetzner
+  51167, // Contabo
+  12876, // Scaleway
+]);
+
+export function isCloudNetwork(asn: unknown): boolean {
+  return typeof asn === "number" && CLOUD_ASNS.has(asn);
 }
 
 /** その日だけ使う閲覧者の値。IP と日付を秘密鍵で HMAC し、先頭 32 桁だけ残す（票の値とは別の前置きで混ぜない）。 */
@@ -178,12 +207,13 @@ export async function dailyVisitor(key: string, ip: string, day: string): Promis
 
 /**
  * ページを 1 回見たことを残す。同じ日・同じ人・同じページは 1 行（何度開いても同じ）。
- * 鍵・接続元が無い時と、クローラーは何もしない。記録に失敗してもページは返す。
+ * 鍵・接続元が無い時と、クローラー・ブラウザを装う取得・クラウドからの接続は何もしない。記録に失敗してもページは返す。
  */
 export async function recordView(request: Request, env: Env, entityId: string, now: Date): Promise<void> {
   if (request.method !== "GET") return;
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip || !env.IP_HASH_KEY || isBotUserAgent(request.headers.get("User-Agent"))) return;
+  if (isCloudNetwork(request.cf?.asn)) return;
   const day = jstDay(now);
   try {
     const visitor = await dailyVisitor(env.IP_HASH_KEY, ip, day);

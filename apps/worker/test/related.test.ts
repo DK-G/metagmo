@@ -2,7 +2,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createEpisode, getWork, listSources, type FeedItem } from "../src/manga";
 import { runDaily } from "../src/cron";
-import { authorNames, isBotUserAgent, jstDay, purgeOldViews } from "../src/related";
+import { authorNames, isBotUserAgent, isCloudNetwork, jstDay, purgeOldViews } from "../src/related";
 
 // Q-024 サイト内の周回: (a) 前の話・次の話 (b) 同じ作者の作品 (c) ほかの人はこんなページも見ています。
 
@@ -126,6 +126,27 @@ describe("(c) ほかの人はこんなページも見ています", () => {
     expect(await viewsOf("cv-bot")).toBe(0);
     expect(isBotUserAgent("Twitterbot/1.0")).toBe(true);
     expect(isBotUserAgent(BROWSER)).toBe(false);
+  });
+
+  it("ブラウザを装う取得（2019 年の iPhone）とクラウドからの接続は記録しない（2026-12-06 本番の 55 人中 54 人）", async () => {
+    await entities("cv-fake");
+    const fakeIphone =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1";
+    await page("/p/cv-fake", "203.0.113.4", fakeIphone);
+    await SELF.fetch(`${BASE}/p/cv-fake`, {
+      headers: { "CF-Connecting-IP": "203.0.113.5", "User-Agent": BROWSER },
+      cf: { asn: 132203 },
+    });
+    expect(await viewsOf("cv-fake")).toBe(0);
+
+    // 家の回線（AS 番号がクラウドでない）からの同じブラウザは記録する
+    await SELF.fetch(`${BASE}/p/cv-fake`, {
+      headers: { "CF-Connecting-IP": "203.0.113.6", "User-Agent": BROWSER },
+      cf: { asn: 2516 },
+    });
+    expect(await viewsOf("cv-fake")).toBe(1);
+    expect(isCloudNetwork(16509)).toBe(true);
+    expect(isCloudNetwork(undefined)).toBe(false);
   });
 
   it("3 人以上がいっしょに見たページだけ出す（2 人では出さない）", async () => {

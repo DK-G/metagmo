@@ -5,6 +5,7 @@ import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { episodePath, workPath } from "./manga";
+import { siteHeader, type NavKey } from "./site-shell";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
@@ -15,7 +16,9 @@ export const SITE_CSS = `
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
-  padding: 22px clamp(18px, 4vw, 56px) 32px;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 22px clamp(18px, 4vw, 40px) 32px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
@@ -37,6 +40,19 @@ export const SITE_CSS = `
 
 .site-footer a {
   color: var(--muted);
+}
+
+.nav-links .new-page-link {
+  justify-content: center;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.nav-links .new-page-link:hover,
+.nav-links .new-page-link[aria-current="page"] {
+  background: #000;
+  color: var(--bg);
+  box-shadow: none;
 }
 
 .prose-panel {
@@ -65,18 +81,14 @@ export const SITE_CSS = `
 }
 `;
 
-/** トップバーの右に置く「ページを作る」へのリンク（Q-016）。トップ・`/p/:id`・脇のページで共通。 */
-export const NEW_PAGE_LINK = `<a class="new-page-link" href="/new">＋ ページを作る</a>`;
+/** 「ページを作る」へのリンク（Q-016）。正本は site-shell.ts（ナビの中に置く）。 */
+export { NEW_PAGE_LINK } from "./site-shell";
 
 /** 全ページの末尾に置くフッター。 */
-export const SITE_FOOTER = `<footer class="site-footer"><a href="/">トップ</a><a href="/about">メタグモについて</a></footer>`;
+export const SITE_FOOTER = `<footer class="site-footer"><a href="/">ホーム</a><a href="/manga">漫画</a><a href="/about">メタグモについて</a></footer>`;
 
-const TOPBAR = `<header class="topbar">
-<a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a>
-${NEW_PAGE_LINK}
-</header>`;
 
-function shell(opts: { title: string; heading: string; lead: string; body: string; canonical?: string; noindex?: boolean }): string {
+function shell(opts: { title: string; heading: string; lead: string; body: string; canonical?: string; noindex?: boolean; nav?: NavKey }): string {
   const head = [
     `<title>${escapeHtml(opts.title)}</title>`,
     `<meta name="description" content="${escapeHtml(opts.lead)}">`,
@@ -95,7 +107,7 @@ ${head}
 </head>
 <body>
 <main class="app-shell">
-${TOPBAR}
+${siteHeader(opts.nav ?? null)}
 <section class="entity-hero" id="top">
 <div><h1>${escapeHtml(opts.heading)}</h1><p>${escapeHtml(opts.lead)}</p></div>
 </section>
@@ -218,6 +230,7 @@ export function handleAbout(request: Request): Response {
       lead: "事実と印象を分けて、タグの賛否で見え方を比べる仕組みの説明。",
       body: ABOUT_BODY,
       canonical: new URL("/about", request.url).toString(),
+      nav: "about",
     }),
   );
 }

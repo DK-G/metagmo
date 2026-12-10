@@ -1,22 +1,24 @@
-// R1-4 視界ボタンの画面側。最初の 3 つのラベルと 3 状態の名前は docs/prototype/page.jsx の VIEW_BUTTONS を写した。
+// R1-4 視界ボタンの画面側。最初の 3 つのラベルと 3 状態の名前は metagmo_spec.md 2.1 の表どおり。
 // 4 つ目の「BOT の票」（Q-020・D-015）は含める・除くの 2 状態だけ。
-// ボタンは JS を使わないリンクで、押すと次の状態を URL の値（?recent= など）に入れたページへ移る（D-005 の仮の答え）。
-// ページ（page.ts の handlePage）の Word Cloud の見出しの下に置く。
+// 2026-12-07: 全選択肢が最初から見えて 1 クリックで切り替えられるセグメント型へ進化。
+// すべての選択肢は JS を使わないリンクで、押すとその状態を URL の値（?recent= など）に入れたページへ移る（D-005）。
 
-import type { ViewMode, ViewState } from "./views";
+import { isDefaultView, type ViewMode, type ViewState } from "./views";
 
 export interface ViewButtonDef {
   id: keyof ViewState;
   label: string;
   /** 未押し・1 回目（・2 回目）の表示名。数が状態の数。 */
   states: readonly string[];
+  /** アクティブ時の短い補助記号（色だけに頼らない識別用）。 */
+  icon: string;
 }
 
 export const VIEW_BUTTONS: readonly ViewButtonDef[] = [
-  { id: "recent", label: "直近一週間", states: ["全期間", "7日以内", "7日より前"] },
-  { id: "consensus", label: "合意", states: ["すべて", "合意", "拒否"] },
-  { id: "controversy", label: "論争", states: ["すべて", "論争", "決着済み"] },
-  { id: "nobot", label: "BOT の票", states: ["含める", "除く"] },
+  { id: "recent", label: "直近一週間", states: ["全期間", "7日以内", "7日より前"], icon: "◷" },
+  { id: "consensus", label: "合意", states: ["すべて", "合意", "拒否"], icon: "◎" },
+  { id: "controversy", label: "論争", states: ["すべて", "論争", "決着済み"], icon: "⚡" },
+  { id: "nobot", label: "BOT の票", states: ["含める", "除く"], icon: "◇" },
 ];
 
 /** 未押し → 1 回目 → 2 回目 → 未押し（metagmo_spec.md 2.1）。状態が 2 つのボタンは 未押し → 1 回目 → 未押し。 */
@@ -52,16 +54,143 @@ export function viewButtonLinks(view: ViewState, path: string): ViewButtonLink[]
   }));
 }
 
+export interface ViewSegmentOption {
+  state: ViewMode;
+  label: string;
+  active: boolean;
+  /** この選択肢を選んだ時の URL（他の視界の状態は保ち、この軸だけを切り替える）。 */
+  href: string;
+}
+
+export interface ViewSegmentGroup {
+  id: keyof ViewState;
+  label: string;
+  icon: string;
+  currentState: ViewMode;
+  currentLabel: string;
+  options: ViewSegmentOption[];
+}
+
+/** 各視界軸のセグメント選択肢一覧。全状態を並べて 1 クリックで直接移動できるようにする。 */
+export function viewSegmentGroups(view: ViewState, path: string): ViewSegmentGroup[] {
+  return VIEW_BUTTONS.map((button) => {
+    const current = view[button.id];
+    const options: ViewSegmentOption[] = button.states.map((label, idx) => {
+      const state = idx as ViewMode;
+      return {
+        state,
+        label,
+        active: current === state,
+        href: path + viewQuery({ ...view, [button.id]: state }),
+      };
+    });
+    return {
+      id: button.id,
+      label: button.label,
+      icon: button.icon,
+      currentState: current,
+      currentLabel: button.states[current],
+      options,
+    };
+  });
+}
+
+export interface ActiveLensChip {
+  id: keyof ViewState;
+  label: string;
+  state: ViewMode;
+  stateLabel: string;
+  icon: string;
+  /** この視界だけを外した URL（他の視界は保つ）。 */
+  removeHref: string;
+}
+
+/** 現在 ON になっている視界の一覧（解除用リンク付き）。 */
+export function activeLensChips(view: ViewState, path: string): ActiveLensChip[] {
+  const chips: ActiveLensChip[] = [];
+  for (const button of VIEW_BUTTONS) {
+    const state = view[button.id];
+    if (state === 0) continue;
+    chips.push({
+      id: button.id,
+      label: button.label,
+      state,
+      stateLabel: button.states[state],
+      icon: button.icon,
+      removeHref: path + viewQuery({ ...view, [button.id]: 0 }),
+    });
+  }
+  return chips;
+}
+
+/** ファインダー枠の見た目切替用。主となる視界トーンを返す（複数が ON の時は最初の非 0 軸のトーン）。 */
+export function lensTone(view: ViewState): "default" | "tone-1" | "tone-2" {
+  for (const { id } of VIEW_BUTTONS) {
+    if (view[id] === 1) return "tone-1";
+    if (view[id] === 2) return "tone-2";
+  }
+  return "default";
+}
+
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** 視界ボタン 4 つの HTML。見た目は Q-005 の page-css.ts にある .view-controls / .view-button.state-N を使う。 */
+/** 視界切替時にページ先頭へ戻らずタグの雲の位置を保つためのアンカー。 */
+export const VIEW_ANCHOR = "#tag-experience";
+
+/**
+ * 視界ボタン 4 軸のセグメントバー HTML。
+ * 各軸は全選択肢を横に並べ、現在選ばれている視界と他の視界が一目で分かる。
+ */
 export function renderViewButtons(view: ViewState, path: string): string {
-  const links = viewButtonLinks(view, path)
-    .map(
-      (b) =>
-        `<a class="view-button state-${b.state}" href="${escapeAttr(b.href)}" data-view="${b.id}" data-state="${b.state}"><span>${b.label}</span><strong>${b.stateLabel}</strong></a>`,
-    )
+  const groups = viewSegmentGroups(view, path)
+    .map((group) => {
+      const activeCls = group.currentState === 0 ? "state-0" : `state-${group.currentState} is-engaged`;
+      const options = group.options
+        .map((opt) => {
+          const cls = opt.active ? `view-seg is-active state-${opt.state}` : `view-seg state-${opt.state}`;
+          const currentAttr = opt.active ? ` aria-current="true"` : "";
+          return `<a class="${cls}" href="${escapeAttr(opt.href)}${VIEW_ANCHOR}" data-view="${group.id}" data-option="${opt.state}"${currentAttr}>${opt.label}</a>`;
+        })
+        .join("");
+      return `<div class="view-group ${activeCls}" data-view="${group.id}" data-state="${group.currentState}">
+<div class="view-group-head"><span class="view-group-label"><i class="view-icon" aria-hidden="true">${group.icon}</i>${group.label}</span><strong class="view-group-current">${group.currentLabel}</strong></div>
+<div class="view-segments" role="group" aria-label="${group.label}">${options}</div>
+</div>`;
+    })
     .join("\n");
-  return `<nav class="view-controls" aria-label="視界ボタン">\n${links}\n</nav>`;
+  return `<nav class="view-controls" aria-label="視界ボタン">\n${groups}\n</nav>`;
+}
+
+/**
+ * 雲キャンバスの直上に置く「現在の視界」ステータスバー。
+ * 素の視界では控えめに案内し、1 つでも視界が ON の時は適用中のレンズをチップと件数・リセットリンクで明示する。
+ */
+export function renderActiveLensBar(
+  view: ViewState,
+  path: string,
+  visibleCount: number,
+  totalCount: number,
+): string {
+  if (isDefaultView(view)) {
+    return `<div class="lens-bar is-default" data-lens-state="default">
+<div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><strong class="lens-status">素の視界（すべて）</strong><span class="lens-count">全 ${totalCount} タグを表示中</span></div>
+<p class="lens-hint">上のレンズを選ぶと、当てはまるタグが浮き上がり、他が背景に沈みます。</p>
+</div>`;
+  }
+  const chips = activeLensChips(view, path)
+    .map(
+      (c) =>
+        `<a class="lens-chip state-${c.state}" href="${escapeAttr(c.removeHref)}${VIEW_ANCHOR}" data-remove-view="${c.id}" title="${escapeAttr(c.label)}の視界を外す"><span class="lens-chip-icon" aria-hidden="true">${c.icon}</span><span>${c.label}: <strong>${c.stateLabel}</strong></span><span class="lens-chip-x" aria-hidden="true">×</span></a>`,
+    )
+    .join("");
+  const hiddenCount = Math.max(0, totalCount - visibleCount);
+  const countText =
+    hiddenCount > 0
+      ? `全 ${totalCount} タグ中 <strong>${visibleCount}</strong> 件が浮上（${hiddenCount} 件が背景に沈み）`
+      : `全 ${totalCount} タグ中 <strong>${visibleCount}</strong> 件が浮上`;
+  return `<div class="lens-bar is-active ${lensTone(view)}" data-lens-state="active">
+<div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><div class="lens-chips">${chips}</div></div>
+<div class="lens-bar-meta"><span class="lens-count">${countText}</span><a class="lens-reset" href="${escapeAttr(path)}${VIEW_ANCHOR}">素の視界に戻す</a></div>
+</div>`;
 }

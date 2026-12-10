@@ -12,6 +12,7 @@ import { escapeHtml } from "./escape";
 import { TAG_VOCAB, jstDate, type MangaEpisode, type MangaSource, type VocabTag } from "./manga";
 import { importClassified } from "./manga-comments";
 import { PAGE_CSS } from "./page-css";
+import { siteHeader } from "./site-shell";
 import { SITE_CSS } from "./site-pages";
 
 export interface SourceStats {
@@ -223,7 +224,7 @@ ${toggle}
 </head>
 <body>
 <main class="app-shell">
-<header class="topbar"><a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a></header>
+${siteHeader(null)}
 <section class="entity-hero"><div><h1>漫画の取得元</h1><p>配信サイトから求めがあった・規約が変わった時に、その取得元の本家の感想を止める・消すところです。「話のページごと全部消す」は元に戻せません。</p></div></section>
 <section class="prose-panel"><div class="facts-panel">
 ${notice}

@@ -1,6 +1,15 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { nextMode, renderViewButtons, viewButtonLinks, viewQuery, VIEW_BUTTONS } from "../src/view-buttons";
+import {
+  activeLensChips,
+  nextMode,
+  renderActiveLensBar,
+  renderViewButtons,
+  viewButtonLinks,
+  viewQuery,
+  viewSegmentGroups,
+  VIEW_BUTTONS,
+} from "../src/view-buttons";
 import { DEFAULT_VIEW, listTagsByView, parseViewState, type ViewState } from "../src/views";
 
 const NOW = new Date("2026-10-16T12:00:00.000Z");
@@ -69,25 +78,55 @@ describe("viewButtonLinks", () => {
   });
 });
 
-describe("renderViewButtons", () => {
-  it("今の状態の class と表示名、次の状態へのリンクを出す", () => {
+describe("renderViewButtons（セグメント型）", () => {
+  it("4 軸すべての選択肢をセグメントで並べ、現在の視界に is-active と aria-current を付ける", () => {
     const html = renderViewButtons({ recent: 0, consensus: 1, controversy: 2, nobot: 0 }, PATH);
     expect(html).toContain('aria-label="視界ボタン"');
-    expect(html.match(/<a class="view-button/g)).toHaveLength(4);
-    expect(html).toContain(
-      '<a class="view-button state-0" href="/p/abc?recent=1&amp;consensus=1&amp;controversy=2" data-view="recent" data-state="0"><span>直近一週間</span><strong>全期間</strong></a>',
-    );
-    expect(html).toContain('class="view-button state-1" href="/p/abc?consensus=2&amp;controversy=2"');
-    expect(html).toContain("<strong>合意</strong>");
-    expect(html).toContain('class="view-button state-2" href="/p/abc?consensus=1"');
-    expect(html).toContain("<strong>決着済み</strong>");
-    expect(html).toContain(
-      '<a class="view-button state-0" href="/p/abc?consensus=1&amp;controversy=2&amp;nobot=1" data-view="nobot" data-state="0"><span>BOT の票</span><strong>含める</strong></a>',
-    );
+    expect(html.match(/<div class="view-group /g)).toHaveLength(4);
+    expect(html).toContain('data-view="recent" data-state="0"');
+    expect(html).toContain('class="view-seg is-active state-0" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="0" aria-current="true">全期間</a>');
+    expect(html).toContain('class="view-seg state-1" href="/p/abc?recent=1&amp;consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="1">7日以内</a>');
+    expect(html).toContain('class="view-seg state-2" href="/p/abc?recent=2&amp;consensus=1&amp;controversy=2#tag-experience" data-view="recent" data-option="2">7日より前</a>');
+    expect(html).toContain('class="view-seg is-active state-1" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="consensus" data-option="1" aria-current="true">合意</a>');
+    expect(html).toContain('class="view-seg is-active state-2" href="/p/abc?consensus=1&amp;controversy=2#tag-experience" data-view="controversy" data-option="2" aria-current="true">決着済み</a>');
+    expect(html).toContain('class="view-seg state-1" href="/p/abc?consensus=1&amp;controversy=2&amp;nobot=1#tag-experience" data-view="nobot" data-option="1">除く</a>');
+  });
+
+  it("viewSegmentGroups は 1 クリックで任意の状態へ直接飛ぶリンクを返す", () => {
+    const groups = viewSegmentGroups({ recent: 0, consensus: 1, controversy: 0, nobot: 0 }, PATH);
+    const recent = groups.find((g) => g.id === "recent")!;
+    expect(recent.options.map((o) => o.href)).toEqual([
+      "/p/abc?consensus=1",
+      "/p/abc?recent=1&consensus=1",
+      "/p/abc?recent=2&consensus=1",
+    ]);
   });
 
   it("パスに混じった記号はエスケープする", () => {
-    expect(renderViewButtons(DEFAULT_VIEW, '/p/"x<')).toContain('href="/p/&quot;x&lt;?recent=1"');
+    expect(renderViewButtons(DEFAULT_VIEW, '/p/"x<')).toContain('href="/p/&quot;x&lt;?recent=1#tag-experience"');
+  });
+});
+
+describe("renderActiveLensBar", () => {
+  it("素の視界では控えめな案内と全件数を出す", () => {
+    const html = renderActiveLensBar(DEFAULT_VIEW, PATH, 8, 8);
+    expect(html).toContain('data-lens-state="default"');
+    expect(html).toContain("素の視界（すべて）");
+    expect(html).toContain("全 8 タグを表示中");
+  });
+
+  it("視界 ON では解除チップ・浮上件数・リセットリンクを出す", () => {
+    const view: ViewState = { recent: 1, consensus: 0, controversy: 2, nobot: 0 };
+    expect(activeLensChips(view, PATH).map((c) => [c.id, c.removeHref])).toEqual([
+      ["recent", "/p/abc?controversy=2"],
+      ["controversy", "/p/abc?recent=1"],
+    ]);
+    const html = renderActiveLensBar(view, PATH, 3, 10);
+    expect(html).toContain('data-lens-state="active"');
+    expect(html).toContain('data-remove-view="recent"');
+    expect(html).toContain('href="/p/abc?controversy=2#tag-experience"');
+    expect(html).toContain("<strong>3</strong> 件が浮上（7 件が背景に沈み）");
+    expect(html).toContain('<a class="lens-reset" href="/p/abc#tag-experience">素の視界に戻す</a>');
   });
 });
 

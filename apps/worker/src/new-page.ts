@@ -7,6 +7,7 @@ import { insertEntity } from "./api";
 import { checkWrite } from "./guard";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
+import { siteHeader } from "./site-shell";
 import { SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { InputError, LIMITS, requiredText } from "./validate";
 import { FORM_CSS, rejectionMessage, TURNSTILE_FIELD, TURNSTILE_SCRIPT, turnstileWidget } from "./write-forms";
@@ -54,9 +55,7 @@ export function renderNewPage(siteKey: string | undefined, notice: NewPageNotice
 </head>
 <body>
 <main class="app-shell">
-<header class="topbar">
-<a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a>
-</header>
+${siteHeader("new")}
 <section class="entity-hero" id="top">
 <div><h1>ページを作る</h1><p>${escapeHtml(lead)}</p></div>
 </section>

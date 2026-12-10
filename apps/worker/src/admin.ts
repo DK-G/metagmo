@@ -7,6 +7,7 @@
 import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
+import { siteHeader } from "./site-shell";
 import { HIDE_THRESHOLD, type ReportTarget } from "./reports";
 import { SITE_CSS } from "./site-pages";
 import {
@@ -117,7 +118,7 @@ function renderAdmin(items: HiddenItem[], done: string | null): string {
 </head>
 <body>
 <main class="app-shell">
-<header class="topbar"><a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark">M</span><span>メタグモ</span></a></header>
+${siteHeader(null)}
 <section class="entity-hero"><div><h1>通報で隠れたもの</h1><p>別々の接続元から ${HIDE_THRESHOLD} 件以上の通報があり、ページと集計から隠れているタグ・ファクトです。確かめて、問題が無ければ「戻す」、荒らしなら「消す」。</p></div></section>
 <section class="prose-panel"><div class="facts-panel">
 ${notice}

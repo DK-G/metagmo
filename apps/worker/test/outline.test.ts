@@ -80,7 +80,7 @@ describe("輪郭の部品（D-013）", () => {
 });
 
 describe("ページの輪郭（/p/:id）", () => {
-  it("雲の上に輪郭が 1 枚出る", async () => {
+  it("雲の下の分析帯に輪郭が 1 枚出る", async () => {
     const id = await newEntity("輪郭あり");
     await newTag(id, "合意", 4, 0);
     await newTag(id, "割れ", 2, 2);
@@ -88,7 +88,7 @@ describe("ページの輪郭（/p/:id）", () => {
     const html = await (await get(`/p/${id}`)).text();
     const at = html.indexOf('<figure class="page-outline">');
     expect(at).toBeGreaterThan(0);
-    expect(at).toBeLessThan(html.indexOf('<div class="cloud"'));
+    expect(at).toBeGreaterThan(html.indexOf('<div class="cloud"'));
     expect(polygons(html)).toEqual(["outline-up", "outline-down"]);
   });
 

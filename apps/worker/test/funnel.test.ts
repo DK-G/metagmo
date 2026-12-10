@@ -171,7 +171,7 @@ describe("票の漏斗図（/p/:id）", () => {
     const at = html.indexOf('<figure class="vote-funnel">');
     expect(momentum).toBeGreaterThan(0);
     expect(at).toBeGreaterThan(momentum);
-    expect(at).toBeLessThan(html.indexOf('<div class="cloud"'));
+    expect(at).toBeGreaterThan(html.indexOf('<div class="cloud"'));
     expect(figure(html)).toContain("賛成ばかり（40/40）");
   });
 
