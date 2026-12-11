@@ -1,0 +1,12 @@
+{
+  "_note": "集める作品。start は最新話（どの話でもよい。前の話を自動でたどる）。backfillDays より前に公開された話まではたどらない。",
+  "backfillDays": 400,
+  "works": [
+    {
+      "source": "webry",
+      "seriesId": "2551460909779923229",
+      "name": "ふたりバス",
+      "start": "https://www.sunday-webry.com/episode/12207421984611105469"
+    }
+  ]
+}

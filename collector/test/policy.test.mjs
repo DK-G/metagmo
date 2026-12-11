@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { needsFetch, normalizeDate, parseCount, shouldStopOnStatus, splitNumbered, withinBackfill } from "../src/policy.mjs";
+
+const DAY = 86400000;
+const now = Date.parse("2026-12-11T00:00:00Z");
+const iso = (msAgo) => new Date(now - msAgo).toISOString();
+
+test("needsFetch: 読んだことが無い話は読む", () => {
+  assert.equal(needsFetch(iso(500 * DAY), null, now), true);
+});
+
+test("needsFetch: 新しい話は 6 日ごと、120 日までは 30 日ごと、それより古い話は読み直さない", () => {
+  assert.equal(needsFetch(iso(10 * DAY), iso(5 * DAY), now), false);
+  assert.equal(needsFetch(iso(10 * DAY), iso(6 * DAY), now), true);
+  assert.equal(needsFetch(iso(60 * DAY), iso(29 * DAY), now), false);
+  assert.equal(needsFetch(iso(60 * DAY), iso(31 * DAY), now), true);
+  assert.equal(needsFetch(iso(200 * DAY), iso(300 * DAY), now), false);
+});
+
+test("withinBackfill", () => {
+  assert.equal(withinBackfill(iso(399 * DAY), now, 400), true);
+  assert.equal(withinBackfill(iso(401 * DAY), now, 400), false);
+});
+
+test("parseCount / normalizeDate / splitNumbered", () => {
+  assert.equal(parseCount("コメントを書く(102)"), 102);
+  assert.equal(parseCount("コメントを書く(1,234)"), 1234);
+  assert.equal(parseCount("コメントを書く"), null);
+  assert.equal(normalizeDate("2026/12/07"), "2026-12-07");
+  assert.equal(normalizeDate("2026.1.5"), "2026-01-05");
+  assert.equal(normalizeDate("きのう"), null);
+  assert.deepEqual(splitNumbered("( 103 )あんちゃんは"), { seq: 103, body: "あんちゃんは" });
+  assert.deepEqual(splitNumbered("番号なし"), { seq: null, body: "番号なし" });
+});
+
+test("shouldStopOnStatus: 断りの合図では止める", () => {
+  for (const s of [401, 403, 429, 500, 503]) assert.equal(shouldStopOnStatus(s), true);
+  for (const s of [200, 304, 404]) assert.equal(shouldStopOnStatus(s), false);
+});

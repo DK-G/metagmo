@@ -15,6 +15,13 @@
 - 12-07〜08 視界セグメントバー・光学ファインダー・ゴースト表示・トップ体験デモ＋UI点検修正＋左端アコーディオンナビ・全幅ワードクラウド化（`feat/lens-ui` 99d4a3a〜e72e75a）を main に統合・push・本番 deploy（Worker 86dbd421）。
 <!-- CURRENT-END -->
 
+## 引継ぎ（2026-12-11・コメントの収集を PC で回す `feat/comment-collector`）
+
+- Kira 決定（12-11）: 本家のコメントは「合法かつ本家に怒られない形」で、**Kira の PC からブラウザで人と同じように読む**。裏の API は直接呼ばない。取得元の洗い出しは `D:\dev\agents\reports\metagmo-manga-sources-2026-12-11-survey.md`（候補はサンデーうぇぶり・マンガワン・マンガPark）。
+- `collector/` を新設（Worker とは別。本番の D1 には書かない）。今はサンデーうぇぶり（GigaViewer）だけ対応。データは `D:\dev\shared\metagmo-comments\comments.db`。使い方と決まりは `collector/README.md`。
+- 確認済み: 単体テスト 5 件、実サイトで「ふたりバス」6 話を収集（表示の件数と一致: 101/101・75/75）、2 回目は最近読んだ話を読まない。
+- 未: (1) main へ統合 → `repos/metagmo/collector` で `npm ci` → `register-task.ps1` で毎晩 03:23 に登録 (2) マンガワンの読み方（話の一覧がリンクでない） (3) 分類（`ANTHROPIC_API_KEY` が手元にも本番にも無い）と、集計を本番の票へ入れる経路（無人で本番 D1 に書くのは禁止なので、入れるのは人が同席する時）。
+
 ## 引継ぎ（2026-10-20・Q-011 の統合）
 
 - 夜の列の `agent/metagmo/1020-page-diff`（差の 2 段）に D-007・D-008 を足して `agent/metagmo/1020-diff-decisions` で main へ統合（Kira の指示）。判断は `spec.md` §7。

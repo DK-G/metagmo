@@ -1,0 +1,19 @@
+{
+  "name": "metagmo-comment-collector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kira の PC で回す、配信サイトのコメントの収集（ブラウザで人と同じように読む）。Worker とは別に動く。",
+  "type": "module",
+  "scripts": {
+    "collect": "node src/collect.mjs",
+    "trend": "node src/trend.mjs",
+    "purge": "node src/purge.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
