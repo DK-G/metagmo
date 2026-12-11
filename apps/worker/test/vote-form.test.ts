@@ -52,7 +52,7 @@ describe("タグの賛成・反対ボタン（POST /p/:id/tags/:tagId/vote）", 
 
     const up = await submit(`/p/${id}/tags/${tagId}/vote`, { vote_type: "up", "cf-turnstile-response": "pass" });
     expect(up.status).toBe(303);
-    expect(up.headers.get("Location")).toBe(`/p/${id}`);
+    expect(up.headers.get("Location")).toBe(`/p/${id}?voted=${tagId}`);
     expect(await votes(tagId)).toEqual({ up: 1, down: 0 });
 
     const down = await submit(`/p/${id}/tags/${tagId}/vote`, { vote_type: "down", "cf-turnstile-response": "pass" });
@@ -73,7 +73,7 @@ describe("タグの賛成・反対ボタン（POST /p/:id/tags/:tagId/vote）", 
       "cf-turnstile-response": "pass",
     });
     expect(res.status).toBe(303);
-    expect(res.headers.get("Location")).toBe(`/p/${id}?recent=2&consensus=1`);
+    expect(res.headers.get("Location")).toBe(`/p/${id}?recent=2&consensus=1&voted=${tagId}`);
     expect(await votes(tagId)).toEqual({ up: 1, down: 0 });
   });
 
