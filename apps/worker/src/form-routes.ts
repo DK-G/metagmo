@@ -7,6 +7,7 @@ import { insertFact, insertTag, insertVote } from "./api";
 import { checkWrite } from "./guard";
 import { pageResponse } from "./page";
 import { insertReport, parseReportTarget, targetOnPage } from "./reports";
+import { VOTED_PARAM } from "./share";
 import { notFoundResponse } from "./site-pages";
 import { InputError, LIMITS, optionalText, requiredHttpUrl, requiredText, voteType } from "./validate";
 import { viewQuery } from "./view-buttons";
@@ -92,7 +93,9 @@ export async function handleVoteForm(request: Request, env: Env, entityId: strin
   }
 
   await insertVote(request, env, tagId, type);
-  return seeOther(`/p/${encodeURIComponent(entityId)}${viewQuery(parsed.view)}`);
+  // Q-025: 戻った先のページが「X で共有」を出せるよう、入れたタグを付ける（share.ts）。
+  const query = viewQuery(parsed.view);
+  return seeOther(`/p/${encodeURIComponent(entityId)}${query}${query ? "&" : "?"}${VOTED_PARAM}=${encodeURIComponent(tagId)}`);
 }
 
 /**
