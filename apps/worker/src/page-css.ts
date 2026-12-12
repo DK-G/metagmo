@@ -300,13 +300,6 @@ a {
   --kind: var(--shu);
 }
 
-@media (max-width: 899px) {
-  .site-hero,
-  .entity-hero {
-    padding-top: 68px;
-  }
-}
-
 @media (min-width: 900px) {
   .app-shell {
     padding-left: 52px;
@@ -581,6 +574,14 @@ a {
   max-width: 1160px;
   margin-inline: auto;
   padding: clamp(32px, 5vw, 56px) clamp(18px, 4vw, 40px) 24px;
+}
+
+/* 狭い画面では、左上に浮くメニュー（.site-nav）の下に題を置く。上の .site-hero・.entity-hero の padding より後ろに書かないと打ち消される。 */
+@media (max-width: 899px) {
+  .site-hero,
+  .entity-hero {
+    padding-top: 68px;
+  }
 }
 
 .entity-type {
