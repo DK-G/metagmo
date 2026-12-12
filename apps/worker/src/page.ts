@@ -40,6 +40,7 @@ import { notHidden } from "./reports";
 import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
+import { renderShareNote, VOTED_PARAM } from "./share";
 import { getEpisodeByEntity, getWork, listImports, episodePath, type MangaEpisode, type MangaWork } from "./manga";
 import {
   coViewed,
@@ -395,6 +396,10 @@ export async function pageResponse(
     `<div class="tag-actions">${renderVoteButtons(id, tag, query)}${renderReportButton(id, "tag", tag.id, tag.tag_text)}</div>`;
   const factReportButton = (fact: FactRow) => renderReportButton(id, "fact", fact.id, fact.content.slice(0, 40));
   const reported = new URL(request.url).searchParams.get("reported") === "1" && notice === null ? REPORT_DONE_NOTE : "";
+  // Q-025: 票の直後（?voted=<タグ id>）は「X で共有」を 1 行出す。隠れたタグ・別ページのタグなら出さない。
+  const votedId = new URL(request.url).searchParams.get(VOTED_PARAM);
+  const votedTag = votedId !== null && notice === null ? (allTags ?? tags).find((t) => t.id === votedId) : undefined;
+  const shareNote = votedTag ? renderShareNote(entity.title, votedTag.tag_text, pageUrl) : "";
   // Q-024: ほかのページへのおすすめ。閲覧の記録は、ふつうに開いた時（フォームの失敗の返しでない時）だけ残す。
   const [neighbors, authors, coViews] = await Promise.all([
     manga ? episodeNeighbors(env, manga.episode) : Promise.resolve(null),
@@ -410,7 +415,7 @@ export async function pageResponse(
   return html(
     renderEntityPage(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
-      voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported,
+      voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
       momentumFor(voteTimes, tags, allTags, parsed.view, now), { ...manga?.extra, related },
     ),
     status,
