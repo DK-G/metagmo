@@ -306,6 +306,42 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect((await episodeOf(work, "920001"))!.comments_done_at).toBeNull();
   });
 
+  it("/admin/manga: 作品 1 つの取り下げは、その作品の本家の票だけ消し、以後も入れない", async () => {
+    const a = await dueEpisode({ comments: true });
+    await runDaily(env, LATER, { fetch: a.net.fn, fetchers: { [a.source]: sampleFetcher }, classifier: fakeClassifier });
+    const b = await dueEpisode({ comments: true });
+    await runDaily(env, LATER, { fetch: b.net.fn, fetchers: { [b.source]: sampleFetcher }, classifier: fakeClassifier });
+    const tag = await env.DB.prepare("SELECT id FROM tags WHERE entity_id = ? LIMIT 1").bind(a.ep.entity_id).first<{ id: string }>();
+    await env.DB.prepare("INSERT INTO votes (id, tag_id, vote_type, is_bot) VALUES (?, ?, 'up', 0)").bind(crypto.randomUUID(), tag!.id).run();
+
+    const votes = async (entity: string) =>
+      env.DB.prepare(
+        "SELECT SUM(v.import_id IS NOT NULL) AS bot, SUM(v.import_id IS NULL) AS human FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = ?",
+      )
+        .bind(entity)
+        .first<{ bot: number; human: number }>();
+    const post = (op: string, work: string) =>
+      SELF.fetch(`${BASE}/admin/manga/${op}`, { method: "POST", body: new URLSearchParams({ work }), redirect: "manual" });
+
+    expect(await votes(a.ep.entity_id)).toEqual({ bot: 4, human: 1 });
+    expect((await post("block-work", a.work)).status).toBe(303);
+    expect(await votes(a.ep.entity_id)).toEqual({ bot: 0, human: 1 });
+    expect((await votes(b.ep.entity_id))!.bot).toBe(4);
+    expect(await episodeOf(a.work, "920001")).not.toBeNull();
+
+    // まだ読んでいない話が残っていても、取り下げた作品は自動の対象にならない
+    await env.DB.prepare("UPDATE manga_episodes SET comments_done_at = NULL WHERE entity_id = ?").bind(a.ep.entity_id).run();
+    const run = () => runDaily(env, LATER, { fetch: a.net.fn, fetchers: { [a.source]: sampleFetcher }, classifier: fakeClassifier });
+    expect((await run()).imported).toBe(0);
+    const option = `<option value="${a.ep.entity_id}">`;
+    expect(await (await SELF.fetch(`${BASE}/admin/manga`)).text()).not.toContain(option);
+
+    expect((await post("unblock-work", a.work)).status).toBe(303);
+    expect(await (await SELF.fetch(`${BASE}/admin/manga`)).text()).toContain(option);
+    expect((await run()).imported).toBe(4);
+    expect((await post("block-work", "nope")).status).toBe(400);
+  });
+
   it("/admin/manga: 本家の票を消す・全部消す・止める", async () => {
     const { source, work, net, ep } = await dueEpisode({ comments: true });
     await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });

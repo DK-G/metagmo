@@ -1,0 +1,66 @@
+// マガポケ（講談社）の読み方。話の一覧は公式の RSS から取り、コメントは話のページの画面から読む。
+// コメントはページの JS が署名つきの要求で読み込む。その署名は真似ない（12-05 の決定のまま）。
+// 普通にページを開けば画面に出るので、画面に出た文字だけを読む（2026-12-12 に確認。ログイン不要）。
+
+import { createHash } from "node:crypto";
+import { clickMore, textUntilStable } from "./reader.mjs";
+import { parseCount, relativeDate } from "./policy.mjs";
+
+const ITEM = "#comment li.p-episode-comment-tab-content__item";
+
+const unescapeXml = (s) =>
+  s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
+
+/** RSS の本文 → 話の一覧（宣伝・休載のお知らせは除く。Worker の isPromoItem と同じ）。 */
+export function parseFeed(xml, seriesId) {
+  const channel = /<channel>[\s\S]*?<title>([\s\S]*?)<\/title>/.exec(xml)?.[1] ?? "";
+  const seriesTitle = unescapeXml(channel).replace(/^マガポケ（([\s\S]*)）$/, "$1");
+  const pick = (item, tag) => unescapeXml(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`).exec(item)?.[1] ?? "");
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+    .map(([, item]) => ({ title: pick(item, "title"), url: pick(item, "link"), published: Date.parse(pick(item, "pubDate")) }))
+    .filter((e) => /\/episode\/\d+$/.test(e.url) && Number.isFinite(e.published) && !/宣伝|休載|お知らせ/.test(e.title))
+    .map((e) => ({ episodeId: e.url.split("/").pop(), title: e.title, url: e.url, publishedAt: new Date(e.published).toISOString(), seriesId, seriesTitle }));
+}
+
+export const mgpk = {
+  id: "mgpk",
+  name: "マガポケ",
+  termsUrl: "https://pocket.shonenmagazine.com/article/terms_of_service",
+  termsMarker: "2025年5月25日（現規約）",
+  /** 1 話 1,000 件を超える作品があるので、いいね順の上位だけ読む。 */
+  maxComments: 200,
+
+  async listEpisodes(_page, work, userAgent) {
+    const feed = `https://mgpk-cdn.magazinepocket.com/static/rss/${Number(work.seriesId)}/feed.xml`;
+    const res = await fetch(feed, { headers: { "User-Agent": userAgent } });
+    if (!res.ok) throw new Error(`RSS が ${res.status}: ${feed}`);
+    return parseFeed(await res.text(), work.seriesId);
+  },
+
+  async readComments(page, limits) {
+    const countText = await textUntilStable(page, ".p-episode__header-comment", /\(\d/);
+    await page.locator("#comment").scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
+    const r = await clickMore(page, { item: ITEM, more: page.locator("#comment .p-episode-comment-tab-content__more a"), limits });
+    const raw = await page.evaluate((sel) =>
+      [...document.querySelectorAll(sel)].map((li) => ({
+        uid: li.querySelector(".p-episode-comment-user__id-txt")?.textContent ?? "",
+        text: li.querySelector(".p-episode-comment-tab-content__item-txt")?.textContent ?? "",
+        likes: li.querySelector(".p-episode-comment-tab-content__item-like")?.textContent ?? "",
+        date: li.querySelector(".p-episode-comment-tab-content__item-date")?.textContent ?? "",
+      })), ITEM);
+    const episodeId = page.url().split("/").pop().split(/[?#]/)[0];
+    const now = Date.now();
+    return {
+      ...r,
+      commentTotal: parseCount(countText),
+      comments: raw.filter((c) => c.text.trim()).slice(0, limits.maxComments).map((c) => ({
+        // 画面にコメントの番号が無いので、話・投稿者の ID・本文から作る（投稿者の ID そのものは残さない）。
+        id: createHash("sha256").update(`${episodeId}\n${c.uid}\n${c.text}`).digest("hex").slice(0, 24),
+        seq: null,
+        body: c.text.trim(),
+        likes: Number(c.likes.replace(/\D/g, "")) || 0,
+        postedOn: relativeDate(c.date, now),
+      })),
+    };
+  },
+};

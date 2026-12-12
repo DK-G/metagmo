@@ -1,12 +1,73 @@
 {
-  "_note": "集める作品。start は最新話（どの話でもよい。前の話を自動でたどる）。backfillDays より前に公開された話まではたどらない。",
+  "_note": "集める作品。mgpk・mangapark は seriesId だけで話の一覧が取れる。webry・mangaone は start（どの話でもよい）から隣の話をたどる。backfillDays より前に公開された話まではたどらない。",
   "backfillDays": 400,
   "works": [
+    {
+      "source": "mgpk",
+      "seriesId": "01153",
+      "name": "転生したら第七王子だったので、気ままに魔術を極めます"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "03248",
+      "name": "八田未蘭と青春に上等！！"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "02038",
+      "name": "デッドアカウント"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "02798",
+      "name": "屋根の下のアルテミス"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "02674",
+      "name": "ハナバス　苔石花江のバスケ論"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "02055",
+      "name": "ドラハチ"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "01524",
+      "name": "薫る花は凛と咲く"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "03351",
+      "name": "「後で追いつくから、先に行け！」と言ってダンジョンに残り五年。"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "01349",
+      "name": "さわらないで小手指くん"
+    },
+    {
+      "source": "mgpk",
+      "seriesId": "02822",
+      "name": "限界集落を脱村した錬金術士、都会で\"最強\"なのがバレまくる。"
+    },
     {
       "source": "webry",
       "seriesId": "2551460909779923229",
       "name": "ふたりバス",
       "start": "https://www.sunday-webry.com/episode/12207421984611105469"
+    },
+    {
+      "source": "mangaone",
+      "seriesId": "1993",
+      "name": "負けヒロインが多すぎる！@comic",
+      "start": "https://manga-one.com/manga/1993/chapter/362746"
+    },
+    {
+      "source": "mangapark",
+      "seriesId": "110255",
+      "name": "二月に殺して桜に埋める"
     }
   ]
 }

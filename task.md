@@ -16,12 +16,15 @@
 - 12-12 票の後の「X で共有」（Q-025・D-023）を本番 deploy（main 9c7c50b、Worker e656f4e3。`?voted=` つきの URL で表示を確認、実際の票では未確認）。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-11・コメントの収集を PC で回す `feat/comment-collector`）
+## 引継ぎ（2026-12-12・コメントの収集と取り下げ `feat/comment-collector`）
 
-- Kira 決定（12-11）: 本家のコメントは「合法かつ本家に怒られない形」で、**Kira の PC からブラウザで人と同じように読む**。裏の API は直接呼ばない。取得元の洗い出しは `D:\dev\agents\reports\metagmo-manga-sources-2026-12-11-survey.md`（候補はサンデーうぇぶり・マンガワン・マンガPark）。
-- `collector/` を新設（Worker とは別。本番の D1 には書かない）。今はサンデーうぇぶり（GigaViewer）だけ対応。データは `D:\dev\shared\metagmo-comments\comments.db`。使い方と決まりは `collector/README.md`。
-- 確認済み: 単体テスト 5 件、実サイトで「ふたりバス」6 話を収集（表示の件数と一致: 101/101・75/75）、2 回目は最近読んだ話を読まない。
-- 未: (1) main へ統合 → `repos/metagmo/collector` で `npm ci` → `register-task.ps1` で毎晩 03:23 に登録 (2) マンガワンの読み方（話の一覧がリンクでない） (3) 分類（`ANTHROPIC_API_KEY` が手元にも本番にも無い）と、集計を本番の票へ入れる経路（無人で本番 D1 に書くのは禁止なので、入れるのは人が同席する時）。
+- Kira 決定（12-12・D-025）: **技術的に読めるなら集め、取り下げの問い合わせがあれば対応する**。読み方は 12-11 の決まりのまま（Kira の PC のブラウザで人と同じように読む。裏の API は呼ばない）。
+- `collector/`: マガポケ（本番の 10 作品）・サンデーうぇぶり・マンガワン・マンガPark に対応。4 サイトとも実サイトで 2〜4 話ずつ読み、表示の件数と照合済み。取り下げは `src/takedown.mjs`（実データで消す・次回読まない・一覧が壊れていたら始めないを確認）。手順は `collector/README.md`。
+- Worker: `/about#contact` に宛先 hello@omotesite.com、`/admin/manga` に作品の単位の取り下げ、migration `0008`。**未公開**（手順は `docs/RELEASE.md` §9。migration が先）。
+- 未:
+  1. 【Kira】規約に明文の禁止があるコミックDAYS・少年ジャンプ＋も入れるか。今は外したまま。
+  2. main へ統合 → 本番へ（§9）→ `repos/metagmo/collector` で `npm ci` → `register-task.ps1` で毎晩 03:23 に登録。`/about` の説明が本番に出てから登録する。
+  3. 集めたコメントを分類して本番の票にする経路（`ANTHROPIC_API_KEY` が無い。無人で本番 D1 に書くのは禁止なので、入れるのは人が同席する時）。
 
 ## 引継ぎ（2026-10-20・Q-011 の統合）
 

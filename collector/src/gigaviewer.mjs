@@ -4,19 +4,8 @@
 
 import { normalizeDate, parseCount, splitNumbered } from "./policy.mjs";
 
-/** 取得元。termsMarker が規約のページから消えたら（改定の可能性）、その取得元は読まない。 */
-export const SOURCES = {
-  webry: {
-    id: "webry",
-    name: "サンデーうぇぶり",
-    origin: "https://www.sunday-webry.com",
-    termsUrl: "https://blog.www.sunday-webry.com/terms_of_service",
-    termsMarker: "2025年3月28日 改定",
-  },
-};
-
 /** 開いた話のページから、話の情報（ページに埋め込まれた #episode-json）を読む。 */
-export async function readEpisodeMeta(page) {
+async function readEpisodeMeta(page) {
   await page.waitForSelector("#episode-json", { state: "attached", timeout: 15000 });
   // コメント数のリンクは最初「(-)」で、JS が後から数を入れる。出なくても先へ進む（数は null）。
   await page
@@ -41,7 +30,7 @@ export async function readEpisodeMeta(page) {
 }
 
 /** コメント欄を最後まで開いて、出ているコメントを全部読む。 */
-export async function readAllComments(page, { clickDelayMs, maxClicksPerEpisode }) {
+async function readAllComments(page, { clickDelayMs, maxClicksPerEpisode }) {
   const more = page.locator("button.js-series-comment-read-more-button");
   const countItems = () => page.locator("li.comment-container").count();
   // 最初の数件はページを開くと読み込まれる。出てくるまで少し待つ（0 件の話もある）。
@@ -77,3 +66,13 @@ export async function readAllComments(page, { clickDelayMs, maxClicksPerEpisode 
   }
   return { comments, clicks, buttonLeft: await more.isVisible().catch(() => false) };
 }
+
+export const webry = {
+  id: "webry",
+  name: "サンデーうぇぶり",
+  termsUrl: "https://blog.www.sunday-webry.com/terms_of_service",
+  termsMarker: "2025年3月28日 改定",
+  readMeta: readEpisodeMeta,
+  // commentTotal は readMeta が読む。
+  readComments: readAllComments,
+};

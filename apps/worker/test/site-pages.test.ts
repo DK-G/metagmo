@@ -101,6 +101,11 @@ describe("/about（Q-018 ③）", () => {
     expect(html).toContain("<h2>接続元の記録について</h2>");
     expect(html).toContain("鍵つきのハッシュ");
     expect(html).toContain("IP アドレスそのものは保存しません");
+    // 2026-12-12: 取り下げの依頼の宛先と、本文を手元に置くこと
+    expect(html).toContain('<h2 id="contact">連絡先と取り下げの依頼</h2>');
+    expect(html).toContain('href="mailto:hello@omotesite.com"');
+    expect(html).toContain("本文は、分けて数えるためだけに運営の手元に置きます");
+    expect(html).not.toContain("コメントの本文は保存も表示もしません");
     expect(html).toContain(`<link rel="canonical" href="${BASE}/about">`);
   });
 

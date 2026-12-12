@@ -7,7 +7,7 @@
   "scripts": {
     "collect": "node src/collect.mjs",
     "trend": "node src/trend.mjs",
-    "purge": "node src/purge.mjs",
+    "takedown": "node src/takedown.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {

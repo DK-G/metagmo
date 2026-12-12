@@ -3,25 +3,51 @@
 Kira の PC で毎晩回す収集の道具です。Worker（本番）とは別に動き、本番の D1 には書きません。
 集めたものは `D:\dev\shared\metagmo-comments\`（`METAGMO_COMMENTS_DIR` で変更可）の SQLite に入ります。
 
-## 決まり（2026-12-11 Kira「合法かつ本家に怒られない形」）
+## 決まり（2026-12-11・12-12 Kira）
+
+12-11「合法かつ本家に怒られない形」に、12-12「技術的に読めるなら集め、取り下げの問い合わせがあれば対応する」を足したもの。
+「技術的に読める」は、ログインも細工もなしに、普通に開いた画面でコメントが読めること。ログインが要る・断りの応答が返る・CAPTCHA が出る取得元は入れません。
 
 - **ブラウザで人と同じように読む**。話のページを開いてコメント欄の「もっと見る」を押し、画面に出た文字を読みます。ページの裏の API は直接呼びません。
 - **ゆっくり読む**。話を開く間隔は 6〜10 秒、「もっと見る」は 1.5 秒ごと、1 回の実行で開く話は 60 まで（`src/policy.mjs`）。
 - **同じ話を何度も読まない**。公開から 30 日までは 6 日ごと、120 日までは 30 日ごと、それより古い話は一度だけ読みます。
 - **名乗る**。User-Agent に `metagmo-collector/0.1 (+https://metagmo.com/about)` を足します。
-- **止まる**。規約のページから版の目印（`src/gigaviewer.mjs` の `termsMarker`）が消えたら、その取得元は読みません。401・403・429・5xx が返ったら、その回の残りを止めます。
+- **止まる**。規約のページから版の目印（取得元ごとの `termsMarker`）が消えたら、その取得元は読みません。401・403・429・5xx が返ったら、その回の残りを止めます。
 - **外に出すのは集計だけ**。コメントの本文とニックネームは公開しません（著作権法 30 条の 4 の解析の範囲）。本文は分類のためだけに手元に置きます。
-- **言われたら全部消す**。`node src/purge.mjs <取得元>` で、その取得元の分を消します。
+- **求めがあれば消して、以後も読まない**。下の「取り下げの求めが来たら」。
 
 取得元を選んだ根拠は `D:\dev\agents\reports\metagmo-manga-sources-2026-12-11-survey.md` にあります。
 
+## 取り下げの求めが来たら
+
+宛先は `/about` に載せた hello@omotesite.com です。求めの範囲に合わせて 1 つ流すと、手元の分が消え、`takedowns.json` に載って次の収集から読まなくなります。
+
+```
+node src/takedown.mjs source  mgpk            # 取得元まるごと
+node src/takedown.mjs work    mgpk 01524      # 作品 1 つ（targets.json の seriesId）
+node src/takedown.mjs episode mgpk 447433     # 話 1 つ（話の URL の末尾の番号）
+node src/takedown.mjs find    mgpk "本文の一部"  # コメントの id を探す（消さない）
+node src/takedown.mjs comment mgpk <id>       # コメント 1 件
+```
+
+続けて次の 2 つをします。
+
+1. `takedowns.json` を commit する。毎晩動くのは `D:\dev\repos\metagmo` なので、そこで流すか、main に入れる。
+2. サイトに票が出ていれば https://metagmo.com/admin/manga で消す。取得元まるごとか、作品 1 つの単位で選べる。話 1 つ・コメント 1 件の求めは、票が件数でしか残っておらず分けられないので、作品の単位で消す。
+
+`takedowns.json` に相手の名前や連絡先は書きません。一覧が読めない・形がおかしい時は、収集を始めずに止まります。
+
 ## 対応している取得元
 
-| id | サイト | 読み方 |
-|---|---|---|
-| `webry` | サンデーうぇぶり | GigaViewer。ページに埋め込まれた `#episode-json` で前の話・次の話をたどる |
+| id | サイト | 話のたどり方 | コメント |
+|---|---|---|---|
+| `mgpk` | マガポケ | 公式の RSS | いいね順の上位 200 件まで（1 話 2,000 件を超える作品がある） |
+| `webry` | サンデーうぇぶり | `#episode-json` の前の話・次の話 | 全部 |
+| `mangaone` | マンガワン | 「前話」「次話」のボタン | 全部 |
+| `mangapark` | マンガPark | 作品ページの一覧のうち、無料の話だけ | 「コメントを全部見る」を押して全部 |
 
-マンガワンとマンガParkは未対応です。マンガワンは話の一覧がリンクになっておらず、たどり方がまだ決まっていません。
+表示の件数より少し少なく読めることがあります。本家で消されたコメントも件数に入っているようです（マンガPark で番号の抜けを 2026-12-12 に確認。マガポケは番号が無く未確認）。
+コミックDAYS と少年ジャンプ＋は、規約に明文の禁止があるので入れていません（12-05 の決定。12-12 の方針で入れるかは Kira の判断待ち）。
 
 ## 使い方
 
@@ -29,13 +55,13 @@ Kira の PC で毎晩回す収集の道具です。Worker（本番）とは別�
 cd collector
 npm ci
 node src/collect.mjs                # targets.json の作品を読む
-node src/collect.mjs --max-pages 3  # 試しに 3 話だけ
+node src/collect.mjs --source mgpk --max-pages 3  # 試しに 1 つの取得元で 3 話だけ
 node src/trend.mjs                  # exports/ に episodes.csv と monthly.csv（本文なし）
-node src/purge.mjs webry            # 取得元 1 つ分を全部消す
 npm test                            # 決まりの単体テスト
 ```
 
-作品は `targets.json` に足します。`start` はその作品のどの話の URL でもかまいません。次の話を最新まで、前の話を `backfillDays`（既定 400 日）までたどります。
+作品は `targets.json` に足します。`mgpk`・`mangapark` は `seriesId` だけ、`webry`・`mangaone` は `start`（その作品のどの話の URL でもよい）も要ります。新しい話 → 読み直し → `backfillDays`（既定 400 日）までのさかのぼり、の順に全部の作品を見ます。
+途中で止まった取得元があると終了コードは 2 になり、理由が `collect.log` と `runs` 表に残ります。
 
 ## 毎晩回す
 

@@ -89,7 +89,7 @@ async function importDueComments(
     `SELECT e.entity_id, e.work_id, e.source_episode_id, e.title, e.episode_url, e.published_at, e.comments_due_at,
             e.comments_done_at, w.source_id, w.title AS work_title
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
-      WHERE e.comments_done_at IS NULL AND e.comments_due_at <= ? AND s.comments_enabled = 1
+      WHERE e.comments_done_at IS NULL AND e.comments_due_at <= ? AND s.comments_enabled = 1 AND w.comments_blocked_at IS NULL
       ORDER BY e.comments_due_at LIMIT ?`,
   )
     .bind(now.toISOString(), COMMENTS_PER_RUN)

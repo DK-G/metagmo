@@ -168,6 +168,20 @@ npx wrangler secret put RAKUTEN_AFFILIATE_ID
 
 戻すとき: 区画ごと消すなら `/admin/manga` の「話のページごと全部消す」（取得元の行は止めた印として残る）。Worker は 7 の rollback（0006 の表は残っても前の版は読まない）。
 
+## 9. 取り下げの受け皿を出す（D-025・2026-12-12 追加）
+
+**先に migration、次に deploy**（新しい Worker の `/admin/manga` と Cron は 0008 の列を読むので、逆にすると落ちる）。apps/worker で打つ。
+
+```powershell
+npx wrangler d1 migrations apply metagmo --remote
+```
+
+```powershell
+npx wrangler deploy
+```
+
+公開後に見る: `/about#contact` に宛先が出る、どのページのフッターにも「連絡先・取り下げ」がある、`/admin/manga` に「作品ごとの取り下げ」が並ぶ。hello@omotesite.com へ試しに 1 通送り、届くことも確かめる。
+
 ## 公開の前に決めること（この手順の外）
 
 - 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。

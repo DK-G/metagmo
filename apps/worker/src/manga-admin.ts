@@ -2,6 +2,7 @@
 // 守りは /admin/reports と同じ（Cloudflare Access。admin.ts の handleAdmin が入口で確かめる）。
 //   - 止める / 再開する: 本家の感想の取り込み（comments_enabled）を切り替える。話のページ作りは続く。
 //   - 本家の票を消す: その取得元の vote_imports と、そこから来た票を全部消す。話のページは残す。
+//   - 作品 1 つの本家の票を消して止める: 作品の単位の取り下げ（12-12 Kira「問い合わせがあれば対応する」）。以後その作品には入らない。
 //   - 全部消す: 本家の票に加えて、その取得元の作品・話のページ（ファクト・タグ・人の票ごと）を消し、取り込みも止める。
 //   - 画面で読んだ感想の傾向を入れる（12-06 Kira 決定「画面で読み管理画面で入れる」）: 本家のコメント欄は署名つきの
 //     内部 API からしか読めず、真似て自動で取らない。運営か手元のブラウザの Claude が画面に出たコメントを読み、
@@ -52,6 +53,38 @@ export async function purgeSourceVotes(env: Env, sourceId: string): Promise<void
   ]);
 }
 
+export interface WorkStats {
+  id: string;
+  title: string;
+  source_name: string;
+  comments_blocked_at: string | null;
+  votes: number;
+}
+
+export async function listWorkStats(env: Env): Promise<WorkStats[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT w.id, w.title, s.name AS source_name, w.comments_blocked_at,
+            (SELECT COUNT(*) FROM votes v JOIN vote_imports i ON i.id = v.import_id
+               JOIN manga_episodes e ON e.entity_id = i.entity_id WHERE e.work_id = w.id) AS votes
+       FROM manga_works w JOIN manga_sources s ON s.id = w.source_id ORDER BY s.id, w.title`,
+  ).all<WorkStats>();
+  return results;
+}
+
+/** 作品 1 つの本家の票と出どころを消し、以後は自動でも手でも入れない。話のページと人の票は残す。 */
+export async function blockWorkComments(env: Env, workId: string, now: Date): Promise<void> {
+  const imports = "SELECT i.id FROM vote_imports i JOIN manga_episodes e ON e.entity_id = i.entity_id WHERE e.work_id = ?";
+  await env.DB.batch([
+    env.DB.prepare("UPDATE manga_works SET comments_blocked_at = ? WHERE id = ?").bind(now.toISOString(), workId),
+    env.DB.prepare(`DELETE FROM votes WHERE import_id IN (${imports})`).bind(workId),
+    env.DB.prepare(`DELETE FROM vote_imports WHERE id IN (${imports})`).bind(workId),
+  ]);
+}
+
+export async function unblockWorkComments(env: Env, workId: string): Promise<void> {
+  await env.DB.prepare("UPDATE manga_works SET comments_blocked_at = NULL WHERE id = ?").bind(workId).run();
+}
+
 /** その取得元の分を全部消す（本家の票・話のページ・作品）。取得元の行は止めた状態で残す（再び作らないため）。 */
 export async function purgeSourceAll(env: Env, sourceId: string): Promise<void> {
   const episodes = "SELECT e.entity_id FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.source_id = ?";
@@ -89,7 +122,7 @@ export async function listManualTargets(env: Env, limit = 50): Promise<ManualTar
   const { results } = await env.DB.prepare(
     `SELECT e.entity_id, e.title, w.title AS work_title, s.name AS source_name, e.published_at
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
-      WHERE e.comments_done_at IS NULL
+      WHERE e.comments_done_at IS NULL AND w.comments_blocked_at IS NULL
       ORDER BY e.published_at DESC LIMIT ?`,
   )
     .bind(limit)
@@ -138,7 +171,7 @@ export async function recordManualImport(env: Env, input: ManualInput, now: Date
   const row = await env.DB.prepare(
     `SELECT e.*, s.id AS s_id, s.name AS s_name, s.site_url, s.terms_url, s.terms_marker, s.comments_enabled, s.stopped_reason
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
-      WHERE e.entity_id = ? AND e.comments_done_at IS NULL`,
+      WHERE e.entity_id = ? AND e.comments_done_at IS NULL AND w.comments_blocked_at IS NULL`,
   )
     .bind(input.entityId)
     .first<MangaEpisode & { s_id: string; s_name: string; site_url: string; terms_url: string; terms_marker: string; comments_enabled: number; stopped_reason: string | null }>();
@@ -166,6 +199,8 @@ const NOTICES: Record<string, string> = {
   disabled: "本家の感想の取り込みを止めました。",
   "purge-votes": "その取得元の本家の票を消しました。",
   "purge-all": "その取得元の分を全部消しました。",
+  "block-work": "その作品の本家の票を消し、以後は入れないようにしました。",
+  "unblock-work": "その作品に本家の票を入れられるようにしました。",
 };
 
 function renderManualForm(targets: ManualTarget[]): string {
@@ -188,7 +223,28 @@ function renderManualForm(targets: ManualTarget[]): string {
 </form>`;
 }
 
-export function renderMangaAdmin(sources: SourceStats[], done: string | null, css: string, targets: ManualTarget[] = [], error: string | null = null): string {
+function renderWorks(works: WorkStats[]): string {
+  if (works.length === 0) return `<p class="empty-state">作品はまだありません。</p>`;
+  return `<ul class="admin-list">${works
+    .map((w) => {
+      const op = w.comments_blocked_at ? "unblock-work" : "block-work";
+      const label = w.comments_blocked_at ? "入れられるように戻す" : "本家の票を消して止める";
+      return `<li class="admin-item">
+<p><strong>${escapeHtml(w.title)}</strong>（${escapeHtml(w.source_name)}・${escapeHtml(w.id)}）・本家の票 ${w.votes}${w.comments_blocked_at ? `・取り下げ ${jstDate(w.comments_blocked_at)}` : ""}</p>
+<form method="post" action="/admin/manga/${op}"><input type="hidden" name="work" value="${escapeHtml(w.id)}"><button type="submit"${w.comments_blocked_at ? "" : ' class="danger"'}>${label}</button></form>
+</li>`;
+    })
+    .join("\n")}</ul>`;
+}
+
+export function renderMangaAdmin(
+  sources: SourceStats[],
+  works: WorkStats[],
+  done: string | null,
+  css: string,
+  targets: ManualTarget[] = [],
+  error: string | null = null,
+): string {
   const notice =
     (done && NOTICES[done] ? `<p class="admin-notice" role="status">${NOTICES[done]}</p>` : "") +
     (error ? `<p class="admin-notice" role="alert">入れられませんでした: ${escapeHtml(error)}</p>` : "");
@@ -231,8 +287,13 @@ ${notice}
 ${list}
 </div></section>
 <section class="prose-panel"><div class="facts-panel">
+<h2>作品ごとの取り下げ</h2>
+<p class="admin-meta">取り下げの求めが来たら、ここで本家の票を消して止め、手元の分は collector の <code>node src/takedown.mjs work 取得元 作品の番号</code> で消します（手順は collector/README.md）。</p>
+${renderWorks(works)}
+</div></section>
+<section class="prose-panel"><div class="facts-panel">
 <h2>画面で読んだ感想の傾向を入れる</h2>
-<p class="admin-meta">本家のコメント欄は自動では読みません。運営か手元のブラウザの Claude が画面で読み、タグごとの件数だけをここで入れます。入れた票は BOT の票として出どころ付きで載り、上の「本家の票を消す」で取得元ごと消せます。</p>
+<p class="admin-meta">このサーバーは本家のコメント欄を読みません。運営の PC の収集の道具（collector）か人が画面で読み、タグごとの件数だけをここで入れます。入れた票は BOT の票として出どころ付きで載り、上の「本家の票を消す」で取得元ごと消せます。</p>
 ${renderManualForm(targets)}
 </div></section>
 </main>

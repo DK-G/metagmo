@@ -14,6 +14,8 @@ export const DEFAULT_LIMITS = {
   clickDelayMs: 1500,
   /** 1 話で「もっと見る」を押す回数の上限。 */
   maxClicksPerEpisode: 250,
+  /** 1 話で読むコメントの上限。取得元ごとの maxComments があればそちら。 */
+  maxComments: 2000,
 };
 
 /**
@@ -60,4 +62,19 @@ export function splitNumbered(text) {
 /** ページを開いたときの状態が「止めるべき」か（読まれたくないという合図）。 */
 export function shouldStopOnStatus(status) {
   return status === 401 || status === 403 || status === 429 || status >= 500;
+}
+
+/** 「985日前」「3時間前」のような相対の日時を YYYY-MM-DD（日本の日付）にする。読めなければ null。 */
+export function relativeDate(text, now) {
+  const m = /(\d+)\s*(秒|分|時間|日|週間|か月|ヶ月|カ月|年)前/.exec(text ?? "");
+  const unit = m && { 秒: 1000, 分: 60e3, 時間: 3600e3, 日: DAY, 週間: 7 * DAY, か月: 30 * DAY, ヶ月: 30 * DAY, カ月: 30 * DAY, 年: 365 * DAY }[m[2]];
+  if (!unit && !/たった今|今日/.test(text ?? "")) return null;
+  const at = now - (unit ? Number(m[1]) * unit : 0);
+  return new Date(at + 9 * 3600e3).toISOString().slice(0, 10);
+}
+
+/** "2026/12/11"（日本の日付）→ その日の 0 時の ISO 文字列。形が違えば null。 */
+export function jstMidnight(text) {
+  const d = normalizeDate(text);
+  return d ? new Date(`${d}T00:00:00+09:00`).toISOString() : null;
 }

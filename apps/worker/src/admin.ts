@@ -12,7 +12,10 @@ import { HIDE_THRESHOLD, type ReportTarget } from "./reports";
 import { SITE_CSS } from "./site-pages";
 import {
   listManualTargets,
+  blockWorkComments,
   listSourceStats,
+  listWorkStats,
+  unblockWorkComments,
   parseManualForm,
   purgeSourceAll,
   purgeSourceVotes,
@@ -179,7 +182,7 @@ export async function handleAdmin(request: Request, env: Env, pathname: string):
   if (path === "/admin/manga") {
     if (request.method !== "GET") return text("method not allowed", 405, { Allow: "GET" });
     const done = new URL(request.url).searchParams.get("done");
-    return html(renderMangaAdmin(await listSourceStats(env), done, ADMIN_CSS, await listManualTargets(env)));
+    return html(renderMangaAdmin(await listSourceStats(env), await listWorkStats(env), done, ADMIN_CSS, await listManualTargets(env)));
   }
 
   if (path === "/admin/manga/manual") {
@@ -188,11 +191,23 @@ export async function handleAdmin(request: Request, env: Env, pathname: string):
     const form = await request.formData().catch(() => null);
     const input = form ? parseManualForm(form) : "フォームを読めませんでした";
     const fail = async (msg: string, status: number) =>
-      html(renderMangaAdmin(await listSourceStats(env), null, ADMIN_CSS, await listManualTargets(env), msg), status);
+      html(renderMangaAdmin(await listSourceStats(env), await listWorkStats(env), null, ADMIN_CSS, await listManualTargets(env), msg), status);
     if (typeof input === "string") return fail(input, 400);
     const votes = await recordManualImport(env, input, new Date());
     if (votes === null) return fail("その話は無いか、もう感想が入っています", 400);
     return new Response(null, { status: 303, headers: { Location: "/admin/manga?done=manual" } });
+  }
+
+  const workOp = /^\/admin\/manga\/(block-work|unblock-work)$/.exec(path);
+  if (workOp) {
+    if (request.method !== "POST") return text("method not allowed", 405, { Allow: "POST" });
+    if (!sameOrigin(request)) return text("forbidden", 403);
+    const raw = (await request.formData().catch(() => null))?.get("work");
+    const workId = typeof raw === "string" ? raw : "";
+    if (!(await env.DB.prepare("SELECT 1 AS x FROM manga_works WHERE id = ?").bind(workId).first())) return text("bad request", 400);
+    if (workOp[1] === "block-work") await blockWorkComments(env, workId, new Date());
+    else await unblockWorkComments(env, workId);
+    return new Response(null, { status: 303, headers: { Location: `/admin/manga?done=${workOp[1]}` } });
   }
 
   const manga = /^\/admin\/manga\/(enable|disable|purge-votes|purge-all)$/.exec(path);
