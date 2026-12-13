@@ -217,7 +217,7 @@ function renderManualForm(targets: ManualTarget[]): string {
 <p><label>読み手 <select name="reader">${readers}</select></label>
 <label>読んだ件数 <input type="number" name="sample" min="1" max="${MANUAL_MAX_SAMPLE}" required inputmode="numeric"></label>
 <label>その時点の総数（任意） <input type="number" name="total" min="1" inputmode="numeric"></label></p>
-<p class="admin-meta">タグごとに、そう読めたコメントの件数を荒く入れます（空欄は 0）。どれにも当たらないコメントは入れません。合計は読んだ件数以下。本文はどこにも残しません。</p>
+<p class="admin-meta">タグごとに、そう読めたコメントの件数を荒く入れます（空欄は 0）。批判も選り分けずに入れ、ほかに当たらない感想は「その他」に入れます（入れないのは作品と関係のない宣伝と、意味の取れないものだけ）。合計は読んだ件数以下。本文はどこにも残しません。</p>
 <div class="admin-actions">${tags}</div>
 <p><button type="submit">票として入れる</button></p>
 </form>`;

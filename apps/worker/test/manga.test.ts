@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
-import { parseFeed, type MangaEpisode } from "../src/manga";
+import { TAG_VOCAB, parseFeed, type MangaEpisode } from "../src/manga";
 import { renderBuyLinks, roughCount } from "../src/manga-lead";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
@@ -114,7 +114,7 @@ describe("毎日の流れ: 話のページを作る", () => {
       status: "approved",
     });
     const tags = await env.DB.prepare("SELECT COUNT(*) AS n FROM tags WHERE entity_id = ?").bind(ep!.entity_id).first<{ n: number }>();
-    expect(tags!.n).toBe(10);
+    expect(tags!.n).toBe(TAG_VOCAB.length);
     const author = await env.DB.prepare("SELECT author FROM manga_works WHERE id = ?").bind(work).first<{ author: string }>();
     expect(author!.author).toBe("作者さん");
 
