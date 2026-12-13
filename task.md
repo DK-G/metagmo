@@ -21,7 +21,7 @@
 - `collector/`: マガポケ（本番の 10 作品）・サンデーうぇぶり・マンガワン・マンガPark に対応。4 サイトとも実サイトで 2〜4 話ずつ読み、表示の件数と照合済み。取り下げは `src/takedown.mjs`（実データで消す・次回読まない・一覧が壊れていたら始めないを確認）。手順は `collector/README.md`。
 - Worker: `/about#contact` に宛先 hello@omotesite.com、`/admin/manga` に作品の単位の取り下げ、migration `0008`。**未公開**（手順は `docs/RELEASE.md` §9。migration が先）。
 - 未:
-  1. 【Kira】規約に明文の禁止があるコミックDAYS・少年ジャンプ＋も入れるか。今は外したまま。
+  1. （決定 12-13）コミックDAYS・少年ジャンプ＋は対象に入れない（spec.md D-025）。
   2. main へ統合 → 本番へ（§9）→ `repos/metagmo/collector` で `npm ci` → `register-task.ps1` で毎晩 03:23 に登録。`/about` の説明が本番に出てから登録する。
   3. 集めたコメントを分類して本番の票にする経路（`ANTHROPIC_API_KEY` が無い。無人で本番 D1 に書くのは禁止なので、入れるのは人が同席する時）。
 

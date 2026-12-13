@@ -8,7 +8,7 @@
 //   readComments(page, limits)    開いている話のコメントを読む → { comments, commentTotal, clicks, buttonLeft }
 //
 // コミックDAYS（規約 11 条で自動の収集とテキストマイニングを名指しで禁止）と少年ジャンプ＋（13 条で個人利用以外を禁止）は
-// 12-05 の決定で外したまま。入れるかは Kira の判断待ち（task.md）。
+// 対象に入れない（2026-12-13 Kira 決定。spec.md D-025）。
 
 import { webry } from "./gigaviewer.mjs";
 import { mangaone } from "./mangaone.mjs";
