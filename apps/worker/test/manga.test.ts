@@ -360,7 +360,21 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     src = await env.DB.prepare("SELECT comments_enabled FROM manga_sources WHERE id = ?").bind(source).first<{ comments_enabled: number }>();
     expect(src!.comments_enabled).toBe(1);
 
+    // collector が置く物（収集のファクト mf-・その話だけのタグ mt-）。人の票が付いたタグは残す。
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO facts (id, entity_id, content, source_url, source_type, status) VALUES (?, ?, '件数', 'https://p', '一次', 'approved')").bind(`mf-${source}-x`, ep.entity_id),
+      env.DB.prepare("INSERT INTO tags (id, entity_id, tag_text) VALUES (?, ?, '話だけ')").bind(`mt-${source}-x-1`, ep.entity_id),
+      env.DB.prepare("INSERT INTO tags (id, entity_id, tag_text) VALUES (?, ?, '話だけ人')").bind(`mt-${source}-x-2`, ep.entity_id),
+      env.DB.prepare("INSERT INTO votes (id, tag_id, vote_type, is_bot) VALUES (?, ?, 'up', 0)").bind(crypto.randomUUID(), `mt-${source}-x-2`),
+    ]);
     expect((await post("purge-votes")).status).toBe(303);
+    const extras = await env.DB.prepare(
+      "SELECT (SELECT COUNT(*) FROM facts WHERE id LIKE 'mf-%' AND entity_id = ?1) AS facts, (SELECT group_concat(tag_text) FROM tags WHERE id LIKE 'mt-%' AND entity_id = ?1) AS tags",
+    )
+      .bind(ep.entity_id)
+      .first<{ facts: number; tags: string }>();
+    expect(extras).toEqual({ facts: 0, tags: "話だけ人" });
+    await env.DB.prepare("DELETE FROM votes WHERE tag_id = ?").bind(`mt-${source}-x-2`).run();
     const left = await env.DB.prepare(
       "SELECT (SELECT COUNT(*) FROM vote_imports WHERE source_id = ?) AS imports, (SELECT COUNT(*) FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = ?) AS votes",
     )

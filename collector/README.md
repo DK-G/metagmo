@@ -86,3 +86,6 @@ powershell -ExecutionPolicy Bypass -File D:\dev\repos\metagmo\collector\register
 - 本番に書くのは node（`publish.mjs` → `wrangler d1 execute --remote`）で、Claude は本番に触れない。書くのは漫画の話の本家の票（BOT の印つきの票・`vote_imports`・`comments_done_at`）だけ。無人で書いてよい根拠は `D:\dev\AGENTS.md`「統合（merge / push）の権限」の例外（2026-12-13）。
 - 票の id はコメントから決める（`mc-<取得元>-<コメントの id>`）ので、二度流しても増えない。取り下げでコメントを消すと、次の夜にその票も本番から消える。ただし 12-13 に件数だけで入れた 15 話・3,033 件（`labels.tag` が `(集計のみ)`）はコメントごとに消せないので、作品の単位で `/admin/manga` から消す。
 - 試すとき: `node src/publish.mjs --dry-run`（本番の話の一覧を読むだけで書かない。SQL は `publish-*.sql` に残る）。
+- その話だけのタグ（D-029）: 同じ点を言うコメントが 10 件以上かつ読んだ件数の 1 割以上なら、`node src/episode-tag.mjs add <取得元> <話> <名前>` で名前を足してから、その名前で分ける（1 話 2 つまで・20 字以内）。名前は `episode-tags.json` に残り、本番には `publish.mjs` がタグを作る（id は `mt-`）。
+- 分け直す: `node src/label.mjs --replace --rebuild <ファイル>` で付け直し、次の `publish.mjs` でその話の本家の票をいったん全部消して入れ直す。件数だけで入れた分（`(集計のみ)`）が残る話は入れ直さない（全部分け直してから）。
+- ファクト: 本家の票を入れた話には、`publish.mjs` が「<取得元>のコメント欄は<日時>の時点で N 件。そのうち M 件を読み、K 件を本家の感想の票にした」を 1 行置く（id は `mf-`。入れるたびに書き換える）。

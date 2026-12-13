@@ -2,10 +2,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { COUNTED_ONLY, TAGS, buildPublishSql, ensureLabels, markPublished, parseLabelLines, saveLabels } from "../src/labels.mjs";
+import {
+  COUNTED_ONLY,
+  TAGS,
+  addEpisodeTag,
+  buildPublishSql,
+  ensureLabels,
+  episodeTagId,
+  loadEpisodeTags,
+  markPublished,
+  parseLabelLines,
+  requestRebuild,
+  saveLabels,
+} from "../src/labels.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const workerDir = join(here, "..", "..", "apps", "worker");
@@ -99,7 +112,8 @@ test("取り下げで手元から消えたコメントは、その票だけ消�
   assert.equal(plan.removed, 2);
   assert.equal(plan.unremovable, 1);
   prod.exec(plan.statements.join("\n"));
-  assert.deepEqual(imports(prod)[0], { entity_id: "mgpk-1", sample_size: 1, votes: 2, real: 2, model: "Claude（ブラウザ）" });
+  // 読んだ件数 = 手元にある c2（件数だけ）＋手元から消えたが本番の票は残る c1（件数だけ）。c3 は取り下げで票ごと消えた。
+  assert.deepEqual(imports(prod)[0], { entity_id: "mgpk-1", sample_size: 2, votes: 2, real: 2, model: "Claude（ブラウザ）" });
 });
 
 test("取り下げた作品（comments_blocked_at）には入れない。本番に無い話の分類は待たせる", () => {
@@ -109,4 +123,71 @@ test("取り下げた作品（comments_blocked_at）には入れない。本番�
   prod.exec(buildPublishSql(local, site).statements.join("\n"));
   assert.equal(prod.prepare("SELECT COUNT(*) n FROM vote_imports WHERE entity_id = 'mgpk-2'").get().n, 0);
   assert.equal(buildPublishSql(local, [{ source: "mgpk", episode_id: "1" }]).statements.length, 0);
+});
+
+test("その話だけのタグ（D-029）: 決まり（20 字・1 話 2 つ・固定のタグと別の名前）と、その話でだけ使えること", () => {
+  const dir = mkdtempSync(join(tmpdir(), "episode-tags-"));
+  assert.equal(addEpisodeTag(dir, "mgpk", "1", "全裸で卓球"), true);
+  assert.equal(addEpisodeTag(dir, "mgpk", "1", "全裸で卓球"), false);
+  assert.throws(() => addEpisodeTag(dir, "mgpk", "1", "笑える"), /固定のタグ/);
+  assert.throws(() => addEpisodeTag(dir, "mgpk", "1", "あ".repeat(21)), /20 字/);
+  addEpisodeTag(dir, "mgpk", "1", "二つ目");
+  assert.throws(() => addEpisodeTag(dir, "mgpk", "1", "三つ目"), /2 つまで/);
+  const tags = loadEpisodeTags(dir);
+  const known = new Map([["a", { source: "mgpk", episode_id: "1" }], ["b", { source: "mgpk", episode_id: "2" }]]);
+  const { ok, errors } = parseLabelLines("a\t全裸で卓球\nb\t全裸で卓球\n", known, tags);
+  assert.equal(ok.length, 1);
+  assert.match(errors[0], /知らないタグ「全裸で卓球」/);
+});
+
+test("その話だけのタグは本番に無ければ作り、票はそこへ入る。収集の時刻と件数のファクトを書き、二度目は書き換える", () => {
+  const { local, prod } = setup();
+  saveLabels(local, [
+    { source: "mgpk", comment_id: "d1", episode_id: "2", tag: "全裸で卓球" },
+    { source: "mgpk", comment_id: "d2", episode_id: "2", tag: "笑える" },
+  ]);
+  local.prepare("UPDATE episodes SET fetched_at = '2026-12-13T07:44:50.000Z', comment_total = 954 WHERE episode_id = '2'").run();
+  let plan = buildPublishSql(local, site, "2026-12-14T00:00:00.000Z");
+  prod.exec(plan.statements.join("\n"));
+  const tag = prod.prepare("SELECT id, (SELECT COUNT(*) FROM votes v WHERE v.tag_id = tags.id) AS n FROM tags WHERE entity_id = 'mgpk-2' AND tag_text = '全裸で卓球'").get();
+  assert.deepEqual({ ...tag }, { id: episodeTagId("mgpk", "2", "全裸で卓球"), n: 1 });
+  const fact = () => prod.prepare("SELECT content, source_url, status FROM facts WHERE id = 'mf-mgpk-2'").get();
+  assert.equal(fact().content, "マガポケのコメント欄は2026年12月13日 16時ごろの時点で954 件。そのうち 2 件を読み、2 件を本家の感想の票にした（1 コメント = 1 票。宣伝と意味の取れないものは数えない）。");
+  assert.equal(fact().source_url, "https://p/episode/2#comment");
+  markPublished(local, plan.marks);
+
+  local.prepare("INSERT INTO comments VALUES ('mgpk', 'd3', '2', NULL, NULL, 0, '本文', 'x', 'x')").run();
+  saveLabels(local, [{ source: "mgpk", comment_id: "d3", episode_id: "2", tag: "none" }]);
+  plan = buildPublishSql(local, site);
+  prod.exec(plan.statements.join("\n"));
+  assert.match(fact().content, /そのうち 3 件を読み、2 件を本家の感想の票にした/);
+  assert.equal(prod.prepare("SELECT COUNT(*) n FROM facts WHERE entity_id = 'mgpk-2'").get().n, 1);
+});
+
+test("入れ直し: 件数だけで入れた分が残る話は入れ直さず、分け直した後は古い票を消して全部入れ直す", () => {
+  const { local, prod } = setup();
+  requestRebuild(local, "mgpk", "1");
+  let plan = buildPublishSql(local, site);
+  assert.match(plan.warnings.join(""), /件数だけで入れた分が 2 件残っている/);
+  assert.equal(plan.statements.length, 0);
+
+  // c1・c2 を分け直し、c3 も分ける → 古い票 v1・v2 は消え、3 票が入る。
+  saveLabels(
+    local,
+    [
+      { source: "mgpk", comment_id: "c1", episode_id: "1", tag: "全裸で卓球" },
+      { source: "mgpk", comment_id: "c2", episode_id: "1", tag: "笑える" },
+      { source: "mgpk", comment_id: "c3", episode_id: "1", tag: "全裸で卓球" },
+    ],
+    undefined,
+    { replace: true },
+  );
+  plan = buildPublishSql(local, site);
+  assert.equal(plan.rebuilt, 1);
+  prod.exec(plan.statements.join("\n"));
+  const votes = prod.prepare("SELECT v.id, t.tag_text FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = 'mgpk-1' ORDER BY v.id").all().map((r) => `${r.id}:${r.tag_text}`);
+  assert.deepEqual(votes, ["mc-mgpk-c1:全裸で卓球", "mc-mgpk-c2:笑える", "mc-mgpk-c3:全裸で卓球"]);
+  assert.deepEqual(imports(prod)[0], { entity_id: "mgpk-1", sample_size: 3, votes: 3, real: 3, model: "Claude（ブラウザ）" });
+  markPublished(local, plan.marks);
+  assert.equal(buildPublishSql(local, site).statements.length, 0);
 });

@@ -45,13 +45,15 @@ async function main() {
   writeFileSync(join(dir, "site-episodes.json"), JSON.stringify({ fetched_at: new Date().toISOString(), episodes: site }, null, 1));
   const plan = buildPublishSql(db, site);
   if (plan.statements.length === 0) {
+    for (const w of plan.warnings ?? []) log(`⚠ ${w}`);
     log(`入れる物なし（本番の話 ${site.length}）`);
     return;
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = join(dir, `publish-${stamp}.sql`);
   writeFileSync(file, plan.statements.join("\n") + "\n");
-  const what = `話 ${plan.episodes}・票 ${plan.votes}・消す票 ${plan.removed - plan.unremovable}${plan.unremovable ? `（件数だけで入れた分で消せない ${plan.unremovable}）` : ""}`;
+  for (const w of plan.warnings ?? []) log(`⚠ ${w}`);
+  const what = `話 ${plan.episodes}・票 ${plan.votes}・消す票 ${plan.removed - plan.unremovable}${plan.unremovable ? `（件数だけで入れた分で消せない ${plan.unremovable}）` : ""}${plan.rebuilt ? `・入れ直した話 ${plan.rebuilt}` : ""}`;
   if (dryRun) {
     log(`dry-run: ${what}。SQL は ${file}`);
     return;

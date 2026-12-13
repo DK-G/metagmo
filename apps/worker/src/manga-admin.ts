@@ -45,11 +45,27 @@ export async function setCommentsEnabled(env: Env, sourceId: string, enabled: bo
     .run();
 }
 
+/**
+ * 手元の collector（publish.mjs）が本家の票と一緒に置く物を消す文。entityIds は対象の話のページの id を返す SELECT。
+ * - 収集の時刻と件数のファクト（id は "mf-"。Kira 12-13「実数以上に多く見えないように」）
+ * - その話だけのタグ（id は "mt-"。D-029）のうち、人の票が残っていないもの
+ */
+function collectorExtras(env: Env, entityIds: string, bind: string): D1PreparedStatement[] {
+  return [
+    env.DB.prepare(`DELETE FROM facts WHERE id LIKE 'mf-%' AND entity_id IN (${entityIds})`).bind(bind),
+    env.DB.prepare(
+      `DELETE FROM tags WHERE id LIKE 'mt-%' AND entity_id IN (${entityIds}) AND NOT EXISTS (SELECT 1 FROM votes v WHERE v.tag_id = tags.id)`,
+    ).bind(bind),
+  ];
+}
+
 /** その取得元の本家の票と出どころを全部消す。票は外部キーに頼らず先に消す。話の感想の取得は「済み」を戻さない（再取得しない）。 */
 export async function purgeSourceVotes(env: Env, sourceId: string): Promise<void> {
+  const episodes = "SELECT e.entity_id FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.source_id = ?";
   await env.DB.batch([
     env.DB.prepare("DELETE FROM votes WHERE import_id IN (SELECT id FROM vote_imports WHERE source_id = ?)").bind(sourceId),
     env.DB.prepare("DELETE FROM vote_imports WHERE source_id = ?").bind(sourceId),
+    ...collectorExtras(env, episodes, sourceId),
   ]);
 }
 
@@ -78,6 +94,7 @@ export async function blockWorkComments(env: Env, workId: string, now: Date): Pr
     env.DB.prepare("UPDATE manga_works SET comments_blocked_at = ? WHERE id = ?").bind(now.toISOString(), workId),
     env.DB.prepare(`DELETE FROM votes WHERE import_id IN (${imports})`).bind(workId),
     env.DB.prepare(`DELETE FROM vote_imports WHERE id IN (${imports})`).bind(workId),
+    ...collectorExtras(env, "SELECT entity_id FROM manga_episodes WHERE work_id = ?", workId),
   ]);
 }
 
