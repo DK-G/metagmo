@@ -12,7 +12,7 @@
 - 12-06 その正体: 54 人は Tencent Cloud 等の偽 iPhone、1 人は作者。人の閲覧は 0。
 - 12-07 偽物を外す `fix/view-filter-cloud` を main に統合・push・本番 deploy（Worker 3b5a56f5）。本番で偽 iPhone の閲覧が数えられないことを確認（page_views 151 のまま）。次: 12-14 に人の閲覧数を見る。
 - 12-07〜12 見た目の作り直し（`feat/lens-ui`）・`/admin/manga` の手入力（12-10）・票の後の「X で共有」（12-12）を本番 deploy。
-- **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。毎晩の collector の登録（`register-task.ps1`）と分類の自動化（API キー無し）は未。
+- **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。**同日、毎日の自動化を登録**: 16:30 に Claude の定期実行 `metagmo-comment-classify` が未分類を分けて手元の `labels` 表へ、03:23 に Windows のタスク `metagmo-comment-collector`（`nightly.mjs`）が本番へ入れて（node→wrangler。AGENTS.md の例外 12-13）から集める。手順は `collector/README.md`「分類して本番の票にする」と `D:/dev/agents/routines/metagmo-comment-classify.md`。最初の本番投入は 12-14 03:23 の予定（未確認）。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-12-12・コメントの収集と取り下げ `feat/comment-collector`）
