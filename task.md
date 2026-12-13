@@ -1,18 +1,15 @@
 <!-- CURRENT-START -->
-## 現在地（2026-12-02 本番公開）
-- フェーズ: R1 MVP。土台は Cloudflare Workers＋D1（決定 2026-10-10、`spec.md` §7）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`。
-- **12-02 に https://metagmo.com で初公開**（`docs/RELEASE.md`）。ドメインは Kira が Cloudflare で購入、Worker の独自ドメインにつなぎ workers.dev は閉じた。Worker 版 82127f87、本番 D1 `metagmo`（APAC、migration 0001〜0005）。
-- 守り: Turnstile ウィジェット「metagmo」（metagmo.com・マネージド）、秘密鍵 2 つは `wrangler secret`（IP_HASH_KEY の控えは `D:\secrets\metagmo\`）。`/admin`・`/admin/*` は Access アプリ「metagmo.com」＋ポリシー「metagmo-admin」（Kira のメール 1 つ）。
-- 公開後の確認: `/`・`/about`・`/new` 200、`/admin/*` は Access へ 302、Turnstile なしの書き込みは 403、`/new` の Turnstile は「成功」表示。**本物のトークンで書き込みが通ること（最初の 1 ページ）と `/admin/reports` へのログインは未確認**（Kira）。
-- 12-04〜05 Q-022 票の勢いの帯（D-017、未目視）・Q-023 票の漏斗図（D-018）を本番公開。
-- 12-05 D-021 漫画の区画を統合して本番公開。main 252a1ad を push、本番 D1 に 0006 と `scripts/manga-works.sql`（取得元 mgpk・10 作品）、Worker 859f7fce・Cron `0 16 * * *`。マガポケのコメントは取らない（`mgpk` は止めたまま・`FETCHERS` は空）。
-- 12-06 01:00 の初回 Cron は成功: 10 作品で話のページ 11、前の話・次の話の帯も本番で出た。`page_views` は 12-06 昼で 55 人。紹介 ID は 12-06 に楽天・Amazon（`metagmo-22`）とも投入。
-- 12-05 Q-024 サイト内の周回を統合・本番公開（main 3726ac6、本番 D1 に 0007）。前後の話・同じ作者・「ほかの人は…」（`page_views`・日付つき HMAC・cookie なし・90 日で消す）。
-- 12-06 見た目の作り直し（Codex 1＋2 案）を `feat/design-refresh` に実装: 共通ナビ `src/site-shell.ts`（左の縦・狭い画面は上）、紙と墨・明朝、事実は墨・印象は朱（賛否の色は別）、トップと /manga に絵のヒーロー。本番公開（Worker 43a58529）。
-- 12-06 その正体: 54 人は Tencent Cloud 等の偽 iPhone、1 人は作者。人の閲覧は 0。
-- 12-07 偽物を外す `fix/view-filter-cloud` を main に統合・push・本番 deploy（Worker 3b5a56f5）。本番で偽 iPhone の閲覧が数えられないことを確認（page_views 151 のまま）。次: 12-14 に人の閲覧数を見る。
-- 12-07〜12 見た目の作り直し（`feat/lens-ui`）・`/admin/manga` の手入力（12-10）・票の後の「X で共有」（12-12）を本番 deploy。
-- **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。**同日、毎日の自動化を登録**: 16:30 に Claude の定期実行 `metagmo-comment-classify` が未分類を分けて手元の `labels` 表へ、03:23 に Windows のタスク `metagmo-comment-collector`（`nightly.mjs`）が本番へ入れて（node→wrangler。AGENTS.md の例外 12-13）から集める。手順は `collector/README.md`「分類して本番の票にする」と `D:/dev/agents/routines/metagmo-comment-classify.md`。最初の本番投入は 12-14 03:23 の予定（未確認）。
+## 現在地（2026-12-14 票の手間を最少にして本番へ）
+- フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。土台は Cloudflare Workers＋D1（`spec.md` §7）。最初の分野は漫画（/manga/、取得元マガポケ 10 作品）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
+- 本番: main 6914a03・Worker cd57410c（12-14）、本番 D1 `metagmo` は migration 0001〜0009。管理画面は Access、書き込みは Turnstile（票の一覧の上で、ふつうは見えない）。
+- 票: 本家の感想 3,033 票（15 話。D-028 で選り分けず、残りは「その他」）、人の票 1。人の閲覧は偽 iPhone を外した 12-07 時点で 0。
+- 毎日の自動化（12-13 登録）: 16:30 Claude の定期実行 `metagmo-comment-classify` が手元の `labels` へ分類、03:23 Windows のタスク `metagmo-comment-collector` が本番へ入れてから集める（AGENTS.md の例外。手順は `collector/README.md`）。02:30 `metagmo-auto-ship` が条件を満たす夜の列の枝を本番へ。
+- 直近（12-13〜14）: 話のページの一画面目（①〜③）、点検の ④〜⑧、票の手間を最少に（D-027・D-030、説明を畳む、単行本の箱は PR とリンクだけ）を本番へ。細目は下の引継ぎ。
+- 次の一手:
+  1. 12-14 03:23 の最初の自動投入が本番に入ったか確かめる（未確認）。
+  2. 人の閲覧数を見る（12-14 の予定）。
+  3. 本番で本物のトークンで 1 票入ること（手元のテスト鍵では入る）と `/admin/reports` へのログインは未確認（Kira）。
+- 12-13 までの現在地の全文: `docs/archive/current-2026-12-14.md`。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-12-13 深夜・票の手間を最少に `feat/vote-ux`）
