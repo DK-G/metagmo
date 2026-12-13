@@ -41,7 +41,7 @@ node src/takedown.mjs comment mgpk <id>       # コメント 1 件
 
 | id | サイト | 話のたどり方 | コメント |
 |---|---|---|---|
-| `mgpk` | マガポケ | 公式の RSS | いいね順の上位 200 件まで（1 話 2,000 件を超える作品がある） |
+| `mgpk` | マガポケ | 公式の RSS | 画面のいいね順に出る分を全部（2,000 件まで。12-13 から。画面の総数より少ないことがある） |
 | `webry` | サンデーうぇぶり | `#episode-json` の前の話・次の話 | 全部 |
 | `mangaone` | マンガワン | 「前話」「次話」のボタン | 全部 |
 | `mangapark` | マンガPark | 作品ページの一覧のうち、無料の話だけ | 「コメントを全部見る」を押して全部 |
@@ -72,3 +72,17 @@ powershell -ExecutionPolicy Bypass -File D:\dev\repos\metagmo\collector\register
 ```
 
 毎日 03:23 に動きます。記録は `D:\dev\shared\metagmo-comments\collect.log` と、DB の `runs` 表に残ります。
+
+## 分類して本番の票にする（2026-12-13 Kira 決定）
+
+毎晩の流れは 2 つに分かれています。
+
+| いつ | 誰が | 何を |
+|---|---|---|
+| 夕方 | Claude の定期実行（scheduled task `metagmo-comment-classify`） | `node src/pending.mjs` で未分類のコメントを書き出し、読んで 13 タグに分け、`node src/label.mjs <ファイル>` で手元の `labels` 表に記録する |
+| 03:23 | Windows のタスク（`nightly.mjs`） | `publish.mjs` で記録した分類を本番の「本家の票」に入れ、続けて `collect.mjs` で集める |
+
+- 分け方は D-028（`spec.md` §7）: 1 コメント = 1 票。批判も選り分けずに数え、ほかに当たらない感想は「その他」。`none` は作品と関係のない宣伝と意味の取れないものだけで、票にしないが読んだ件数には入る。
+- 本番に書くのは node（`publish.mjs` → `wrangler d1 execute --remote`）で、Claude は本番に触れない。書くのは漫画の話の本家の票（BOT の印つきの票・`vote_imports`・`comments_done_at`）だけ。無人で書いてよい根拠は `D:\dev\AGENTS.md`「統合（merge / push）の権限」の例外（2026-12-13）。
+- 票の id はコメントから決める（`mc-<取得元>-<コメントの id>`）ので、二度流しても増えない。取り下げでコメントを消すと、次の夜にその票も本番から消える。ただし 12-13 に件数だけで入れた 15 話・3,033 件（`labels.tag` が `(集計のみ)`）はコメントごとに消せないので、作品の単位で `/admin/manga` から消す。
+- 試すとき: `node src/publish.mjs --dry-run`（本番の話の一覧を読むだけで書かない。SQL は `publish-*.sql` に残る）。

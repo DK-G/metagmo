@@ -27,8 +27,8 @@ export const mgpk = {
   name: "マガポケ",
   termsUrl: "https://pocket.shonenmagazine.com/article/terms_of_service",
   termsMarker: "2025年5月25日（現規約）",
-  /** 1 話 1,000 件を超える作品があるので、いいね順の上位だけ読む。 */
-  maxComments: 200,
+  /** 画面のいいね順に出る分は全部読む（2026-12-13 Kira「全件読んで」。それまでは上位 200 件）。 */
+  maxComments: 2000,
 
   async listEpisodes(_page, work, userAgent) {
     const feed = `https://mgpk-cdn.magazinepocket.com/static/rss/${Number(work.seriesId)}/feed.xml`;

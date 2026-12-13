@@ -10,7 +10,10 @@ param(
 )
 
 $node = (Get-Command node -ErrorAction Stop).Source
-$script = Join-Path $CollectorDir "src\collect.mjs"
+# 入口は nightly.mjs: 前の日に Claude が分けた票を本番へ入れ（publish.mjs）、続けて集める（collect.mjs）。2026-12-13
+$script = Join-Path $CollectorDir "src\nightly.mjs"
+$wrangler = Join-Path (Split-Path $CollectorDir -Parent) "node_modules\wrangler"
+if (-not (Test-Path $wrangler)) { throw "wrangler が無い。先に $(Split-Path $CollectorDir -Parent) で npm ci を流す（本番へ入れるのに使う）" }
 if (-not (Test-Path $script)) { throw "見つからない: $script（main へ統合してから登録する）" }
 if (-not (Test-Path (Join-Path $CollectorDir "node_modules\playwright-core"))) {
     throw "playwright-core が無い。先に $CollectorDir で npm ci を流す"
@@ -19,5 +22,5 @@ if (-not (Test-Path (Join-Path $CollectorDir "node_modules\playwright-core"))) {
 $action = New-ScheduledTaskAction -Execute $node -Argument ('"' + $script + '"') -WorkingDirectory $CollectorDir
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "メタグモ: 配信サイトのコメントをブラウザで読んで手元に貯める（collector/README.md）" -Force | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "メタグモ: 前の日に分けた本家の感想の票を本番へ入れ、配信サイトのコメントを読んで手元に貯める（collector/README.md）" -Force | Out-Null
 Write-Output "登録した: $TaskName（毎日 $At、$node $script）"
