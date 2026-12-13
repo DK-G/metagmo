@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
 import { TAG_VOCAB, parseFeed, type MangaEpisode } from "../src/manga";
 import { renderBuyLinks, roughCount } from "../src/manga-lead";
+import { SITE_FOOTER } from "../src/site-pages";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
 // D-021: 漫画の区画。公式 RSS から話のページを作り、一週間後に本家の感想を分類して票にする（取り込みは出どころ付き）。
@@ -214,13 +215,15 @@ describe("話のページ・作品のページ・/manga", () => {
 });
 
 describe("単行本のリンク", () => {
-  it("ID があれば PR の印・紹介 ID 付きのリンク・Amazon の決まった表記を出す", () => {
+  it("ID があれば PR の印と紹介 ID 付きのリンクだけを出す（Amazon の決まった表記は全ページの足元）", () => {
     const html = renderBuyLinks("薫る花は凛と咲く", { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
     expect(html).toContain('<span class="manga-pr">PR</span>');
     expect(html).toContain("tag=abc-22");
     expect(html).toContain('rel="sponsored noopener"');
     expect(html).toContain("https://hb.afl.rakuten.co.jp/hgc/1.2.3.4/?pc=");
-    expect(html).toContain("Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。");
+    expect(html).not.toContain("紹介料");
+    expect(html).not.toContain("アソシエイト");
+    expect(SITE_FOOTER).toContain("Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。");
   });
 
   it("どちらも空なら何も出さない", () => {
@@ -275,6 +278,10 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect(body).toContain("いいねの多いコメント上位 5 件（その時点で 約 890 件）");
     expect(body).toContain("4 票");
     expect(body).toContain("元のコメント欄");
+    // 2026-12-13: 長い説明は畳み、見えるのは 1 行の要約だけ。
+    expect(body).toMatch(/<details class="manga-about"><summary>[^<]*のコメントを抽出して丸め、タグにした票を含みます。<span>詳細<\/span><\/summary>/);
+    expect(body.indexOf("元のコメント欄")).toBeGreaterThan(body.indexOf('<details class="manga-about">'));
+    expect(body).not.toContain("本家の感想を除いて見るには");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
     expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/920001</loc>`);
 

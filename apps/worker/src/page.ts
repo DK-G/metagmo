@@ -33,7 +33,7 @@ import {
   renderTagForm,
   renderVoteButtons,
   REPORT_DONE_NOTE,
-  voteHint,
+  renderVoteCheck,
   type FormNotice,
 } from "./write-forms";
 import { notHidden } from "./reports";
@@ -363,7 +363,7 @@ ${renderCloud(tags, allTags)}
 </div>
 </div>
 <div class="tag-list">
-${tags.length > 0 ? voteNote : ""}${tagRows}
+${voteNote}${tagRows}
 </div>
 ${tagForm}
 ${analysisBlock}
@@ -459,7 +459,7 @@ export async function pageResponse(
   return html(
     renderEntityPage(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
-      voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
+      voteButtons, renderVoteCheck(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
       momentumFor(voteTimes, tags, allTags, parsed.view, now),
       { ...manga?.extra, related, foldLenses: botOnly, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
@@ -497,7 +497,7 @@ async function mangaExtra(
         title: episode.title,
         meta: `${work.author ? `${work.author} ・ ` : ""}${source?.name ?? work.source_id}で${jstDate(episode.published_at)}に公開`,
       },
-      summaryNote: imports.length > 0 ? "本家のコメントを 1 件 1 票で数えた分を含みます（下に説明）。" : "",
+      summaryNote: imports.length > 0 ? `${escapeHtml(source?.name ?? work.source_id)}のコメントから数えた票を含みます。` : "",
     },
   };
 }

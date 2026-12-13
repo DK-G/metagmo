@@ -82,12 +82,51 @@ export function renderReportButton(entityId: string, type: "tag" | "fact", id: s
   return `<button type="submit" class="report-button" form="${form}" formaction="${action}" formnovalidate name="target" value="${esc(`${type}:${id}`)}" aria-label="${what}「${esc(label)}」を通報する" title="不適切な${what}を通報する（3 件で隠れます）">通報</button>`;
 }
 
-/** 投票の前に済ませることの 1 行。ウィジェットがある時だけ出す。 */
-export function voteHint(siteKey: string | undefined): string {
-  return siteKey
-    ? `<p class="vote-hint">賛成・反対を押す前に、<a href="#tag-form">下の「タグを追加」にあるロボットでないことの確認</a>を済ませてください。</p>`
-    : "";
+/**
+ * 票の手間を最少にする確認欄（D-027、2026-12-13 Kira「手間は最少に」）。タグの一覧のすぐ上に置く。
+ * - Turnstile は interaction-only: ふつうは見えないまま裏で済み、人の操作が要る時だけここにチェック欄が出る。
+ * - トークンは callback でフォームの外の hidden（form="tag-form"）へ入れる。賛成・反対・0 票のタグ・通報・タグの投稿の全部が借りる。
+ * - 確認が済む前に押されたら送信を止め、済んだ時に押したボタンのまま送り直す（押し直しは要らない）。
+ * - 先頭の見えない「投稿」ボタンは、タグの入力欄で Enter を押した時の既定のボタン（D-030）。これが無いと、
+ *   木の順で最初の送信ボタン＝先頭のタグの賛成が押される。
+ */
+export function renderVoteCheck(siteKey: string | undefined): string {
+  const implicit = `<button type="submit" form="tag-form" class="implicit-submit" tabindex="-1" aria-hidden="true">投稿</button>`;
+  if (!siteKey) return implicit;
+  return `${implicit}<input type="hidden" id="tag-token" name="${TURNSTILE_FIELD}" form="tag-form">
+<div class="vote-check" id="vote-check">
+<div class="cf-turnstile" data-sitekey="${esc(siteKey)}" data-language="ja" data-appearance="interaction-only" data-response-field="false" data-callback="mgTagToken" data-expired-callback="mgTagExpired" data-error-callback="mgTagExpired"></div>
+<p class="vote-wait" role="status">確認が済むと、そのまま送ります。</p>
+</div>
+${VOTE_CHECK_SCRIPT}`;
 }
+
+const VOTE_CHECK_SCRIPT = `<script>
+(function () {
+  var pending = null;
+  function token() { return document.getElementById("tag-token"); }
+  window.mgTagToken = function (t) {
+    var input = token();
+    var form = document.getElementById("tag-form");
+    if (input) input.value = t;
+    if (pending && form) {
+      var by = pending;
+      pending = null;
+      form.requestSubmit(by === true ? undefined : by);
+    }
+  };
+  window.mgTagExpired = function () { var input = token(); if (input) input.value = ""; };
+  document.addEventListener("submit", function (e) {
+    if (!e.target || e.target.id !== "tag-form") return;
+    var input = token();
+    if (!input || input.value) return;
+    e.preventDefault();
+    pending = e.submitter || true;
+    var box = document.getElementById("vote-check");
+    if (box) { box.classList.add("waiting"); box.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  });
+})();
+</script>`;
 
 /** Turnstile のウィジェット。サイトキーが無ければ置かない（送っても 403 になる）。 */
 export function turnstileWidget(siteKey: string | undefined): string {
@@ -95,7 +134,7 @@ export function turnstileWidget(siteKey: string | undefined): string {
   return `<div class="cf-turnstile" data-sitekey="${esc(siteKey)}" data-language="ja"></div>`;
 }
 
-/** `/p/:id` の下に置く、タグを足すフォーム。 */
+/** `/p/:id` の下に置く、タグを足すフォーム。確認欄はタグの一覧の上の renderVoteCheck が持つ（D-027）。 */
 export function renderTagForm(entityId: string, siteKey: string | undefined, notice: FormNotice | null = null): string {
   const action = `/p/${encodeURIComponent(entityId)}/tags`;
   const error = notice ? `<p class="form-error" role="alert">${esc(notice.message)}</p>` : "";
@@ -106,7 +145,6 @@ ${error}<div>
 <input id="tag-input" name="tag_text" maxlength="${LIMITS.tagText}" required placeholder="例: 出典確認が前提"${value}>
 <button type="submit">投稿</button>
 </div>
-${turnstileWidget(siteKey)}
 </form>
 ${siteKey ? TURNSTILE_SCRIPT : ""}`;
 }
@@ -176,13 +214,37 @@ export const FORM_CSS = `
   min-height: 65px;
 }
 
-.vote-hint {
+/* D-027: 確認欄はふつう見えない（interaction-only）。操作が要る時と、確認待ちで押された時だけ場所を取る。 */
+.vote-check .cf-turnstile {
+  min-height: 0;
+}
+
+.vote-check {
+  padding-inline: 22px;
+}
+
+.vote-wait {
+  display: none;
   margin: 0;
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
+}
+
+.vote-check.waiting .vote-wait {
+  display: block;
+}
+
+.implicit-submit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
 }
 
 .fact-form {

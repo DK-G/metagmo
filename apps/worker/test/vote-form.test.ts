@@ -177,4 +177,36 @@ describe("タグの賛成・反対ボタン（POST /p/:id/tags/:tagId/vote）", 
     const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
     expect(html).toContain(`formaction="/p/${id}/tags/${tagId}/vote" formnovalidate`);
   });
+
+  it("D-027: 確認欄はタグの一覧の上にあり、ふつうは見えず、トークンはフォームの外の hidden に入る", async () => {
+    const id = await newEntity("確認欄の位置");
+    const tagId = await newTag(id, "位置");
+    const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
+    const check = html.indexOf('id="vote-check"');
+    const firstVote = html.indexOf(`formaction="/p/${id}/tags/${tagId}/vote"`);
+    const tagForm = html.indexOf('<form class="tag-form" id="tag-form"');
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(firstVote);
+    expect(html).toContain('data-appearance="interaction-only"');
+    expect(html).toContain('data-callback="mgTagToken"');
+    expect(html).toContain('<input type="hidden" id="tag-token" name="cf-turnstile-response" form="tag-form">');
+    // タグのフォームの中にはもうウィジェットを置かない（ページに 1 つのまま）。
+    const formHtml = html.slice(tagForm, html.indexOf("</form>", tagForm));
+    expect(formHtml).not.toContain("cf-turnstile");
+    // 「押す前に確認を済ませて」の案内は出さない。
+    expect(html).not.toContain("vote-hint");
+  });
+
+  it("D-030: タグの入力欄で Enter を押した時の既定のボタンは「投稿」（木の順で票のボタンより前）", async () => {
+    const id = await newEntity("Enter の既定");
+    const tagId = await newTag(id, "先頭");
+    const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
+    const firstSubmitForTagForm = html.search(/<button type="submit"[^>]*form="tag-form"/);
+    const implicit = html.indexOf('<button type="submit" form="tag-form" class="implicit-submit"');
+    expect(implicit).toBeGreaterThan(-1);
+    expect(implicit).toBe(firstSubmitForTagForm);
+    expect(implicit).toBeLessThan(html.indexOf(`formaction="/p/${id}/tags/${tagId}/vote"`));
+    // 既定のボタンは formaction を持たない＝フォーム本来の送り先（タグの追加）へ送る。
+    expect(html.slice(implicit, html.indexOf("</button>", implicit))).not.toContain("formaction");
+  });
 });

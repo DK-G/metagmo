@@ -16,7 +16,11 @@ export const MANGA_CSS = `
 .manga-lead p { margin: 4px 0; overflow-wrap: anywhere; }
 .manga-lead .manga-links { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 800; }
 .manga-lead .manga-source { color: var(--muted); font-size: 14px; }
-.manga-pr { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--muted); border-radius: 4px; color: var(--muted); font-size: 12px; font-weight: 800; }
+.manga-about { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.manga-about summary { cursor: pointer; }
+.manga-about summary span { margin-left: 4px; text-decoration: underline; }
+.manga-about[open] summary { margin-bottom: 4px; }
+.manga-pr { display: inline-block; align-self: center; margin-right: 6px; padding: 0 6px; border: 1px solid var(--muted); border-radius: 4px; color: var(--muted); font-size: 12px; font-weight: 800; }
 .manga-buy { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .manga-buy a { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font-weight: 800; text-decoration: none; }
 `;
@@ -40,7 +44,7 @@ export function describeImport(imp: VoteImport, episodeUrl: string): string {
   const how = manual
     ? `${escapeHtml(imp.source_name)}の画面に出ていた${method}${total}を${escapeHtml(imp.model)}が読み、このページのタグに荒く分け`
     : `${escapeHtml(imp.source_name)}の${method}${total}を、AI（${escapeHtml(imp.model)}）がこのページのタグに分け`;
-  return `<p class="manga-source">本家の感想: ${how}、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}${manual ? "に読んだ分" : "取得"}）。1 コメント = 最大 1 票で、批判も選り分けずに数え、ほかに当たらない感想は「その他」に入れています。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
+  return `<p class="manga-source">${how}、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}${manual ? "に読んだ分" : "取得"}）。1 コメント = 最大 1 票で、批判も選り分けずに数え、ほかに当たらない感想は「その他」に入れています。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
 }
 
 /**
@@ -60,8 +64,11 @@ export function renderEpisodeLead(
       ? commentsEnabled
         ? `<p class="manga-source">本家の感想の票は、公開から一週間後（${due}ごろ）に入ります。今の票はこのサイトで入った分だけです。</p>`
         : `<p class="manga-source">今の票は、このサイトで入った分だけです。</p>`
-      : `${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
-<p class="manga-source">本家の感想を除いて見るには、視界の「本家の感想」を「除く」にします（<a href="?nobot=1">人の票だけで見る</a>）。</p>`;
+      : // 2026-12-13 Kira: 長い説明は前提知識なしでは読めない。1 行の要約だけ見せ、詳細は畳む。
+        `<details class="manga-about"><summary>${escapeHtml(sourceName)}のコメントを抽出して丸め、タグにした票を含みます。<span>詳細</span></summary>
+${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
+<p class="manga-source">このサイトで入った票だけを見るには<a href="?nobot=1">こちら</a>。</p>
+</details>`;
   return `<section class="manga-lead" aria-label="作品と出どころ">
 <p class="manga-links"><a href="${workPath(work.id)}">${escapeHtml(work.title)} の話の一覧</a><a href="${safeHref(episode.episode_url)}" rel="noopener" target="_blank">${escapeHtml(sourceName)}でこの話を読む</a></p>
 ${provenance}
@@ -69,7 +76,10 @@ ${provenance}
 `;
 }
 
-/** Amazon アソシエイトの決まった表記（運営規約で求められる文）。タグがある時だけ出す。 */
+/**
+ * Amazon アソシエイトの決まった表記（運営規約で「サイト上に」示すよう求められる文）。
+ * 2026-12-13 から単行本の箱では出さず、全ページの足元（SITE_FOOTER）と /about に置く。
+ */
 export const AMAZON_DISCLOSURE = "Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。";
 
 /** 単行本を探すリンク（広告）。紹介の ID が無い取得先のボタンは出さない（ID の無い素のリンクも置かない）。 */
@@ -88,8 +98,6 @@ export function renderBuyLinks(title: string, env: Pick<Env, "AMAZON_ASSOCIATE_T
   }
   if (links.length === 0) return "";
   return `<div class="manga-lead" aria-label="単行本">
-<p><span class="manga-pr">PR</span>単行本を探すリンクです。ここから買われると、メタグモに紹介料が入ることがあります。</p>
-<div class="manga-buy">${links.join("")}</div>
-${amazonTag ? `<p class="manga-source">${AMAZON_DISCLOSURE}</p>` : ""}
+<div class="manga-buy"><span class="manga-pr">PR</span>${links.join("")}</div>
 </div>`;
 }

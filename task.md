@@ -15,7 +15,14 @@
 - **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。**同日、毎日の自動化を登録**: 16:30 に Claude の定期実行 `metagmo-comment-classify` が未分類を分けて手元の `labels` 表へ、03:23 に Windows のタスク `metagmo-comment-collector`（`nightly.mjs`）が本番へ入れて（node→wrangler。AGENTS.md の例外 12-13）から集める。手順は `collector/README.md`「分類して本番の票にする」と `D:/dev/agents/routines/metagmo-comment-classify.md`。最初の本番投入は 12-14 03:23 の予定（未確認）。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-13 夜・デザイン点検の ④〜⑧ `feat/design-4-8`）
+## 引継ぎ（2026-12-13 深夜・票の手間を最少に `feat/vote-ux`）
+
+Kira「手間は最少にする方向で」＋本番の話のページを見ての指摘 3 つ。夜の列の `1213-captcha-near-votes`（D-027 の仮実装、今の main と page.ts で衝突）は使わず、今の main（25175a1）から作り直した。
+- D-027（採用）: Turnstile を票の一覧のすぐ上へ移し `data-appearance="interaction-only"` に。ふつうは見えないまま裏で済み、操作が要る時だけそこにチェック欄が出る。トークンは callback でフォームの外の hidden（`form="tag-form"`）へ。済む前に押されたら送信を止め、済んだ時に押したボタンのまま送り直す（押し直し不要）。「押す前に確認を済ませて」の 1 行（voteHint）は消した。部品は `write-forms.ts` の `renderVoteCheck`。
+- D-030（解消）: 一覧の先頭に見えない「投稿」ボタンを置き、タグの入力欄で Enter を押した時に先頭のタグへ賛成が入らないように（それまでは木の順で最初の票のボタンが既定になっていた）。
+- 本家の感想の説明: 「（取得元）のコメントを抽出して丸め、タグにした票を含みます。詳細」の 1 行だけ見せ、出どころ・数え方・元のコメント欄・人の票だけで見るリンクは `<details>` に畳んだ。一画面目の注記も「（取得元）のコメントから数えた票を含みます。」に（「下に説明」をやめた）。
+- 単行本の箱: 「PR」の印とリンクだけに。上の説明文と Amazon の決まった表記は消し、表記は全ページの足元（`SITE_FOOTER`）へ移した（Amazon の規約は「サイト上に」示すこと。/about にも元からある）。PR の印は景表法の広告の明示として残す。
+
 
 Kira「④〜⑧も実装」。点検の 8 項目のうち残り 5 つ（キャンバス https://claude.ai/artifact/Yaaaho3SpB5ExMUkfWABM3 ）。
 - ④ 票の色: 票のボタンと数を 👍👎 から「賛成 N」（緑）・「反対 N」（赤）の文字に。票が本家の感想（BOT の印）だけのページは、レンズと詳しい図（輪郭・集まり方・勢い・揺れ）を `<details>` に畳む（`?nobot=1` などで来た時は開く。page.ts の `foldLenses`）。本番は人の票 1・本家の票 3,033 なので、いまはほぼ全部の話で畳まれる。

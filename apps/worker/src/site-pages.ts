@@ -6,6 +6,7 @@ import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { episodePath, workPath } from "./manga";
 import { siteHeader, type NavKey } from "./site-shell";
+import { AMAZON_DISCLOSURE } from "./manga-lead";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
@@ -40,6 +41,11 @@ export const SITE_CSS = `
 
 .site-footer a {
   color: var(--muted);
+}
+
+.site-disclosure {
+  flex-basis: 100%;
+  font-size: 12px;
 }
 
 .nav-links .new-page-link {
@@ -85,7 +91,7 @@ export const SITE_CSS = `
 export { NEW_PAGE_LINK } from "./site-shell";
 
 /** 全ページの末尾に置くフッター。 */
-export const SITE_FOOTER = `<footer class="site-footer"><a href="/">ホーム</a><a href="/manga">漫画</a><a href="/about">メタグモについて</a><a href="/about#contact">連絡先・取り下げ</a></footer>`;
+export const SITE_FOOTER = `<footer class="site-footer"><a href="/">ホーム</a><a href="/manga">漫画</a><a href="/about">メタグモについて</a><a href="/about#contact">連絡先・取り下げ</a><small class="site-disclosure">${AMAZON_DISCLOSURE}</small></footer>`;
 
 
 function shell(opts: { title: string; heading: string; lead: string; body: string; canonical?: string; noindex?: boolean; nav?: NavKey }): string {
