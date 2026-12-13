@@ -160,6 +160,15 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain(`href="/manga/${work}"`);
     expect(body).toContain("マガポケでこの話を読む");
     expect(body).toContain("神回");
+    // 2026-12-13 点検 ②: 大見出しは話名だけ、作品名は上の小さいリンク。<title> は全部の名前のまま。
+    expect(body).toContain("<h1>【第1話】はじまり</h1>");
+    expect(body).toMatch(new RegExp(`<a class="entity-kicker" href="/manga/${work}">作品\\d+</a>`));
+    expect(body).toMatch(/<title>作品\d+ 【第1話】はじまり \| メタグモ<\/title>/);
+    expect(body).toContain("作者さん ・ マガポケで2026年12月3日に公開");
+    // ① 票が 0 の話は最初の 1 票へ案内し、③ 0 票のタグは行でなくボタン群に入る。
+    expect(body).toContain("まだ票がありません。");
+    expect(body).not.toContain('<article class="tag-row">');
+    expect(body).toContain('aria-label="票のないタグ"');
   });
 
   it("感想の取り込みが動いている取得元なら、一週間後に入ることを出す", async () => {

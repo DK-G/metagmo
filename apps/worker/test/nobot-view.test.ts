@@ -144,8 +144,8 @@ describe("ページ（/p/:id?nobot=1）", () => {
     await tag(entityId, "人だけ", n(2, ["up", "human"]));
     const all = await (await SELF.fetch(`${BASE}/p/${entityId}`)).text();
     const nobot = await (await SELF.fetch(`${BASE}/p/${entityId}?nobot=1`)).text();
-    expect(all).toContain("net 2 / total 4");
-    expect(nobot).toContain("net -1 / total 1");
+    expect(all).toContain("4 票（賛成 3・反対 1）");
+    expect(nobot).toContain("1 票（賛成 0・反対 1）");
     expect(nobot).toContain('aria-label="上がったタグ"');
   });
 

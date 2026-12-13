@@ -41,7 +41,7 @@ import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
 import { renderShareNote, VOTED_PARAM } from "./share";
-import { getEpisodeByEntity, getWork, listImports, episodePath, type MangaEpisode, type MangaWork } from "./manga";
+import { getEpisodeByEntity, getWork, listImports, episodePath, jstDate, workPath, type MangaEpisode, type MangaWork } from "./manga";
 import {
   coViewed,
   episodeNeighbors,
@@ -54,6 +54,7 @@ import {
   sameAuthorWorks,
 } from "./related";
 import { MANGA_CSS, renderBuyLinks, renderEpisodeLead } from "./manga-lead";
+import { FIRST_VIEW_CSS, renderVoteSummary, renderZeroTags, splitByVotes, voteCountLabel } from "./first-view";
 
 interface EntityRow {
   id: string;
@@ -153,7 +154,7 @@ function renderTagList(tags: ViewTag[], voteButtons: ((tag: ViewTag) => string) 
   return tags
     .map(
       (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>
-<p>net ${t.score} / total ${t.up + t.down}</p></div>
+<p>${voteCountLabel(t)}</p></div>
 ${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span>👍 ${t.up}</span><span>👎 ${t.down}</span></div>`}</article>`,
     )
     .join("\n");
@@ -222,6 +223,12 @@ export interface PageExtra {
   related?: string;
   /** ナビで今の場所として示す項目（漫画の話のページは "manga"）。 */
   nav?: NavKey;
+  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名、meta は作者・公開日の 1 行。 */
+  heading?: { kicker: string; kickerHref: string; title: string; meta: string };
+  /** 「この話の感想」の下に添える、数の出どころの 1 行（HTML）。 */
+  summaryNote?: string;
+  /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
+  zeroTags?: (tags: ViewTag[]) => string;
 }
 
 /**
@@ -267,6 +274,13 @@ export function renderEntityPage(
 ${analysisBlocks.join("\n")}
 </div>
 </section>`;
+  // ② 漫画の話のページは作品名を小さいリンクに、大見出しを話名だけに（2026-12-13 点検）。<title> と og は今のまま全部の名前。
+  const heroHeading = extra.heading
+    ? `<div><a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1><p class="entity-meta">${escapeHtml(extra.heading.meta)}</p></div>`
+    : `<div><h1>${title}</h1><p>${summary}</p></div>`;
+  // ③ 票のあるタグだけ行で出し、0 票のタグはボタン群にまとめる（視界で数えた票で分ける）。
+  const { voted, zero } = splitByVotes(tags);
+  const tagRows = extra.zeroTags ? `${renderTagList(voted, voteButtons)}${extra.zeroTags(zero)}` : renderTagList(tags, voteButtons);
   const wrappedFactForm =
     factForm === ""
       ? ""
@@ -289,17 +303,14 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${extra.css ?? ""}</style>
+<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}</style>
 </head>
 <body>
 <main class="app-shell">
 ${siteHeader(extra.nav ?? null)}
 <section class="entity-hero" id="top">
-<div><h1>${title}</h1><p>${summary}</p></div>
-<div class="hero-stats" aria-label="現在のページ統計">
-<div><strong>${facts.length}</strong><span>事実</span></div>
-<div class="stat-impression"><strong>${tags.length}</strong><span>タグ</span></div>
-</div>
+${heroHeading}
+${renderVoteSummary(allTags ?? tags, extra.heading ? "この話の感想" : "このページの感想", extra.summaryNote ?? "")}
 </section>
 ${extra.lead ?? ""}${statusNote}<section class="content-grid">
 <aside class="facts-panel kind-fact">
@@ -319,7 +330,7 @@ ${renderCloud(tags, allTags)}
 </div>
 </div>
 <div class="tag-list">
-${tags.length > 0 ? voteNote : ""}${renderTagList(tags, voteButtons)}
+${tags.length > 0 ? voteNote : ""}${tagRows}
 </div>
 ${tagForm}
 ${analysisDeck}
@@ -416,7 +427,8 @@ export async function pageResponse(
     renderEntityPage(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
       voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
-      momentumFor(voteTimes, tags, allTags, parsed.view, now), { ...manga?.extra, related },
+      momentumFor(voteTimes, tags, allTags, parsed.view, now),
+      { ...manga?.extra, related, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
     status,
   );
@@ -446,6 +458,13 @@ async function mangaExtra(
       lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
       nav: "manga",
+      heading: {
+        kicker: work.title,
+        kickerHref: workPath(work.id),
+        title: episode.title,
+        meta: `${work.author ? `${work.author} ・ ` : ""}${source?.name ?? work.source_id}で${jstDate(episode.published_at)}に公開`,
+      },
+      summaryNote: imports.length > 0 ? "本家のコメントを 1 件 1 票で数えた分を含みます（下に説明）。" : "",
     },
   };
 }

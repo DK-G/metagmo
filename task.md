@@ -15,6 +15,16 @@
 - **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。**同日、毎日の自動化を登録**: 16:30 に Claude の定期実行 `metagmo-comment-classify` が未分類を分けて手元の `labels` 表へ、03:23 に Windows のタスク `metagmo-comment-collector`（`nightly.mjs`）が本番へ入れて（node→wrangler。AGENTS.md の例外 12-13）から集める。手順は `collector/README.md`「分類して本番の票にする」と `D:/dev/agents/routines/metagmo-comment-classify.md`。最初の本番投入は 12-14 03:23 の予定（未確認）。
 <!-- CURRENT-END -->
 
+## 引継ぎ（2026-12-13・話のページの一画面目 `feat/episode-first-view`）
+
+- 出どころ: 12-13 のデザイン点検（Claude Design のキャンバス https://claude.ai/artifact/Yaaaho3SpB5ExMUkfWABM3 の ①〜③）。Kira「①〜③を実装」。
+- ① 題のすぐ下に「この話の感想」（票の多い順に 4 本＋「その他」は最後に灰色、反対があれば数を添える）と、票の欄へ飛ぶボタン。票が 0 なら「最初の 1 票を入れる」。一般の `/p/:id` も「このページの感想」で同じ枠（旧「事実／タグ」の数字は消した）。数えるのは視界を押していない全部の票。
+- ② 漫画の話のページは、作品名を小さいリンク（作品ページ）、大見出しを話名だけ、作者・公開日を 1 行。`<title>`・og は今のまま全部の名前。
+- ③ 票の欄は票のあるタグだけ行で出し、0 票のタグは「ほかのタグ（N）」のボタン群（押すと賛成 1 票、通報は下に畳む）。表記は「net 17 / total 17」→「17 票（反対があれば内訳）」。
+- 部品は新しい `src/first-view.ts`、`page.ts` は差し込みだけ。migration なし。
+- 検証: `npm test` 337 件・typecheck・lint 通過。「その他を最後へ」を壊すとテスト 2 本が落ちることを確認。手元（8795・見本の話を手で入れた D1）で PC と 375px を目視、横はみ出しなし、0 票のボタンは 44px。
+- 未: main への統合・本番 deploy（Kira の判断）。確認欄を票のすぐ上へ移す件は D-027 のまま触っていない。④〜⑧ は手付かず。
+
 ## 引継ぎ（2026-12-12・コメントの収集と取り下げ `feat/comment-collector`）
 
 - Kira 決定（12-12・D-025）: **技術的に読めるなら集め、取り下げの問い合わせがあれば対応する**。読み方は 12-11 の決まりのまま（Kira の PC のブラウザで人と同じように読む。裏の API は呼ばない）。
