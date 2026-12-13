@@ -15,6 +15,17 @@
 - **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメントを読み（`--reread --max-comments 2000` で画面のいいね順に出る分は全部、計 3,033 件。画面の総数 約 3,900 件には届かない話がある）、Claude が 13 タグに全部分けて 3,033 票（D-028、選り分けない・残りは「その他」。1,836 票を入れた後に 1,197 票を同じ取り込みへ足した）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。**同日、毎日の自動化を登録**: 16:30 に Claude の定期実行 `metagmo-comment-classify` が未分類を分けて手元の `labels` 表へ、03:23 に Windows のタスク `metagmo-comment-collector`（`nightly.mjs`）が本番へ入れて（node→wrangler。AGENTS.md の例外 12-13）から集める。手順は `collector/README.md`「分類して本番の票にする」と `D:/dev/agents/routines/metagmo-comment-classify.md`。最初の本番投入は 12-14 03:23 の予定（未確認）。
 <!-- CURRENT-END -->
 
+## 引継ぎ（2026-12-13 夜・デザイン点検の ④〜⑧ `feat/design-4-8`）
+
+Kira「④〜⑧も実装」。点検の 8 項目のうち残り 5 つ（キャンバス https://claude.ai/artifact/Yaaaho3SpB5ExMUkfWABM3 ）。
+- ④ 票の色: 票のボタンと数を 👍👎 から「賛成 N」（緑）・「反対 N」（赤）の文字に。票が本家の感想（BOT の印）だけのページは、レンズと詳しい図（輪郭・集まり方・勢い・揺れ）を `<details>` に畳む（`?nobot=1` などで来た時は開く。page.ts の `foldLenses`）。本番は人の票 1・本家の票 3,033 なので、いまはほぼ全部の話で畳まれる。
+- ⑤ 視界の名前「BOT の票」→「本家の感想」（URL の値 `nobot` はそのまま）。/about・案内文・管理画面の説明も直した。
+- ⑥ トップ: 話は「漫画の新しい話」のカードだけに出し（下の一覧は漫画の話を除いて「そのほかのページ」）、カードに上位の感想 2 つ（その他を除く）と票の総数。ヒーローの右は「例」のデモをやめ、いちばん票の多い話の横棒（票の話が無い時だけデモ）。/manga の新しい話も同じカード。
+- ⑦「その他」は雲と票の行で最後、雲では灰色・語の大きさは 20px まで（数は D-028 のとおり残す）。
+- ⑧ 論争の橙 `--orange` を #c46722 → #9a4a10（白文字で 3.95:1 → 6.25:1）。色の濃さの検査 test/design-tokens.test.ts（壊すと落ちるのを確かめた）。
+- 検証: npm test 351 passed・typecheck・lint。手元の wrangler dev で PC と 375px（横はみ出しなし、ヒーローのカードが一画面目に収まる）。
+- 未: main への統合・push・deploy（Kira の判断）。migration なし。D-027（確認欄を票の近くへ）は手付かず。
+
 ## 引継ぎ（2026-12-13・話のページの一画面目 `feat/episode-first-view`）
 
 - 出どころ: 12-13 のデザイン点検（Claude Design のキャンバス https://claude.ai/artifact/Yaaaho3SpB5ExMUkfWABM3 の ①〜③）。Kira「①〜③を実装」。

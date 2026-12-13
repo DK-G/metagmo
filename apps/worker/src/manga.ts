@@ -2,6 +2,7 @@
 // 画面は manga-pages.ts、感想の分類は manga-comments.ts、毎日の流れは cron.ts。
 
 import type { Env } from "./index";
+import { notHidden } from "./reports";
 
 /**
  * 話のページに最初から置くタグ。話をまたいで同じ、小さな固定の語彙（本家の感想もこの中へ分ける）。
@@ -236,6 +237,67 @@ export async function listRecentEpisodes(env: Env, limit: number): Promise<Recen
     .bind(limit)
     .all<RecentEpisode>();
   return results;
+}
+
+/** 話ごとの票の総数と、タグごとの票（多い順）。トップのカードと「いちばん票の多い話」に使う（2026-12-13 点検 ⑥）。 */
+export interface EpisodeVotes {
+  total: number;
+  tags: { text: string; count: number }[];
+}
+
+/** 指定した話のページの票を、通報で隠れていないタグだけ数える。 */
+export async function episodeVotes(env: Env, entityIds: string[]): Promise<Map<string, EpisodeVotes>> {
+  const map = new Map<string, EpisodeVotes>();
+  if (entityIds.length === 0) return map;
+  const marks = entityIds.map(() => "?").join(", ");
+  const { results } = await env.DB.prepare(
+    `SELECT t.entity_id, t.tag_text, COUNT(*) AS n
+       FROM tags t JOIN votes v ON v.tag_id = t.id
+      WHERE t.entity_id IN (${marks}) AND ${notHidden("tag", "t.id")}
+      GROUP BY t.id ORDER BY n DESC, t.tag_text`,
+  )
+    .bind(...entityIds)
+    .all<{ entity_id: string; tag_text: string; n: number }>();
+  for (const r of results) {
+    const e = map.get(r.entity_id) ?? { total: 0, tags: [] };
+    e.total += r.n;
+    e.tags.push({ text: r.tag_text, count: r.n });
+    map.set(r.entity_id, e);
+  }
+  return map;
+}
+
+export interface MangaTotals {
+  episodes: number;
+  votes: number;
+  /** 票のいちばん多い話（票が 1 つも無ければ null）。 */
+  top: (RecentEpisode & EpisodeVotes) | null;
+}
+
+/** 話の数・話のページの票の総数・いちばん票の多い話。 */
+export async function mangaTotals(env: Env): Promise<MangaTotals> {
+  const counts = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM manga_episodes) AS episodes,
+            (SELECT COUNT(*) FROM votes v JOIN tags t ON t.id = v.tag_id JOIN manga_episodes m ON m.entity_id = t.entity_id
+              WHERE ${notHidden("tag", "t.id")}) AS votes`,
+  ).first<{ episodes: number; votes: number }>();
+  const topRow = await env.DB.prepare(
+    `SELECT t.entity_id FROM tags t JOIN votes v ON v.tag_id = t.id JOIN manga_episodes m ON m.entity_id = t.entity_id
+      WHERE ${notHidden("tag", "t.id")}
+      GROUP BY t.entity_id ORDER BY COUNT(*) DESC, MAX(m.published_at) DESC LIMIT 1`,
+  ).first<{ entity_id: string }>();
+  let top: MangaTotals["top"] = null;
+  if (topRow) {
+    const episode = await env.DB.prepare(
+      `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title
+         FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE e.entity_id = ?`,
+    )
+      .bind(topRow.entity_id)
+      .first<RecentEpisode>();
+    const votes = (await episodeVotes(env, [topRow.entity_id])).get(topRow.entity_id);
+    if (episode && votes) top = { ...episode, ...votes };
+  }
+  return { episodes: counts?.episodes ?? 0, votes: counts?.votes ?? 0, top };
 }
 
 export interface VoteImport {

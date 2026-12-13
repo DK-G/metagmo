@@ -61,7 +61,7 @@ export function renderVoteButtons(
   const action = esc(`/p/${encodeURIComponent(entityId)}/tags/${encodeURIComponent(tag.id)}/vote${query}`);
   const name = esc(tag.tag_text);
   const button = (type: "up" | "down", label: string, count: number) =>
-    `<button type="submit" form="tag-form" formaction="${action}" formnovalidate name="vote_type" value="${type}" aria-label="「${name}」に${label}（いま ${count} 票）">${type === "up" ? "👍" : "👎"} ${count}</button>`;
+    `<button type="submit" form="tag-form" formaction="${action}" formnovalidate name="vote_type" value="${type}" aria-label="「${name}」に${label}（いま ${count} 票）" class="vote-${type}">${label} ${count}</button>`;
   return `<div class="vote-buttons">${button("up", "賛成", tag.up)}${button("down", "反対", tag.down)}</div>`;
 }
 
@@ -85,7 +85,7 @@ export function renderReportButton(entityId: string, type: "tag" | "fact", id: s
 /** 投票の前に済ませることの 1 行。ウィジェットがある時だけ出す。 */
 export function voteHint(siteKey: string | undefined): string {
   return siteKey
-    ? `<p class="vote-hint">👍・👎 を押す前に、<a href="#tag-form">下の「タグを追加」にあるロボットでないことの確認</a>を済ませてください。</p>`
+    ? `<p class="vote-hint">賛成・反対を押す前に、<a href="#tag-form">下の「タグを追加」にあるロボットでないことの確認</a>を済ませてください。</p>`
     : "";
 }
 

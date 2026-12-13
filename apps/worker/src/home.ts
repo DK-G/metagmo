@@ -10,8 +10,9 @@ import { parseSearch, searchEntities, type SearchOptions } from "./search";
 import { InputError } from "./validate";
 import { SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
-import { listRecentEpisodes, type RecentEpisode } from "./manga";
-import { renderRecentEpisodes } from "./manga-pages";
+import { episodePath, episodeVotes, listRecentEpisodes, mangaTotals, type EpisodeVotes, type MangaTotals, type RecentEpisode } from "./manga";
+import { renderRecentEpisodes, topTags } from "./manga-pages";
+import { OTHER_TAG } from "./first-view";
 
 /** トップに出す漫画の新着の話の数（D-021: 当面トップは漫画を前に出す）。 */
 export const HOME_MANGA_LIMIT = 10;
@@ -98,6 +99,57 @@ const HOME_CSS = `
     grid-template-columns: 1fr;
   }
 }
+
+/* ⑥ ヒーローの右: いちばん票の多い話（2026-12-13） */
+.hero-top {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+}
+.hero-top:hover { border-color: color-mix(in oklab, var(--shu) 45%, var(--line)); }
+.hero-top-kicker { color: var(--muted); font-size: 12px; font-weight: 900; }
+.hero-top-work { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-top-title { font-family: var(--serif, serif); font-size: 22px; line-height: 1.35; }
+.hero-top-bars { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.hero-top-bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; font-weight: 800; }
+.hero-top-bars li b { font-variant-numeric: tabular-nums; }
+.hero-top-bars li i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--green); }
+.hero-top-bars li.is-other { color: var(--muted); }
+.hero-top-bars li.is-other i { background: color-mix(in oklab, var(--muted) 45%, transparent); }
+.hero-top-cta { margin-top: 4px; color: var(--shu); font-size: 13px; font-weight: 900; }
+
+/* ⑥ 話のカード */
+.episode-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.episode-card a {
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.episode-card a:hover { border-color: color-mix(in oklab, var(--shu) 45%, var(--line)); }
+.episode-card-work { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.episode-card-title { font-family: var(--serif, serif); font-size: 17px; line-height: 1.4; }
+.episode-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.episode-card-tags li {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklab, var(--green) 40%, var(--line));
+  border-radius: 999px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 800;
+}
+.episode-card-meta { margin-top: auto; color: var(--muted); font-size: 12px; }
 
 /* トップのヒーロー体験デモ（JS なし・ラジオボタンで視界を切り替えるミニ・ファインダー） */
 .hero-demo {
@@ -362,11 +414,12 @@ function renderList(entities: HomeEntityRow[], { q }: SearchOptions): string {
     .join("\n");
 }
 
-function listHeading({ q, sort }: SearchOptions): { title: string; note: string } {
+function listHeading({ q, sort }: SearchOptions, hasManga = false): { title: string; note: string } {
   if (q !== "") {
     return { title: `「${escapeHtml(q)}」の検索結果`, note: `タイトルかタグに含むページを${SORT_LABELS[sort]}に並べています。` };
   }
   if (sort === "score_desc") return { title: "スコアの高いページ", note: "タグの票（賛成 − 反対）の合計が多い順に並べています。" };
+  if (hasManga) return { title: "そのほかのページ", note: "漫画の話のほかに作られたページを、新しい順に並べています。" };
   return { title: "新しいページ", note: "新しく作られた順に並べています。" };
 }
 
@@ -374,15 +427,28 @@ function listHeading({ q, sort }: SearchOptions): { title: string; note: string 
  * トップの HTML。canonical は検索・並びの値によらず常に値なしの `/`（pageUrl に渡す）。
  * search を省くと既定（全件・新しい順）として描く。
  */
+export interface HomeManga {
+  recent: RecentEpisode[];
+  votes: Map<string, EpisodeVotes>;
+  totals: MangaTotals;
+}
+
 export function renderHomePage(
   entities: HomeEntityRow[],
   pageUrl: string,
   search: SearchOptions = DEFAULT_SEARCH,
-  manga: RecentEpisode[] = [],
+  manga: HomeManga | null = null,
 ): string {
   const url = escapeHtml(pageUrl);
   const description = "事実と印象を分けて、タグの賛否で見え方を比べるページの一覧。";
-  const heading = listHeading(search);
+  const hasManga = manga !== null && manga.recent.length > 0;
+  const heading = listHeading(search, hasManga);
+  const top = manga?.totals.top ?? null;
+  // ⑥ 票のある話があれば、ヒーローの右は「例」のデモでなく、いちばん票の多い話の実際の数。
+  const lead =
+    hasManga && manga.totals.votes > 0
+      ? `連載漫画の 1 話ごとに、読んだ人の感想を票で数えます。いまは ${manga.totals.episodes.toLocaleString("ja-JP")} 話・${manga.totals.votes.toLocaleString("ja-JP")} 票。`
+      : description;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -403,13 +469,13 @@ export function renderHomePage(
 <main class="app-shell">
 ${siteHeader("home")}
 <section class="site-hero" id="top">
-<div><p class="eyebrow">メタグモ</p><h1>同じタグを、<br><em>違う視界</em>で覗く。</h1><p class="hero-lead">${description}</p></div>
-${HERO_LENS_DEMO}
+<div><p class="eyebrow">メタグモ</p><h1>同じタグを、<br><em>違う視界</em>で覗く。</h1><p class="hero-lead">${lead}</p></div>
+${top ? renderTopEpisode(top) : HERO_LENS_DEMO}
 </section>
 <div class="hero-kinds">${KINDS_LEGEND}</div>
 <div class="page-columns">
 <div class="page-main">
-${manga.length > 0 ? renderMangaSection(manga) : ""}<section class="home-list">
+${hasManga ? renderMangaSection(manga.recent, manga.votes) : ""}<section class="home-list">
 ${renderSearchForm(search)}
 <div class="facts-panel">
 <div class="section-title"><h2>${heading.title}</h2><p>${heading.note}</p></div>
@@ -427,13 +493,33 @@ ${SITE_FOOTER}
 </html>`;
 }
 
+/** ヒーローの右: いちばん票の多い話。上位 3 つの感想と「その他」を横棒で（first-view の横棒と同じ考え）。 */
+function renderTopEpisode(top: NonNullable<MangaTotals["top"]>): string {
+  const rows = topTags(top, 3);
+  const other = top.tags.find((t) => t.text === OTHER_TAG);
+  const shown = other ? [...rows, other] : rows;
+  const max = Math.max(1, ...shown.map((t) => t.count));
+  const bars = shown
+    .map(
+      (t) => `<li class="${t.text === OTHER_TAG ? "is-other" : ""}"><span>${escapeHtml(t.text)}</span><b>${t.count}</b><i style="width: ${Math.round((t.count / max) * 100)}%"></i></li>`,
+    )
+    .join("");
+  return `<a class="hero-top" href="${episodePath(top.work_id, top.source_episode_id)}">
+<span class="hero-top-kicker">いちばん票の多い話 ・ ${top.total.toLocaleString("ja-JP")} 票</span>
+<span class="hero-top-work">${escapeHtml(top.work_title)}</span>
+<strong class="hero-top-title">${escapeHtml(top.title)}</strong>
+<ol class="hero-top-bars">${bars}</ol>
+<span class="hero-top-cta">この話の感想を見る →</span>
+</a>`;
+}
+
 /** 漫画の新着の話（検索していない時だけ、一覧より上に出す）。 */
-function renderMangaSection(episodes: RecentEpisode[]): string {
+function renderMangaSection(episodes: RecentEpisode[], votes: Map<string, EpisodeVotes>): string {
   return `<section class="home-list">
 <div class="facts-panel">
-<div class="section-title"><h2>漫画の新しい話</h2><p>連載の 1 話ごとのページです。<a href="/manga">作品の一覧</a></p></div>
+<div class="section-title"><h2>漫画の新しい話</h2><p>公開の新しい順。カードの数は票の総数です。<a href="/manga">作品の一覧</a></p></div>
 <div class="facts-list">
-${renderRecentEpisodes(episodes)}
+${renderRecentEpisodes(episodes, votes)}
 </div>
 </div>
 </section>
@@ -468,9 +554,15 @@ export async function handleHome(request: Request, env: Env): Promise<Response> 
   }
   const isDefault = search.q === "" && search.sort === DEFAULT_SEARCH.sort;
   const [entities, manga] = await Promise.all([
-    searchEntities(env.DB, search, HOME_LIMIT),
-    isDefault ? listRecentEpisodes(env, HOME_MANGA_LIMIT) : Promise.resolve([]),
+    searchEntities(env.DB, search, HOME_LIMIT, { excludeManga: isDefault }),
+    isDefault ? loadHomeManga(env) : Promise.resolve(null),
   ]);
   const pageUrl = new URL("/", request.url).toString();
   return html(renderHomePage(entities, pageUrl, search, manga));
+}
+
+async function loadHomeManga(env: Env): Promise<HomeManga> {
+  const [recent, totals] = await Promise.all([listRecentEpisodes(env, HOME_MANGA_LIMIT), mangaTotals(env)]);
+  const votes = await episodeVotes(env, recent.map((e) => e.entity_id));
+  return { recent, votes, totals };
 }

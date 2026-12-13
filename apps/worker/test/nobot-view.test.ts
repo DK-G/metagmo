@@ -168,7 +168,7 @@ describe("ページ（/p/:id?nobot=1）", () => {
 describe("/about", () => {
   it("BOT の票を隠さないことと、除き方を書く", async () => {
     const html = await (await SELF.fetch(`${BASE}/about`)).text();
-    expect(html).toContain("<strong>BOT の票</strong>");
-    expect(html).toContain("BOT の票は隠さずに数え");
+    expect(html).toContain("<strong>本家の感想</strong>");
+    expect(html).toContain("運営が入れた票は隠さずに数え");
   });
 });

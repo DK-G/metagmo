@@ -1,5 +1,5 @@
 // R1-4 視界ボタンの画面側。最初の 3 つのラベルと 3 状態の名前は metagmo_spec.md 2.1 の表どおり。
-// 4 つ目の「BOT の票」（Q-020・D-015）は含める・除くの 2 状態だけ。
+// 4 つ目の「本家の感想」（Q-020・D-015。URL の値は nobot のまま。2026-12-13 に「BOT の票」から名前を変えた）は含める・除くの 2 状態だけ。
 // 2026-12-07: 全選択肢が最初から見えて 1 クリックで切り替えられるセグメント型へ進化。
 // すべての選択肢は JS を使わないリンクで、押すとその状態を URL の値（?recent= など）に入れたページへ移る（D-005）。
 
@@ -18,7 +18,7 @@ export const VIEW_BUTTONS: readonly ViewButtonDef[] = [
   { id: "recent", label: "直近一週間", states: ["全期間", "7日以内", "7日より前"], icon: "◷" },
   { id: "consensus", label: "合意", states: ["すべて", "合意", "拒否"], icon: "◎" },
   { id: "controversy", label: "論争", states: ["すべて", "論争", "決着済み"], icon: "⚡" },
-  { id: "nobot", label: "BOT の票", states: ["含める", "除く"], icon: "◇" },
+  { id: "nobot", label: "本家の感想", states: ["含める", "除く"], icon: "◇" },
 ];
 
 /** 未押し → 1 回目 → 2 回目 → 未押し（metagmo_spec.md 2.1）。状態が 2 つのボタンは 未押し → 1 回目 → 未押し。 */

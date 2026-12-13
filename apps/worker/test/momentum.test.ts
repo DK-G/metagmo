@@ -165,6 +165,6 @@ describe("票の勢い（/p/:id）", () => {
 
   it("/about に BOT を除いても残る票の 1 行がある", async () => {
     const html = await (await SELF.fetch(`${BASE}/about`)).text();
-    expect(html).toContain("BOT を除いても、BOT の票を見て入った人の票は残ります。");
+    expect(html).toContain("除いても、その票を見て入った人の票は残ります。");
   });
 });

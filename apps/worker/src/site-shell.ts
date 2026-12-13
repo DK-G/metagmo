@@ -47,7 +47,7 @@ export const SITE_ASIDE = `<aside class="page-aside" aria-label="メタグモの
 </section>
 <section class="aside-block">
 <h2>視界</h2>
-<p>同じタグを「直近一週間」「合意」「論争」「BOT の票」の条件で数え直し、見え方の差を比べられます。</p>
+<p>同じタグを「直近一週間」「合意」「論争」「本家の感想」の条件で数え直し、見え方の差を比べられます。</p>
 <p><a href="/about">読み方をくわしく</a></p>
 </section>
 </aside>`;

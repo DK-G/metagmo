@@ -31,7 +31,7 @@ export const PAGE_CSS = `
   --shu-soft: #f8e6de;
   --green: #0d6b57;
   --blue: #255fd4;
-  --orange: #c46722;
+  --orange: #9a4a10; /* 論争。白文字を載せても 6.25:1（2026-12-13 点検 ⑧。前の #c46722 は 3.95:1） */
   --red: #a8323f;
   --shadow: 0 1px 2px rgba(29, 27, 23, 0.06), 0 8px 28px rgba(29, 27, 23, 0.06);
   --serif: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", "Noto Serif CJK JP", "BIZ UDPMincho", serif;
@@ -905,7 +905,7 @@ a {
 
 .lens-stage.tone-2 {
   --lens-accent: var(--orange);
-  --lens-tint: rgba(196, 103, 34, 0.05);
+  --lens-tint: rgba(154, 74, 16, 0.05);
 }
 
 .lens-stage[data-lens="active"] {
@@ -1097,7 +1097,6 @@ a {
   color: var(--muted);
   font-size: max(11px, calc(var(--size) * 0.25));
   font-weight: 700;
-  opacity: 0.72;
 }
 
 .cloud-word:hover {
@@ -1260,10 +1259,26 @@ a {
 }
 
 .vote-buttons button {
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   font-weight: 900;
 }
+
+/* 票の色は凡例どおり、賛成は緑・反対は赤（2026-12-13 点検 ④。前は黄色の絵文字だった） */
+.vote-buttons button.vote-up,
+.vote-counts .vote-up {
+  border-color: color-mix(in oklab, var(--green) 55%, var(--line));
+  color: var(--green);
+}
+
+.vote-buttons button.vote-down,
+.vote-counts .vote-down {
+  border-color: color-mix(in oklab, var(--red) 55%, var(--line));
+  color: var(--red);
+}
+
+.vote-buttons button.vote-up:hover { background: color-mix(in oklab, var(--green) 8%, var(--surface)); }
+.vote-buttons button.vote-down:hover { background: color-mix(in oklab, var(--red) 8%, var(--surface)); }
 
 .tag-form {
   padding: 18px 22px 22px;

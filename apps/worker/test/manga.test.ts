@@ -204,7 +204,7 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(index).toContain(`href="/manga/${work}/910001"`);
     const home = await (await SELF.fetch(`${BASE}/`)).text();
     expect(home).toContain("漫画の新しい話");
-    expect(home.indexOf("漫画の新しい話")).toBeLessThan(home.indexOf("新しいページ"));
+    expect(home.indexOf("漫画の新しい話")).toBeLessThan(home.indexOf("そのほかのページ"));
   });
 
   it("無い作品・話は 404", async () => {

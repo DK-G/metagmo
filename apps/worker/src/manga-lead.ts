@@ -61,7 +61,7 @@ export function renderEpisodeLead(
         ? `<p class="manga-source">本家の感想の票は、公開から一週間後（${due}ごろ）に入ります。今の票はこのサイトで入った分だけです。</p>`
         : `<p class="manga-source">今の票は、このサイトで入った分だけです。</p>`
       : `${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
-<p class="manga-source">本家の感想を除いて見るには、視界の「BOT の票」を「除く」にします（<a href="?nobot=1">人の票だけで見る</a>）。</p>`;
+<p class="manga-source">本家の感想を除いて見るには、視界の「本家の感想」を「除く」にします（<a href="?nobot=1">人の票だけで見る</a>）。</p>`;
   return `<section class="manga-lead" aria-label="作品と出どころ">
 <p class="manga-links"><a href="${workPath(work.id)}">${escapeHtml(work.title)} の話の一覧</a><a href="${safeHref(episode.episode_url)}" rel="noopener" target="_blank">${escapeHtml(sourceName)}でこの話を読む</a></p>
 ${provenance}

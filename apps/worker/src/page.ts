@@ -54,7 +54,7 @@ import {
   sameAuthorWorks,
 } from "./related";
 import { MANGA_CSS, renderBuyLinks, renderEpisodeLead } from "./manga-lead";
-import { FIRST_VIEW_CSS, renderVoteSummary, renderZeroTags, splitByVotes, voteCountLabel } from "./first-view";
+import { FIRST_VIEW_CSS, OTHER_MAX_SIZE, OTHER_TAG, otherLast, renderVoteSummary, renderZeroTags, splitByVotes, voteCountLabel } from "./first-view";
 
 interface EntityRow {
   id: string;
@@ -99,6 +99,18 @@ async function visibleFacts(env: Env, entityId: string): Promise<FactRow[]> {
   return results;
 }
 
+/** 票が 1 つ以上あり、その全部が BOT の印（本家の感想）の票か。通報で隠れたタグの票は数えない。 */
+async function onlyBotVotes(env: Env, entityId: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS total, SUM(CASE WHEN votes.is_bot = 0 THEN 1 ELSE 0 END) AS human
+     FROM votes JOIN tags ON tags.id = votes.tag_id
+     WHERE tags.entity_id = ? AND ${notHidden("tag", "tags.id")}`,
+  )
+    .bind(entityId)
+    .first<{ total: number; human: number | null }>();
+  return (row?.total ?? 0) > 0 && (row?.human ?? 0) === 0;
+}
+
 // 出典は http(s) だけを入れる（validate.ts と同じ）。表に古い値があっても javascript: などをリンクにしない。
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? escapeHtml(url) : "#");
 
@@ -132,18 +144,22 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
       : `\n<div class="cloud-ghosts" aria-label="この視界では背景に沈んだタグ"><span class="cloud-ghosts-label">背景に沈んだタグ（他の視界に存在）</span><div class="cloud-ghost-words">\n${ghosts
           .map((t) => {
             const ghostSize = Math.max(14, Math.round(wordSize(t.up + t.down, maxAll) * 0.62));
-            return `<span class="cloud-word is-ghost" style="--sure: 0; view-transition-name: tag-${safeVtId(t.id)}; --size: ${ghostSize}px" title="この視界では条件外（全体: 👍${t.up} 👎${t.down}）">${escapeHtml(t.tag_text)}</span>`;
+            return `<span class="cloud-word is-ghost" style="--sure: 0; view-transition-name: tag-${safeVtId(t.id)}; --size: ${ghostSize}px" title="この視界では条件外（全体: 賛成 ${t.up}・反対 ${t.down}）">${escapeHtml(t.tag_text)}</span>`;
           })
           .join("\n")}\n</div></div>`;
 
   if (tags.length === 0) {
     return `<div class="empty-state">この視界に一致するタグはまだありません。</div>${ghostHtml}`;
   }
-  const max = Math.max(1, ...tags.map((t) => t.up + t.down));
-  const activeHtml = tags
+  // ⑦「その他」は最後に灰色で、大きさは OTHER_MAX_SIZE まで。ほかの語の大きさは「その他」を除いた最大で決める。
+  const others = tags.filter((t) => t.tag_text !== OTHER_TAG);
+  const max = Math.max(1, ...(others.length > 0 ? others : tags).map((t) => t.up + t.down));
+  const activeHtml = otherLast(tags)
     .map((t) => {
-      const cls = t.score < 0 ? "cloud-word negative" : "cloud-word";
-      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${wordSize(t.up + t.down, max)}px" title="👍${t.up} 👎${t.down} 合計${t.up + t.down}">${escapeHtml(t.tag_text)}<small>👍${t.up} 👎${t.down}</small></span>`;
+      const isOther = t.tag_text === OTHER_TAG;
+      const cls = isOther ? "cloud-word is-other" : t.score < 0 ? "cloud-word negative" : "cloud-word";
+      const size = isOther ? Math.min(OTHER_MAX_SIZE, wordSize(t.up + t.down, max)) : wordSize(t.up + t.down, max);
+      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${size}px" title="賛成 ${t.up}・反対 ${t.down}・合計 ${t.up + t.down}">${escapeHtml(t.tag_text)}<small>${t.up + t.down} 票${t.down > 0 ? `（反対 ${t.down}）` : ""}</small></span>`;
     })
     .join("\n");
   return `${activeHtml}${ghostHtml}`;
@@ -155,7 +171,7 @@ function renderTagList(tags: ViewTag[], voteButtons: ((tag: ViewTag) => string) 
     .map(
       (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>
 <p>${voteCountLabel(t)}</p></div>
-${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span>👍 ${t.up}</span><span>👎 ${t.down}</span></div>`}</article>`,
+${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span class="vote-up">賛成 ${t.up}</span><span class="vote-down">反対 ${t.down}</span></div>`}</article>`,
     )
     .join("\n");
 }
@@ -229,6 +245,8 @@ export interface PageExtra {
   summaryNote?: string;
   /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
   zeroTags?: (tags: ViewTag[]) => string;
+  /** 票が本家の感想（BOT の印の票）だけのページ。賛否の差が出ないので、レンズと詳しい図を畳む（2026-12-13 点検 ④）。 */
+  foldLenses?: boolean;
 }
 
 /**
@@ -278,8 +296,23 @@ ${analysisBlocks.join("\n")}
   const heroHeading = extra.heading
     ? `<div><a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1><p class="entity-meta">${escapeHtml(extra.heading.meta)}</p></div>`
     : `<div><h1>${title}</h1><p>${summary}</p></div>`;
+  // ④ 票が本家の感想だけなら、賛否のレンズと詳しい図を畳む。レンズを押して来た時（視界の値つき）は開いたまま。
+  const fold = extra.foldLenses === true && isDefault;
+  const lensControls = fold
+    ? `<details class="lens-fold"><summary>レンズで数え直す</summary>
+<p class="lens-fold-note">このページの票は、いまは本家の感想だけです。賛成・反対の差が出ないので、レンズと詳しい図は畳んでいます。人の票が入ると開いて出します。</p>
+${renderViewButtons(view, path)}
+</details>`
+    : renderViewButtons(view, path);
+  const deckAndDiff = `${analysisDeck}
+${renderViewDiff(diff, shouldStandardizeDiff(view))}`;
+  const analysisBlock = fold
+    ? `<details class="analysis-fold"><summary>詳しい図（輪郭・集まり方・勢い・揺れ）</summary>
+${deckAndDiff}
+</details>`
+    : deckAndDiff;
   // ③ 票のあるタグだけ行で出し、0 票のタグはボタン群にまとめる（視界で数えた票で分ける）。
-  const { voted, zero } = splitByVotes(tags);
+  const { voted, zero } = splitByVotes(otherLast(tags));
   const tagRows = extra.zeroTags ? `${renderTagList(voted, voteButtons)}${extra.zeroTags(zero)}` : renderTagList(tags, voteButtons);
   const wrappedFactForm =
     factForm === ""
@@ -322,7 +355,7 @@ ${wrappedFactForm}
 </aside>
 <section id="tag-experience" class="tag-experience kind-impression" aria-label="タグ視界">
 <div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
-${renderViewButtons(view, path)}
+${lensControls}
 <div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
 ${renderActiveLensBar(view, path, tags.length, totalTagCount)}
 <div class="cloud" aria-label="タグワードクラウド">
@@ -333,8 +366,7 @@ ${renderCloud(tags, allTags)}
 ${tags.length > 0 ? voteNote : ""}${tagRows}
 </div>
 ${tagForm}
-${analysisDeck}
-${renderViewDiff(diff, shouldStandardizeDiff(view))}
+${analysisBlock}
 </section>
 </section>
 ${extra.related ?? ""}${SITE_FOOTER}
@@ -389,11 +421,12 @@ export async function pageResponse(
   const now = new Date();
   const isDefault = isDefaultView(parsed.view);
   // 全体のタグは視界が未押しなら同じものなので、引き直さない。
-  const [facts, tags, allTags, voteTimes] = await Promise.all([
+  const [facts, tags, allTags, voteTimes, botOnly] = await Promise.all([
     visibleFacts(env, id),
     listTagsByView(env.DB, id, parsed.view, now),
     isDefault ? Promise.resolve(null) : listTagsByView(env.DB, id, DEFAULT_VIEW, now),
     listVoteTimes(env.DB, id),
+    onlyBotVotes(env, id),
   ]);
   const diff = allTags === null ? null : diffTagShares(allTags, tags, { standardize: shouldStandardizeDiff(parsed.view) });
   const manga = await mangaExtra(env, id);
@@ -428,7 +461,7 @@ export async function pageResponse(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
       voteButtons, voteHint(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
       momentumFor(voteTimes, tags, allTags, parsed.view, now),
-      { ...manga?.extra, related, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
+      { ...manga?.extra, related, foldLenses: botOnly, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
     status,
   );

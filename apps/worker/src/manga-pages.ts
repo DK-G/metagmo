@@ -16,7 +16,10 @@ import {
   type MangaEpisode,
   type MangaWork,
   type RecentEpisode,
+  episodeVotes,
+  type EpisodeVotes,
 } from "./manga";
+import { OTHER_TAG } from "./first-view";
 import { pageResponse } from "./page";
 import { RELATED_CSS, renderRelated, renderSameAuthor, sameAuthorWorks } from "./related";
 import { PAGE_CSS } from "./page-css";
@@ -98,14 +101,34 @@ const html = (body: string, status = 200) =>
 const methodNotAllowed = () => new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
 
 /** 新着の話の一覧（/manga とトップで使う）。 */
-export function renderRecentEpisodes(episodes: RecentEpisode[]): string {
+export function renderRecentEpisodes(episodes: RecentEpisode[], votes?: Map<string, EpisodeVotes>): string {
   if (episodes.length === 0) return `<div class="empty-state">話のページはまだありません。</div>`;
+  if (votes) return `<div class="episode-cards">${episodes.map((e) => renderEpisodeCard(e, votes.get(e.entity_id))).join("\n")}</div>`;
   return episodes
     .map(
       (e) => `<article class="fact-item"><h2><a href="${episodePath(e.work_id, e.source_episode_id)}">${escapeHtml(e.work_title)} ${escapeHtml(e.title)}</a></h2>
 <p>${jstDate(e.published_at)}公開</p></article>`,
     )
     .join("\n");
+}
+
+/** 「その他」を除いた上位 n 個のタグ。 */
+export function topTags(v: EpisodeVotes | undefined, n: number): EpisodeVotes["tags"] {
+  return (v?.tags ?? []).filter((t) => t.text !== OTHER_TAG).slice(0, n);
+}
+
+/** トップの話のカード: 作品名を 1 行、話名を大きく、上位の感想 2 つと票の総数（2026-12-13 点検 ⑥）。 */
+function renderEpisodeCard(e: RecentEpisode, v: EpisodeVotes | undefined): string {
+  const chips = topTags(v, 2)
+    .map((t) => `<li>${escapeHtml(t.text)} <b>${t.count}</b></li>`)
+    .join("");
+  const total = v && v.total > 0 ? `${v.total} 票` : "まだ票がありません";
+  return `<article class="episode-card"><a href="${episodePath(e.work_id, e.source_episode_id)}">
+<span class="episode-card-work">${escapeHtml(e.work_title)}</span>
+<strong class="episode-card-title">${escapeHtml(e.title)}</strong>
+${chips ? `<ul class="episode-card-tags" aria-label="多い感想">${chips}</ul>` : ""}
+<span class="episode-card-meta">${jstDate(e.published_at)} ・ ${total}</span>
+</a></article>`;
 }
 
 /** 作品の行。最新の話は新着の話（recent）から引く（新着に無い作品は最新を出さない）。 */
@@ -146,6 +169,7 @@ ${inner}
 export async function handleMangaIndex(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
   const [recent, works] = await Promise.all([listRecentEpisodes(env, RECENT_EPISODES), listWorks(env)]);
+  const votes = await episodeVotes(env, recent.map((e) => e.entity_id));
   return html(
     layout({
       title: "漫画 | メタグモ",
@@ -157,7 +181,7 @@ export async function handleMangaIndex(request: Request, env: Env): Promise<Resp
 <div class="section-title"><h2>作品</h2><p>${works.length} 作品。題を押すと話の一覧へ。</p></div>
 ${renderWorks(works, recent)}
 </div></section>
-${panel("新しい話", "公式の更新から毎日作っています。", renderRecentEpisodes(recent))}`,
+${panel("新しい話", "公式の更新から毎日作っています。", renderRecentEpisodes(recent, votes))}`,
     }),
   );
 }

@@ -310,7 +310,7 @@ ${renderWorks(works)}
 </div></section>
 <section class="prose-panel"><div class="facts-panel">
 <h2>画面で読んだ感想の傾向を入れる</h2>
-<p class="admin-meta">このサーバーは本家のコメント欄を読みません。運営の PC の収集の道具（collector）か人が画面で読み、タグごとの件数だけをここで入れます。入れた票は BOT の票として出どころ付きで載り、上の「本家の票を消す」で取得元ごと消せます。</p>
+<p class="admin-meta">このサーバーは本家のコメント欄を読みません。運営の PC の収集の道具（collector）か人が画面で読み、タグごとの件数だけをここで入れます。入れた票は本家の感想の票（BOT の印つき）として出どころ付きで載り、上の「本家の票を消す」で取得元ごと消せます。</p>
 ${renderManualForm(targets)}
 </div></section>
 </main>

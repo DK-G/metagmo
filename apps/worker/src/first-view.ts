@@ -3,12 +3,21 @@
 // ② 漫画の話のページは、作品名を小さいリンクにして、大見出しを話名だけにする（見出しの中身は page.ts の PageExtra.heading）。
 // ③ 票の欄は、票のあるタグだけを行で出し、0 票のタグは 1 行のボタン群にまとめる。表記は「17 票」。
 // 「その他」は数は残す（D-028）が、横棒では最後に灰色で出す。
+// ④（12-13 の 2 本目）: 票が本家の感想だけのページでは、レンズと詳しい図を <details> に畳む（page.ts の foldLenses）。
 
 import { escapeHtml } from "./escape";
 import type { ViewTag } from "./views";
 
 /** 「その他」のタグ（漫画の固定の語彙。manga.ts の TAG_VOCAB）。横棒では最後に回す。 */
 export const OTHER_TAG = "その他";
+
+/** 「その他」を最後へ回す（ほかの並びは変えない）。雲と票の行に使う（2026-12-13 点検 ⑦）。 */
+export function otherLast<T extends { tag_text: string }>(tags: T[]): T[] {
+  return [...tags.filter((t) => t.tag_text !== OTHER_TAG), ...tags.filter((t) => t.tag_text === OTHER_TAG)];
+}
+
+/** 雲の「その他」の語の大きさの上限（px）。数は残し、目立つ場所は譲る。 */
+export const OTHER_MAX_SIZE = 20;
 
 /** 横棒に出すタグの数（「その他」は別に最後へ 1 本）。 */
 export const SUMMARY_LIMIT = 4;
@@ -170,6 +179,17 @@ export const FIRST_VIEW_CSS = `
 .zero-reports summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .zero-reports ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .zero-reports li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.cloud-word.is-other { color: var(--muted); }
+.lens-fold, .analysis-fold { border-top: 1px solid var(--line); }
+.lens-fold > summary, .analysis-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lens-fold-note { margin: 0 22px 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 @media (max-width: 980px) {
   .vote-summary { width: 100%; }
 }

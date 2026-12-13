@@ -51,8 +51,8 @@ describe("viewQuery", () => {
 });
 
 describe("viewButtonLinks", () => {
-  it("試作と同じ 3 ボタンに、BOT の票のボタンを 4 つ目に並べる", () => {
-    expect(VIEW_BUTTONS.map((b) => b.label)).toEqual(["直近一週間", "合意", "論争", "BOT の票"]);
+  it("試作と同じ 3 ボタンに、本家の感想（BOT の印の票）のボタンを 4 つ目に並べる", () => {
+    expect(VIEW_BUTTONS.map((b) => b.label)).toEqual(["直近一週間", "合意", "論争", "本家の感想"]);
     expect(viewButtonLinks(DEFAULT_VIEW, PATH).map((b) => b.stateLabel)).toEqual(["全期間", "すべて", "すべて", "含める"]);
   });
 
