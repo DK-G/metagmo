@@ -11,9 +11,8 @@
 - 12-06 見た目の作り直し（Codex 1＋2 案）を `feat/design-refresh` に実装: 共通ナビ `src/site-shell.ts`（左の縦・狭い画面は上）、紙と墨・明朝、事実は墨・印象は朱（賛否の色は別）、トップと /manga に絵のヒーロー。本番公開（Worker 43a58529）。
 - 12-06 その正体: 54 人は Tencent Cloud 等の偽 iPhone、1 人は作者。人の閲覧は 0。
 - 12-07 偽物を外す `fix/view-filter-cloud` を main に統合・push・本番 deploy（Worker 3b5a56f5）。本番で偽 iPhone の閲覧が数えられないことを確認（page_views 151 のまま）。次: 12-14 に人の閲覧数を見る。
-- 12-07〜08 視界セグメントバー・光学ファインダー・ゴースト表示・トップ体験デモ＋UI点検修正＋左端アコーディオンナビ・全幅ワードクラウド化（`feat/lens-ui` 99d4a3a〜e72e75a）を main に統合・push・本番 deploy（Worker 86dbd421）。
-- 12-10 画面で読んだ感想の傾向を `/admin/manga` から手で入れる口を本番 deploy（main 17a3fca、Worker cfd416aa）。
-- 12-12 票の後の「X で共有」（Q-025・D-023）を本番 deploy（main 9c7c50b、Worker e656f4e3。`?voted=` つきの URL で表示を確認、実際の票では未確認）。
+- 12-07〜12 見た目の作り直し（`feat/lens-ui`）・`/admin/manga` の手入力（12-10）・票の後の「X で共有」（12-12）を本番 deploy。
+- **12-13 本家の感想を初めて本番へ**: main 7b96b40 を push、D1 に 0008・0009、Worker 657eca25。collector で本番 15 話のコメント 1,836 件（マガポケは 1 話いいね上位 200 件まで）を読み、Claude が 13 タグに全部分けて 1,836 票（D-028、選り分けない・残りは「その他」）。15 話とも noindex が外れサイトマップに載った。SQL は `D:/dev/agents/reports/metagmo-comment-import/`。毎晩の collector の登録（`register-task.ps1`）と分類の自動化（API キー無し）は未。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-12-12・コメントの収集と取り下げ `feat/comment-collector`）
