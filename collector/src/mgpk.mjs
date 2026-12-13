@@ -1,12 +1,16 @@
 // マガポケ（講談社）の読み方。話の一覧は公式の RSS から取り、コメントは話のページの画面から読む。
 // コメントはページの JS が署名つきの要求で読み込む。その署名は真似ない（12-05 の決定のまま）。
 // 普通にページを開けば画面に出るので、画面に出た文字だけを読む（2026-12-12 に確認。ログイン不要）。
+// コメント欄のタブは「いいね順」（既定）と「投稿順」。いいね順には、いいねが 0 件のコメントが出ない
+// （2026-12-13 に確認: 薫る花 第208話は投稿順 952 件 = いいね 1 以上 668 件＋0 件 284 件、いいね順は 668 件で止まる）。
+// なので投稿順のタブに切り替えてから読む。
 
 import { createHash } from "node:crypto";
 import { clickMore, textUntilStable } from "./reader.mjs";
 import { parseCount, relativeDate } from "./policy.mjs";
 
-const ITEM = "#comment li.p-episode-comment-tab-content__item";
+const ITEM = "#comment .p-episode-comment-tab-content.is-selected li.p-episode-comment-tab-content__item";
+const TAB = "#comment .p-episode-comment-tab__link";
 
 const unescapeXml = (s) =>
   s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
@@ -27,7 +31,7 @@ export const mgpk = {
   name: "マガポケ",
   termsUrl: "https://pocket.shonenmagazine.com/article/terms_of_service",
   termsMarker: "2025年5月25日（現規約）",
-  /** 画面のいいね順に出る分は全部読む（2026-12-13 Kira「全件読んで」。それまでは上位 200 件）。 */
+  /** 投稿順で全部読む（2026-12-13 Kira「全件読んで」。それまではいいね順の上位 200 件）。 */
   maxComments: 2000,
 
   async listEpisodes(_page, work, userAgent) {
@@ -40,7 +44,17 @@ export const mgpk = {
   async readComments(page, limits) {
     const countText = await textUntilStable(page, ".p-episode__header-comment", /\(\d/);
     await page.locator("#comment").scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
-    const r = await clickMore(page, { item: ITEM, more: page.locator("#comment .p-episode-comment-tab-content__more a"), limits });
+    const byPost = page.locator(TAB, { hasText: "投稿順" }).first();
+    if (!(await byPost.isVisible({ timeout: 8000 }).catch(() => false))) {
+      throw new Error("コメント欄に「投稿順」のタブが無い（画面の作りが変わった可能性。いいね順だけでは いいね 0 件のコメントを読めない）");
+    }
+    await byPost.click({ timeout: 5000 });
+    await page.waitForTimeout(limits.clickDelayMs);
+    const r = await clickMore(page, {
+      item: ITEM,
+      more: page.locator("#comment .p-episode-comment-tab-content.is-selected .p-episode-comment-tab-content__more a"),
+      limits,
+    });
     const raw = await page.evaluate((sel) =>
       [...document.querySelectorAll(sel)].map((li) => ({
         uid: li.querySelector(".p-episode-comment-user__id-txt")?.textContent ?? "",
