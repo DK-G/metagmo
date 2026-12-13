@@ -1,5 +1,7 @@
 // コメントの収集（Kira の PC で夜に回す。register-task.ps1）。
-// 使い方: node src/collect.mjs [--targets targets.json] [--source mgpk] [--max-pages N] [--dry-run]
+// 使い方: node src/collect.mjs [--targets targets.json] [--source mgpk] [--max-pages N] [--max-comments N] [--reread] [--dry-run]
+// --max-comments: 1 話で読む上限を取得元の既定（マガポケは 200）より優先する。--reread: 範囲内の話を、最近読んだ話も読み直す
+// （2026-12-13 Kira「全件読んで」。読む速さ・間隔の決まりは変えない）。
 //
 // 決まり（2026-12-11「合法かつ本家に怒られない形」・2026-12-12「技術的に読めるなら集め、取り下げの問い合わせに応じる」Kira）:
 // - ブラウザで話のページを開き、人と同じように「もっと見る」を押して読む。裏の API は直接呼ばない。
@@ -38,6 +40,8 @@ async function main() {
   if (arg("--max-pages")) limits.maxPagesPerRun = Number(arg("--max-pages"));
   const onlySource = arg("--source");
   const dryRun = process.argv.includes("--dry-run");
+  const reread = process.argv.includes("--reread");
+  const maxCommentsArg = arg("--max-comments") ? Number(arg("--max-comments")) : null;
   const backfillDays = targets.backfillDays ?? 400;
   const dir = dataDir();
   const db = openDb(dir);
@@ -93,11 +97,11 @@ async function main() {
       return meta;
     }
     const known = getEpisode(db, source.id, meta.episodeId);
-    const read = needsFetch(meta.publishedAt, known?.fetched_at, now);
+    const read = reread || needsFetch(meta.publishedAt, known?.fetched_at, now);
     let fetchedAt = null;
     let commentTotal = meta.commentTotal ?? null;
     if (read && !dryRun) {
-      const r = await source.readComments(page, { ...limits, maxComments: source.maxComments ?? limits.maxComments });
+      const r = await source.readComments(page, { ...limits, maxComments: maxCommentsArg ?? source.maxComments ?? limits.maxComments });
       commentTotal = r.commentTotal ?? commentTotal;
       // 件数の表示はあるのに 1 件も読めないのは、画面の作りが変わった合図。「読んだ」と記録しない。
       if (r.comments.length === 0 && commentTotal > 0) {
@@ -140,7 +144,7 @@ async function main() {
       if (!budgetLeft()) return;
       const now = Date.now();
       const known = getEpisode(db, source.id, e.episodeId)?.fetched_at;
-      if (!needsFetch(e.publishedAt, known, now)) continue;
+      if (!reread && !needsFetch(e.publishedAt, known, now)) continue;
       const kind = known ? "reread" : withinBackfill(e.publishedAt, now, FRESH_DAYS) ? "new" : "backfill";
       if (kind === phase) await visit(source, work, e.url, e);
     }
@@ -160,7 +164,7 @@ async function main() {
     } else if (phase === "reread") {
       for (const e of seriesEpisodes(db, source.id, work.seriesId)) {
         if (!budgetLeft()) return;
-        if (e.fetched_at && needsFetch(e.published_at, e.fetched_at, now)) await visit(source, work, e.url);
+        if (e.fetched_at && (reread || needsFetch(e.published_at, e.fetched_at, now))) await visit(source, work, e.url);
       }
     } else if (oldest && withinBackfill(oldest.published_at, now, backfillDays)) {
       // 一番古い話から前の話へ。ボタンでたどる取得元は、まずその話を開く。
