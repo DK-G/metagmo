@@ -120,11 +120,6 @@ export const FIRST_VIEW_CSS = `
   overflow-wrap: anywhere;
 }
 .entity-kicker:hover { color: var(--ink); }
-.entity-hero p.entity-meta {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 .vote-summary {
   width: min(360px, 100%);
   box-sizing: border-box;

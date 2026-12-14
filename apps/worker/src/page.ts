@@ -62,12 +62,16 @@ interface EntityRow {
   summary: string;
 }
 
-interface FactRow {
+export interface FactRow {
   id: string;
   content: string;
   source_url: string;
   source_type: string | null;
   created_at: string;
+  /** 畳んだ時に見える項目名。無ければ本文の頭から作る（factLabel）。 */
+  label?: string;
+  /** 表に無い、ページの情報から作ったファクト（漫画の話の題・作者など）。通報も日付も付けない。 */
+  derived?: boolean;
 }
 
 export { escapeHtml };
@@ -119,14 +123,30 @@ const formatDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? "" : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 };
 
-/** reportButton があれば出典の横に「通報」ボタン（Q-021）を置く。 */
+const FACT_LABEL_MAX = 20;
+
+/** 項目名の無いファクト（利用者が足した分）の項目名: 本文の最初の文を、長ければ 20 字で切る。 */
+export function factLabel(content: string): string {
+  const first = content.trim().split("。")[0] || content.trim();
+  const chars = Array.from(first);
+  return chars.length > FACT_LABEL_MAX ? `${chars.slice(0, FACT_LABEL_MAX).join("")}…` : first;
+}
+
+/**
+ * ファクトは項目名だけを並べ、押すと中身と出典が開く（2026-12-14 Kira「最初は項目だけ、クリックで詳細」）。
+ * JS を使わない <details>。reportButton があれば出典の横に「通報」ボタン（Q-021）を置く（derived には付けない）。
+ */
 function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string) | null = null): string {
   if (facts.length === 0) return `<div class="empty-state">ファクトはまだありません。</div>`;
   return facts
     .map((f) => {
-      const kind = f.source_type ? `${escapeHtml(f.source_type)} / ` : "";
-      return `<article class="fact-item"><p>${escapeHtml(f.content)}</p>
-<a href="${safeHref(f.source_url)}" target="_blank" rel="noreferrer nofollow">出典 / ${kind}${formatDate(f.created_at)}</a>${reportButton ? reportButton(f) : ""}</article>`;
+      const kind = f.source_type ? `${escapeHtml(f.source_type)}` : "";
+      const date = f.derived ? "" : formatDate(f.created_at);
+      const source = ["出典", kind, date].filter(Boolean).join(" / ");
+      const report = reportButton && !f.derived ? reportButton(f) : "";
+      return `<details class="fact-item"><summary><span class="fact-label">${escapeHtml(f.label ?? factLabel(f.content))}</span></summary>
+<div class="fact-body"><p>${escapeHtml(f.content)}</p>
+<p class="fact-source"><a href="${safeHref(f.source_url)}" target="_blank" rel="noreferrer nofollow">${source}</a>${report}</p></div></details>`;
     })
     .join("\n");
 }
@@ -239,8 +259,12 @@ export interface PageExtra {
   related?: string;
   /** ナビで今の場所として示す項目（漫画の話のページは "manga"）。 */
   nav?: NavKey;
-  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名、meta は作者・公開日の 1 行。 */
-  heading?: { kicker: string; kickerHref: string; title: string; meta: string };
+  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名。作者・公開日はファクトへ移した（2026-12-14）。 */
+  heading?: { kicker: string; kickerHref: string; title: string };
+  /** 表のファクトの前に置く、ページの情報から作ったファクト（漫画の話の題・作者・公開媒体・公開日）。 */
+  facts?: FactRow[];
+  /** 表のファクトのうち、facts と中身が重なるので出さない物。 */
+  hideFact?: (fact: FactRow) => boolean;
   /** 「この話の感想」の下に添える、数の出どころの 1 行（HTML）。 */
   summaryNote?: string;
   /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
@@ -294,7 +318,7 @@ ${analysisBlocks.join("\n")}
 </section>`;
   // ② 漫画の話のページは作品名を小さいリンクに、大見出しを話名だけに（2026-12-13 点検）。<title> と og は今のまま全部の名前。
   const heroHeading = extra.heading
-    ? `<div><a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1><p class="entity-meta">${escapeHtml(extra.heading.meta)}</p></div>`
+    ? `<div><a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1></div>`
     : `<div><h1>${title}</h1><p>${summary}</p></div>`;
   // ④ 票が本家の感想だけなら、賛否のレンズと詳しい図を畳む。レンズを押して来た時（視界の値つき）は開いたまま。
   const fold = extra.foldLenses === true && isDefault;
@@ -314,6 +338,7 @@ ${deckAndDiff}
   // ③ 票のあるタグだけ行で出し、0 票のタグはボタン群にまとめる（視界で数えた票で分ける）。
   const { voted, zero } = splitByVotes(otherLast(tags));
   const tagRows = extra.zeroTags ? `${renderTagList(voted, voteButtons)}${extra.zeroTags(zero)}` : renderTagList(tags, voteButtons);
+  const shownFacts = [...(extra.facts ?? []), ...(extra.hideFact ? facts.filter((f) => !extra.hideFact!(f)) : facts)];
   const wrappedFactForm =
     factForm === ""
       ? ""
@@ -348,8 +373,8 @@ ${renderVoteSummary(allTags ?? tags, extra.heading ? "この話の感想" : "こ
 ${extra.lead ?? ""}${statusNote}<section class="content-grid">
 <aside class="facts-panel kind-fact">
 <div class="section-title"><h2 class="kind-title"><span class="kind-badge">事実</span>ファクト</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
-<div class="facts-list">
-${renderFacts(facts, factReportButton)}
+<div class="facts-list is-fold">
+${renderFacts(shownFacts, factReportButton)}
 </div>
 ${wrappedFactForm}
 </aside>
@@ -482,6 +507,7 @@ async function mangaExtra(
       .bind(work.source_id)
       .first<{ name: string; comments_enabled: number }>(),
   ]);
+  const sourceName = source?.name ?? work.source_id;
   return {
     episode,
     work,
@@ -491,13 +517,30 @@ async function mangaExtra(
       lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
       css: MANGA_CSS,
       nav: "manga",
-      heading: {
-        kicker: work.title,
-        kickerHref: workPath(work.id),
-        title: episode.title,
-        meta: `${work.author ? `${work.author} ・ ` : ""}${source?.name ?? work.source_id}で${jstDate(episode.published_at)}に公開`,
-      },
+      heading: { kicker: work.title, kickerHref: workPath(work.id), title: episode.title },
+      facts: episodeFacts(work, episode, sourceName),
+      // 取り込みの時に入れた公式のファクト（「<媒体>で<日>に公開された。」）は、公開媒体・公開日と重なる。
+      hideFact: (f) => f.source_type === "公式" && f.source_url === episode.episode_url && f.content.endsWith("に公開された。"),
       summaryNote: imports.length > 0 ? `${escapeHtml(source?.name ?? work.source_id)}のコメントから数えた票を含みます。` : "",
     },
   };
+}
+
+/** 漫画の話のファクト: 話の題・作者・公開媒体・公開日（2026-12-14 Kira「ファクトにまとめたい」）。出典は公式の話のページ。 */
+export function episodeFacts(work: MangaWork, episode: MangaEpisode, sourceName: string): FactRow[] {
+  const fact = (key: string, label: string, content: string): FactRow => ({
+    id: `derived-${key}`,
+    label,
+    content,
+    source_url: episode.episode_url,
+    source_type: sourceName,
+    created_at: episode.published_at,
+    derived: true,
+  });
+  return [
+    fact("title", "話の題", `${work.title} ${episode.title}`),
+    ...(work.author ? [fact("author", "作者", work.author)] : []),
+    fact("source", "公開媒体", sourceName),
+    fact("date", "公開日", jstDate(episode.published_at)),
+  ];
 }

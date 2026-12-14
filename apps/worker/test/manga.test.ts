@@ -165,7 +165,15 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain("<h1>【第1話】はじまり</h1>");
     expect(body).toMatch(new RegExp(`<a class="entity-kicker" href="/manga/${work}">作品\\d+</a>`));
     expect(body).toMatch(/<title>作品\d+ 【第1話】はじまり \| メタグモ<\/title>/);
-    expect(body).toContain("作者さん ・ マガポケで2026年12月3日に公開");
+    // 2026-12-14: 話の題・作者・公開媒体・公開日はファクトへ。見出しの下の 1 行は無くし、取り込みの公式のファクトは重なるので出さない。
+    expect(body).not.toContain("作者さん ・ マガポケ");
+    const labels = [...body.matchAll(/<span class="fact-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(labels).toEqual(["話の題", "作者", "公開媒体", "公開日"]);
+    expect(body).toMatch(/<p>作品\d+ 【第1話】はじまり<\/p>/);
+    expect(body).toContain("<p>作者さん</p>");
+    expect(body).toContain("<p>マガポケ</p>");
+    expect(body).toContain("<p>2026年12月3日</p>");
+    expect(body).not.toContain("に公開された。");
     // ① 票が 0 の話は最初の 1 票へ案内し、③ 0 票のタグは行でなくボタン群に入る。
     expect(body).toContain("まだ票がありません。");
     expect(body).not.toContain('<article class="tag-row">');

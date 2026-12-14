@@ -696,6 +696,80 @@ a {
   text-decoration: underline;
 }
 
+/* ファクトは項目名だけを並べ、押すと中身が開く（2026-12-14）。一覧は 1 列に積む。 */
+.facts-list.is-fold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+details.fact-item {
+  padding: 0;
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+details.fact-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+
+details.fact-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.fact-item > summary::after {
+  content: "＋";
+  flex: none;
+  color: var(--muted);
+  font-weight: 900;
+  transition: transform 0.15s ease;
+}
+
+details.fact-item > summary:hover {
+  background: var(--line);
+}
+
+details.fact-item > summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+details.fact-item[open] {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+details.fact-item[open] > summary::after {
+  content: "−";
+}
+
+.fact-label {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.fact-body {
+  padding: 0 16px 14px;
+}
+
+.fact-body > p:first-child {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fact-body .fact-source {
+  margin: 0;
+}
+
 .fact-form,
 .tag-form {
   display: grid;

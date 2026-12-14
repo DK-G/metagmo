@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { WRITE_HEADERS } from "./write-headers";
-import { certainty, diffSize, escapeHtml, wordSize } from "../src/page";
+import { certainty, diffSize, escapeHtml, factLabel, wordSize } from "../src/page";
 
 const BASE = "https://example.com";
 
@@ -78,6 +78,15 @@ describe("ページ表示（/p/:id）", () => {
     expect(html).toContain("承認済みのファクト");
     expect(html).not.toContain("却下されたファクト");
     expect(html.match(/class="fact-item"/g)).toHaveLength(2);
+  });
+
+  it("ファクトは項目名だけを見せ、押すと中身と出典が開く（2026-12-14）", async () => {
+    const id = await newEntity("畳む", "ファクトを畳む");
+    await newFact(id, "2025 年度に指針が改訂された。翌年から適用。");
+    const html = await (await get(`/p/${id}`)).text();
+    expect(html).toContain('<details class="fact-item"><summary><span class="fact-label">2025 年度に指針が改訂された</span></summary>');
+    expect(html).not.toMatch(/<details class="fact-item" open/);
+    expect(html).toMatch(/<div class="fact-body"><p>2025 年度に指針が改訂された。翌年から適用。<\/p>/);
   });
 
   it("ワードクラウドの語の大きさは総票数、濃さは偏りの確かさで決まり、反対寄りは別の色（D-012）", async () => {
@@ -322,5 +331,13 @@ describe("diffSize", () => {
     expect(diffSize(-0.25, 0.25)).toBe(56);
     expect(diffSize(0.125, 0.25)).toBe(37);
     expect(diffSize(0, 0)).toBe(18);
+  });
+});
+
+describe("factLabel（畳んだファクトの項目名）", () => {
+  it("最初の文を取り、20 字を超えたら切って … を付ける", () => {
+    expect(factLabel("短い。続き")).toBe("短い");
+    expect(factLabel("あいうえおかきくけこさしすせそたちつてとなにぬ")).toBe("あいうえおかきくけこさしすせそたちつてと…");
+    expect(factLabel("句点なし")).toBe("句点なし");
   });
 });
