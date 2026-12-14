@@ -53,8 +53,8 @@ import {
   renderSameAuthor,
   sameAuthorWorks,
 } from "./related";
-import { MANGA_CSS, renderBuyLinks, renderEpisodeLead } from "./manga-lead";
-import { FIRST_VIEW_CSS, OTHER_MAX_SIZE, OTHER_TAG, otherLast, renderVoteSummary, renderZeroTags, splitByVotes, voteCountLabel } from "./first-view";
+import { renderBuySide, renderImportNote } from "./manga-lead";
+import { FIRST_VIEW_CSS, LAYOUT_CSS, OTHER_MAX_SIZE, OTHER_TAG, otherLast, renderZeroTags, splitByVotes, voteCountLabel } from "./first-view";
 
 interface EntityRow {
   id: string;
@@ -101,18 +101,6 @@ async function visibleFacts(env: Env, entityId: string): Promise<FactRow[]> {
     .bind(entityId)
     .all<FactRow>();
   return results;
-}
-
-/** 票が 1 つ以上あり、その全部が BOT の印（本家の感想）の票か。通報で隠れたタグの票は数えない。 */
-async function onlyBotVotes(env: Env, entityId: string): Promise<boolean> {
-  const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS total, SUM(CASE WHEN votes.is_bot = 0 THEN 1 ELSE 0 END) AS human
-     FROM votes JOIN tags ON tags.id = votes.tag_id
-     WHERE tags.entity_id = ? AND ${notHidden("tag", "tags.id")}`,
-  )
-    .bind(entityId)
-    .first<{ total: number; human: number | null }>();
-  return (row?.total ?? 0) > 0 && (row?.human ?? 0) === 0;
 }
 
 // 出典は http(s) だけを入れる（validate.ts と同じ）。表に古い値があっても javascript: などをリンクにしない。
@@ -192,8 +180,7 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
 function renderTagList(tags: ViewTag[], voteButtons: ((tag: ViewTag) => string) | null = null): string {
   return tags
     .map(
-      (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>
-<p>${voteCountLabel(t)}</p></div>
+      (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>${t.down > 0 ? `<p>${voteCountLabel(t)}</p>` : ""}</div>
 ${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span class="vote-up">賛成 ${t.up}</span><span class="vote-down">反対 ${t.down}</span></div>`}</article>`,
     )
     .join("\n");
@@ -255,30 +242,30 @@ ${body}
 export interface PageExtra {
   /** 検索に載せない（本家の感想の票が入るまでの話のページ）。 */
   noindex?: boolean;
-  /** 見出しの下、ファクトとタグの上に置く HTML。 */
-  lead?: string;
   css?: string;
-  /** ファクトとタグの下に置く、ほかのページへのおすすめ（Q-024。src/related.ts）。 */
+  /** ファクトの下に置く物（漫画の話のページは単行本の PR の帯）。PC では左の列。 */
+  side?: string;
+  /** 感想とファクトの下に置く、ほかのページへのおすすめ（Q-024。src/related.ts）。 */
   related?: string;
   /** ナビで今の場所として示す項目（漫画の話のページは "manga"）。 */
   nav?: NavKey;
-  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名。作者・公開日はファクトへ移した（2026-12-14）。 */
-  heading?: { kicker: string; kickerHref: string; title: string };
+  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名、links は話名の下のリンク。 */
+  heading?: { kicker: string; kickerHref: string; title: string; links?: { href: string; label: string; external?: boolean }[] };
   /** 表のファクトの前に置く、ページの情報から作ったファクト（漫画の話の題・作者・公開媒体・公開日）。 */
   facts?: FactRow[];
   /** 表のファクトのうち、facts と中身が重なるので出さない物。 */
   hideFact?: (fact: FactRow) => boolean;
-  /** 「この話の感想」の下に添える、数の出どころの 1 行（HTML）。 */
-  summaryNote?: string;
+  /** 「感想」の見出しの横、票の数に添える一言（HTML・呼ぶ側でエスケープ済み。漫画の話は manga-lead.ts の renderImportNote）。 */
+  countNote?: string;
   /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
   zeroTags?: (tags: ViewTag[]) => string;
-  /** 票が本家の感想（BOT の印の票）だけのページ。賛否の差が出ないので、レンズと詳しい図を畳む（2026-12-13 点検 ④）。 */
-  foldLenses?: boolean;
 }
 
 /**
  * pageUrl は canonical に使う（視界の値を付けない）。path は視界ボタンのリンク先。
  * allTags は視界ボタンが押されている時の全体のタグ（輪郭を薄く重ねる用）。未押しなら null で、tags が全体。
+ * 組み（2026-12-14 ミニマル案）: PC は左に題・ファクト・PR、右に感想。スマホは 題 → 感想 → ファクト → PR の 1 列。
+ * 説明文は置かず、箱でなく見出しの下の線で区切る。レンズと詳しい図は、レンズを押していない時は畳む。
  */
 export function renderEntityPage(
   entity: EntityRow,
@@ -314,30 +301,32 @@ export function renderEntityPage(
     analysisBlocks.length === 0
       ? ""
       : `<section class="analysis-deck" aria-label="この視界のデータ内訳">
-<div class="analysis-deck-head"><h2>この視界のデータ内訳</h2><p>票の偏り・広がり・勢い・ばらつきを図で見られます。</p></div>
 <div class="analysis-grid">
 ${analysisBlocks.join("\n")}
 </div>
 </section>`;
   // ② 漫画の話のページは作品名を小さいリンクに、大見出しを話名だけに（2026-12-13 点検）。<title> と og は今のまま全部の名前。
-  const heroHeading = extra.heading
-    ? `<div><a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1></div>`
-    : `<div><h1>${title}</h1><p>${summary}</p></div>`;
-  // ④ 票が本家の感想だけなら、賛否のレンズと詳しい図を畳む。レンズを押して来た時（視界の値つき）は開いたまま。
-  const fold = extra.foldLenses === true && isDefault;
-  const lensControls = fold
-    ? `<details class="lens-fold"><summary>レンズで数え直す</summary>
-<p class="lens-fold-note">このページの票は、いまは本家の感想だけです。賛成・反対の差が出ないので、レンズと詳しい図は畳んでいます。人の票が入ると開いて出します。</p>
+  const links = (extra.heading?.links ?? [])
+    .map((l) => `<a href="${escapeHtml(l.href)}"${l.external ? ' rel="noopener" target="_blank"' : ""}>${escapeHtml(l.label)}</a>`)
+    .join("");
+  const heading = extra.heading
+    ? `<a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1>${links ? `<p class="entity-links">${links}</p>` : ""}`
+    : `<h1>${title}</h1><p class="entity-summary">${summary}</p>`;
+  // レンズと詳しい図は、レンズを押していない時は畳む。押して来た時（視界の値つき）は開いたまま。
+  const openAttr = isDefault ? "" : " open";
+  const lensControls = `<details class="lens-fold"${openAttr}><summary>レンズ</summary>
 ${renderViewButtons(view, path)}
-</details>`
-    : renderViewButtons(view, path);
-  const deckAndDiff = `${analysisDeck}
-${renderViewDiff(diff, shouldStandardizeDiff(view))}`;
-  const analysisBlock = fold
-    ? `<details class="analysis-fold"><summary>詳しい図（輪郭・集まり方・勢い・揺れ）</summary>
-${deckAndDiff}
-</details>`
-    : deckAndDiff;
+</details>`;
+  const analysisBlock = `<details class="analysis-fold"${openAttr}><summary>詳しい図</summary>
+<p class="cloud-legend">雲の語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p>
+${analysisDeck}
+${renderViewDiff(diff, shouldStandardizeDiff(view))}
+</details>`;
+  const totalVotes = (allTags ?? tags).reduce((sum, t) => sum + t.up + t.down, 0);
+  const countLine =
+    totalVotes === 0
+      ? "まだ票がありません"
+      : `${totalVotes.toLocaleString("en-US")} 票${extra.countNote ? `・${extra.countNote}` : ""}`;
   // ③ 票のあるタグだけ行で出し、0 票のタグはボタン群にまとめる（視界で数えた票で分ける）。
   const { voted, zero } = splitByVotes(otherLast(tags));
   const tagRows = extra.zeroTags ? `${renderTagList(voted, voteButtons)}${extra.zeroTags(zero)}` : renderTagList(tags, voteButtons);
@@ -346,8 +335,15 @@ ${deckAndDiff}
     factForm === ""
       ? ""
       : `<details class="fact-form-wrap"${factForm.includes('class="form-error"') ? " open" : ""}>
-<summary>＋ ファクトを追加する</summary>
+<summary>＋ ファクトを追加</summary>
 ${factForm}
+</details>`;
+  const wrappedTagForm =
+    tagForm === ""
+      ? ""
+      : `<details class="tag-form-wrap"${tagForm.includes('class="form-error"') ? " open" : ""}>
+<summary>＋ タグを足す</summary>
+${tagForm}
 </details>`;
   return `<!doctype html>
 <html lang="ja">
@@ -364,28 +360,30 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}</style>
+<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
 ${siteHeader(extra.nav ?? null)}
-<section class="entity-hero" id="top">
-${heroHeading}
-${renderVoteSummary(allTags ?? tags, extra.heading ? "この話の感想" : "このページの感想", extra.summaryNote ?? "")}
-</section>
-${extra.lead ?? ""}${statusNote}<section class="content-grid">
-<aside class="facts-panel kind-fact">
-<div class="section-title"><h2 class="kind-title"><span class="kind-badge">事実</span>ファクト</h2><p>先に事実を置き、印象はタグで分けます。</p></div>
+${statusNote ? `<div class="entity-notes">${statusNote}</div>` : ""}<div class="entity-layout" id="top">
+<div class="entity-side">
+<header class="entity-head">
+${heading}
+</header>
+<section class="facts-panel kind-fact" aria-label="ファクト">
+<div class="panel-head"><h2>ファクト</h2></div>
 <div class="facts-list is-fold">
 ${renderFacts(shownFacts, factReportButton)}
 </div>
 ${wrappedFactForm}
-</aside>
-<section id="tag-experience" class="tag-experience kind-impression" aria-label="タグ視界">
-<div class="toolbar"><div><h2 class="kind-title kind-impression"><span class="kind-badge">印象</span>タグの雲</h2><p>レンズを切り替えると、同じタグ群の見え方が変わります。語の大きさは票の総数（賛成 + 反対）、色は賛成寄りか反対寄りか、色の濃さは偏りの確かさです。票が割れているタグは大きく灰色に出ます。</p></div></div>
+</section>
+${extra.side ?? ""}
+</div>
+<section id="tag-experience" class="tag-experience kind-impression" aria-label="感想">
+<div class="panel-head"><h2>感想</h2><div class="panel-count">${countLine}</div></div>
 ${lensControls}
 <div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
-${renderActiveLensBar(view, path, tags.length, totalTagCount)}
+${isDefault ? "" : renderActiveLensBar(view, path, tags.length, totalTagCount)}
 <div class="cloud" aria-label="タグワードクラウド">
 ${renderCloud(tags, allTags)}
 </div>
@@ -393,10 +391,10 @@ ${renderCloud(tags, allTags)}
 <div class="tag-list">
 ${voteNote}${tagRows}
 </div>
-${tagForm}
+${wrappedTagForm}
 ${analysisBlock}
 </section>
-</section>
+</div>
 ${extra.related ?? ""}${SITE_FOOTER}
 </main>
 </body>
@@ -449,12 +447,11 @@ export async function pageResponse(
   const now = new Date();
   const isDefault = isDefaultView(parsed.view);
   // 全体のタグは視界が未押しなら同じものなので、引き直さない。
-  const [facts, tags, allTags, voteTimes, botOnly] = await Promise.all([
+  const [facts, tags, allTags, voteTimes] = await Promise.all([
     visibleFacts(env, id),
     listTagsByView(env.DB, id, parsed.view, now),
     isDefault ? Promise.resolve(null) : listTagsByView(env.DB, id, DEFAULT_VIEW, now),
     listVoteTimes(env.DB, id),
-    onlyBotVotes(env, id),
   ]);
   const diff = allTags === null ? null : diffTagShares(allTags, tags, { standardize: shouldStandardizeDiff(parsed.view) });
   const manga = await mangaExtra(env, id);
@@ -489,13 +486,13 @@ export async function pageResponse(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
       voteButtons, renderVoteCheck(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
       momentumFor(voteTimes, tags, allTags, parsed.view, now),
-      { ...manga?.extra, related, foldLenses: botOnly, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
+      { ...manga?.extra, related, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
     status,
   );
 }
 
-/** 漫画の話のページなら、正の URL と上の帯。本家の感想の票が入るまでは検索に載せない。 */
+/** 漫画の話のページなら、正の URL と見出し・ファクト・PR。本家の感想の票が入るまでは検索に載せない。 */
 async function mangaExtra(
   env: Env,
   entityId: string,
@@ -517,14 +514,21 @@ async function mangaExtra(
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
       noindex: imports.length === 0,
-      lead: renderEpisodeLead(work, episode, imports, source?.name ?? work.source_id, source?.comments_enabled === 1) + renderBuyLinks(work.title, env),
-      css: MANGA_CSS,
+      side: renderBuySide(work.title, env),
       nav: "manga",
-      heading: { kicker: work.title, kickerHref: workPath(work.id), title: episode.title },
+      heading: {
+        kicker: work.title,
+        kickerHref: workPath(work.id),
+        title: episode.title,
+        links: [
+          { href: episode.episode_url, label: `${sourceName}で読む ↗`, external: true },
+          { href: workPath(work.id), label: "話の一覧" },
+        ],
+      },
       facts: episodeFacts(work, episode, sourceName),
       // 取り込みの時に入れた公式のファクト（「<媒体>で<日>に公開された。」）は、公開媒体・公開日と重なる。
       hideFact: (f) => f.source_type === "公式" && f.source_url === episode.episode_url && f.content.endsWith("に公開された。"),
-      summaryNote: imports.length > 0 ? `${escapeHtml(source?.name ?? work.source_id)}のコメントから数えた票を含みます。` : "",
+      countNote: renderImportNote(episode, imports, sourceName),
     },
   };
 }

@@ -61,7 +61,7 @@ export function renderVoteButtons(
   const action = esc(`/p/${encodeURIComponent(entityId)}/tags/${encodeURIComponent(tag.id)}/vote${query}`);
   const name = esc(tag.tag_text);
   const button = (type: "up" | "down", label: string, count: number) =>
-    `<button type="submit" form="tag-form" formaction="${action}" formnovalidate name="vote_type" value="${type}" aria-label="「${name}」に${label}（いま ${count} 票）" class="vote-${type}">${label} ${count}</button>`;
+    `<button type="submit" form="tag-form" formaction="${action}" formnovalidate name="vote_type" value="${type}" aria-label="「${name}」に${label}（いま ${count} 票）" class="vote-${type}${count === 0 ? " is-zero" : ""}">${label} ${count}</button>`;
   return `<div class="vote-buttons">${button("up", "賛成", tag.up)}${button("down", "反対", tag.down)}</div>`;
 }
 

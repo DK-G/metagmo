@@ -102,7 +102,8 @@ describe("ページ表示（/p/:id）", () => {
     expect(html).toMatch(/class="cloud-word" style="--sure: 0;[^>]*>割れている/);
     expect(html).toMatch(/class="cloud-word" style="--sure: 0.67;[^>]*>賛成寄り/);
     expect(html).toMatch(/class="cloud-word negative" style="--sure: 0.47;[^>]*>反対寄り/);
-    expect(html).toContain("語の大きさは票の総数（賛成 + 反対）");
+    // 読み方の説明は「詳しい図」の中に畳む（2026-12-14 ミニマル案）。
+    expect(html).toMatch(/<details class="analysis-fold"><summary>詳しい図<\/summary>\n<p class="cloud-legend">雲の語の大きさは票の総数（賛成 \+ 反対）/);
   });
 
   it("入力の文字は HTML として解釈させない", async () => {

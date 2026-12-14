@@ -155,11 +155,10 @@ describe("話のページ・作品のページ・/manga", () => {
     const body = await res.text();
     expect(body).toContain(`<link rel="canonical" href="${BASE}/manga/${work}/910001">`);
     expect(body).toContain('<meta name="robots" content="noindex">');
-    // 取得元の感想の取り込みを止めている間は、一週間後の約束を出さない。
+    // 2026-12-14 ミニマル案: 票の出どころの説明は、本家の感想の票が入るまで出さない（一週間後の約束も出さない）。
     expect(body).not.toContain("一週間後");
-    expect(body).toContain("今の票は、このサイトで入った分だけです。");
-    expect(body).toContain(`href="/manga/${work}"`);
-    expect(body).toContain("マガポケでこの話を読む");
+    expect(body).not.toContain("このサイトで入った分");
+    expect(body).toMatch(new RegExp(`<p class="entity-links"><a href="https://[^"]+" rel="noopener" target="_blank">マガポケで読む ↗</a><a href="/manga/${work}">話の一覧</a></p>`));
     expect(body).toContain("神回");
     // 2026-12-13 点検 ②: 大見出しは話名だけ、作品名は上の小さいリンク。<title> は全部の名前のまま。
     expect(body).toContain("<h1>【第1話】はじまり</h1>");
@@ -184,20 +183,21 @@ describe("話のページ・作品のページ・/manga", () => {
       .run();
     const body = await (await SELF.fetch(`${BASE}/manga/${work}/910001`)).text();
     expect(body).toContain('<span class="fact-label">本家のコメントの件数</span>');
-    // ① 票が 0 の話は最初の 1 票へ案内し、③ 0 票のタグは行でなくボタン群に入る。
-    expect(body).toContain("まだ票がありません。");
+    // 票が 0 の話は感想の見出しの横にそう出し、③ 0 票のタグは行でなくボタン群に入る。
+    expect(body).toContain('<div class="panel-count">まだ票がありません</div>');
     expect(body).not.toContain('<article class="tag-row">');
     expect(body).toContain('aria-label="票のないタグ"');
   });
 
-  it("感想の取り込みが動いている取得元なら、一週間後に入ることを出す", async () => {
+  it("感想の取り込みが動いている取得元でも、一週間後の約束は出さない（2026-12-14 ミニマル案）", async () => {
     const ids = await setup({ comments: true });
     const { fn } = fakeFetch({
       [`https://feed.example/${ids.work}.xml`]: feed(item("910002", "【第2話】つづき", "Thu, 03 Dec 2026 00:00:00 +0900")),
     });
     await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
     const body = await (await SELF.fetch(`${BASE}/manga/${ids.work}/910002`)).text();
-    expect(body).toContain("本家の感想の票は、公開から一週間後（2026年12月10日ごろ）に入ります。");
+    expect(body).not.toContain("一週間後");
+    expect(body).toContain('<div class="panel-count">まだ票がありません</div>');
   });
 
   it("/p/:id は /manga/<作品>/<話> へ 301 で移り、視界の値を持っていく", async () => {
@@ -294,11 +294,11 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     const body = await (await SELF.fetch(`${BASE}/manga/${work}/920001`)).text();
     expect(body).not.toContain('<meta name="robots" content="noindex">');
     expect(body).toContain("いいねの多いコメント上位 5 件（その時点で 約 890 件）");
-    expect(body).toContain("4 票");
+    expect(body).toContain("4 票として入れました");
     expect(body).toContain("元のコメント欄");
-    // 2026-12-13: 長い説明は畳み、見えるのは 1 行の要約だけ。
-    expect(body).toMatch(/<details class="manga-about"><summary>[^<]*のコメントを抽出して丸め、タグにした票を含みます。<span>詳細<\/span><\/summary>/);
-    expect(body.indexOf("元のコメント欄")).toBeGreaterThan(body.indexOf('<details class="manga-about">'));
+    // 2026-12-14 ミニマル案: 感想の見出しの横に「N 票・<取得元>のコメントを含む」。取り込みの中身はそこに畳む。
+    expect(body).toContain('<div class="panel-count">4 票・<details class="count-about"><summary>マガポケのコメントを含む</summary>');
+    expect(body.indexOf("元のコメント欄")).toBeGreaterThan(body.indexOf('<details class="count-about">'));
     expect(body).not.toContain("本家の感想を除いて見るには");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
     expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/920001</loc>`);

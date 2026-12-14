@@ -36,22 +36,27 @@ async function episode(title: string, published: string, tags: [string, number, 
   return { work, entity, path: `/manga/${work}/${900 + seq}` };
 }
 
-describe("④ 本家の感想だけのページ", () => {
-  it("票が本家の感想（BOT の印）だけなら、レンズと詳しい図を畳む", async () => {
-    const ep = await episode("【第1話】畳む", "2026-12-10T00:00:00Z", [["笑える", 3, 1], ["不穏", 1, 1]]);
-    const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
-    expect(html).toContain('<details class="lens-fold"><summary>レンズで数え直す</summary>');
-    expect(html).toContain('<details class="analysis-fold">');
-    // レンズを押して来た時（視界の値つき）は開いたまま。
-    const lensed = await (await SELF.fetch(`${BASE}${ep.path}?nobot=1`)).text();
-    expect(lensed).not.toContain('class="lens-fold"');
+describe("④ レンズと詳しい図は畳む（2026-12-14 ミニマル案で全部のページに広げた）", () => {
+  it("レンズを押していない時は、票の種類にかかわらずレンズと詳しい図を畳み、説明の文は置かない", async () => {
+    for (const [title, rows] of [
+      ["【第1話】本家だけ", [["笑える", 3, 1], ["不穏", 1, 1]]],
+      ["【第2話】人の票も", [["笑える", 3, 1], ["不穏", 1, 0]]],
+    ] as const) {
+      const ep = await episode(title, "2026-12-10T00:00:00Z", rows.map((r) => [...r]) as [string, number, 0 | 1][]);
+      const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
+      expect(html, title).toContain('<details class="lens-fold"><summary>レンズ</summary>');
+      expect(html, title).toContain('<details class="analysis-fold"><summary>詳しい図</summary>');
+      expect(html, title).not.toContain('class="lens-fold-note"');
+      expect(html, title).not.toContain('class="lens-hint"');
+    }
   });
 
-  it("人の票が 1 票でもあれば畳まない", async () => {
+  it("レンズを押して来た時（視界の値つき）は開いたまま", async () => {
     const ep = await episode("【第2話】開く", "2026-12-10T00:00:00Z", [["笑える", 3, 1], ["不穏", 1, 0]]);
-    const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
-    expect(html).not.toContain('class="lens-fold"');
-    expect(html).not.toContain('class="analysis-fold"');
+    const lensed = await (await SELF.fetch(`${BASE}${ep.path}?nobot=1`)).text();
+    expect(lensed).toContain('<details class="lens-fold" open><summary>レンズ</summary>');
+    expect(lensed).toContain('<details class="analysis-fold" open><summary>詳しい図</summary>');
+    expect(lensed).toContain('data-lens-state="active"');
   });
 
   it("票の数は絵文字でなく「賛成 N」「反対 N」の文字で、賛成は緑・反対は赤の印を付ける", async () => {
@@ -60,7 +65,7 @@ describe("④ 本家の感想だけのページ", () => {
     expect(html).not.toContain("👍");
     expect(html).not.toContain("👎");
     expect(html).toMatch(/class="vote-up">賛成 2<\/button>/);
-    expect(html).toMatch(/class="vote-down">反対 0<\/button>/);
+    expect(html).toMatch(/class="vote-down is-zero">反対 0<\/button>/);
   });
 });
 

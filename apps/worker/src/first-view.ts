@@ -1,9 +1,7 @@
-// ページの一画面目（2026-12-13 デザイン点検の ①〜③）。
-// ① 題のすぐ下に「この話の感想」（票の多い順の横棒）を出し、票の欄へ飛べるようにする。
-// ② 漫画の話のページは、作品名を小さいリンクにして、大見出しを話名だけにする（見出しの中身は page.ts の PageExtra.heading）。
-// ③ 票の欄は、票のあるタグだけを行で出し、0 票のタグは 1 行のボタン群にまとめる。表記は「17 票」。
-// 「その他」は数は残す（D-028）が、横棒では最後に灰色で出す。
-// ④（12-13 の 2 本目）: 票が本家の感想だけのページでは、レンズと詳しい図を <details> に畳む（page.ts の foldLenses）。
+// ページの票の欄の部品と組み（2026-12-13 デザイン点検、2026-12-14 ミニマル案）。
+// ③ 票の欄は、票のあるタグだけを行で出し、0 票のタグは 1 行のボタン群にまとめる。
+// 「その他」は数は残す（D-028）が、雲と行では最後に灰色で出す。
+// 12-14: 題の横の「この話の感想」の横棒は、感想の欄を右の列の一番上に置いたので外した。
 
 import { escapeHtml } from "./escape";
 import type { ViewTag } from "./views";
@@ -19,57 +17,12 @@ export function otherLast<T extends { tag_text: string }>(tags: T[]): T[] {
 /** 雲の「その他」の語の大きさの上限（px）。数は残し、目立つ場所は譲る。 */
 export const OTHER_MAX_SIZE = 20;
 
-/** 横棒に出すタグの数（「その他」は別に最後へ 1 本）。 */
-export const SUMMARY_LIMIT = 4;
-
 const total = (t: Pick<ViewTag, "up" | "down">) => t.up + t.down;
 
-/** タグの行の票数の表記。反対が 1 票でもあれば内訳を添える。 */
+/** タグの行の票数の表記（行に出すのは反対が 1 票でもある時だけ。page.ts の renderTagList）。 */
 export function voteCountLabel(t: Pick<ViewTag, "up" | "down">): string {
   const n = total(t);
   return t.down > 0 ? `${n} 票（賛成 ${t.up}・反対 ${t.down}）` : `${n} 票`;
-}
-
-/** 票の多い順。「その他」は数にかかわらず最後。同数は元の並び（作られた順）のまま。 */
-export function summaryOrder(tags: ViewTag[]): ViewTag[] {
-  const voted = tags.filter((t) => total(t) > 0);
-  const main = voted.filter((t) => t.tag_text !== OTHER_TAG).sort((a, b) => total(b) - total(a));
-  const other = voted.filter((t) => t.tag_text === OTHER_TAG);
-  return [...main.slice(0, SUMMARY_LIMIT), ...other];
-}
-
-/**
- * 「この話の感想」の 1 枚。tags は視界を押していない時の全部のタグ（レンズで中身を変えない）。
- * 票が 0 なら、最初の 1 票へ案内する。note は数の出どころの 1 行（HTML 可・呼ぶ側でエスケープ済み）。
- */
-export function renderVoteSummary(tags: ViewTag[], heading = "この話の感想", note = ""): string {
-  const sum = tags.reduce((a, t) => a + total(t), 0);
-  const cta = (label: string) => `<a class="summary-cta" href="#tag-experience">${label}</a>`;
-  if (sum === 0) {
-    return `<section class="vote-summary" aria-label="${escapeHtml(heading)}">
-<div class="summary-head"><h2>${escapeHtml(heading)}</h2></div>
-<p class="summary-empty">まだ票がありません。</p>
-${cta("最初の 1 票を入れる ↓")}
-</section>`;
-  }
-  const rows = summaryOrder(tags);
-  const max = Math.max(1, ...rows.map(total));
-  const bars = rows
-    .map((t) => {
-      const n = total(t);
-      const width = Math.max(2, Math.round((n / max) * 100));
-      const other = t.tag_text === OTHER_TAG ? " is-other" : "";
-      return `<li class="summary-bar${other}"><span class="summary-name">${escapeHtml(t.tag_text)}</span><span class="summary-count">${n} 票${t.down > 0 ? `（反対 ${t.down}）` : ""}</span><span class="summary-track" aria-hidden="true"><span style="width: ${width}%"></span></span></li>`;
-    })
-    .join("\n");
-  return `<section class="vote-summary" aria-label="${escapeHtml(heading)}">
-<div class="summary-head"><h2>${escapeHtml(heading)}</h2><span>${sum.toLocaleString("en-US")} 票</span></div>
-<ol class="summary-bars">
-${bars}
-</ol>
-${note ? `<p class="summary-note">${note}</p>` : ""}
-${cta("あなたの感想も 1 票入れる ↓")}
-</section>`;
 }
 
 /** 票のあるタグ・無いタグに分ける（視界で数えた票）。 */
@@ -98,11 +51,10 @@ export function renderZeroTags(
   const reports =
     reportButton === null
       ? ""
-      : `<details class="zero-reports"><summary>このタグを通報する</summary><ul>${tags
+      : `<details class="zero-reports"><summary>通報</summary><ul>${tags
           .map((t) => `<li><span>${escapeHtml(t.tag_text)}</span>${reportButton(t)}</li>`)
           .join("")}</ul></details>`;
   return `<div class="zero-tags" aria-label="票のないタグ">
-<p>ほかのタグ（${tags.length}）— 押すと賛成 1 票</p>
 <div class="zero-chips">${chips}</div>
 ${reports}
 </div>`;
@@ -120,43 +72,6 @@ export const FIRST_VIEW_CSS = `
   overflow-wrap: anywhere;
 }
 .entity-kicker:hover { color: var(--ink); }
-.vote-summary {
-  width: min(360px, 100%);
-  box-sizing: border-box;
-  padding: 18px 18px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  display: grid;
-  gap: 12px;
-}
-.summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.summary-head h2 { margin: 0; font-family: var(--serif); font-size: 19px; }
-.summary-head span { color: var(--muted); font-size: 13px; font-weight: 700; }
-.summary-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.summary-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; }
-.summary-name { font-weight: 800; overflow-wrap: anywhere; }
-.summary-count { color: var(--ink); font-variant-numeric: tabular-nums; }
-.summary-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-.summary-track span { display: block; height: 100%; border-radius: 4px; background: var(--green); }
-.summary-bar.is-other .summary-name,
-.summary-bar.is-other .summary-count { color: var(--muted); font-weight: 700; }
-.summary-bar.is-other .summary-track span { background: color-mix(in oklab, var(--muted) 45%, var(--surface)); }
-.entity-hero .vote-summary p.summary-note, .entity-hero .vote-summary p.summary-empty { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
-.entity-hero .vote-summary p.summary-empty { font-size: 14px; }
-.summary-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 800;
-  text-decoration: none;
-}
-.summary-cta:hover { color: var(--surface); opacity: 0.9; }
-.summary-cta:focus-visible { outline: 3px solid var(--shu); outline-offset: 2px; }
 .zero-tags { padding: 16px 22px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
 .zero-tags > p { margin: 0; color: var(--muted); font-size: 13px; font-weight: 800; }
 .zero-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -184,8 +99,147 @@ export const FIRST_VIEW_CSS = `
   font-weight: 800;
   cursor: pointer;
 }
-.lens-fold-note { margin: 0 22px 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
-@media (max-width: 980px) {
-  .vote-summary { width: 100%; }
+`;
+
+/**
+ * ページ（/p/:id と漫画の話）の組み（2026-12-14 ミニマル案、Kira「言い訳的な説明は省き、変なすき間を空けない」）。
+ * 箱・影をやめ、見出しの下の線（ファクトは墨、感想は朱）と行の間の細い線で区切る。
+ * PC（981px〜）は左に題・ファクト・PR、右に感想。スマホは .entity-side を解いて 題 → 感想 → ファクト → PR の順に並べる。
+ * page-css.ts の後に読み込み、.entity-layout の中だけを上書きする（トップや作品のページの箱はそのまま）。
+ */
+export const LAYOUT_CSS = `
+.entity-notes { max-width: 1240px; margin: 0 auto; padding: 16px clamp(18px, 4vw, 64px) 0; }
+.entity-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 68px clamp(18px, 4vw, 64px) 56px;
+}
+.entity-side { display: contents; }
+.entity-head { order: 1; display: grid; gap: 8px; }
+.entity-layout .tag-experience { order: 2; }
+.entity-layout .facts-panel { order: 3; }
+.entity-layout .buy-side { order: 4; }
+.entity-head .entity-kicker { margin: 0; }
+.entity-head h1 { margin: 0; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.25; letter-spacing: 0; overflow-wrap: anywhere; }
+.entity-head .entity-summary { margin: 4px 0 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
+.entity-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0 0; font-size: 14px; font-weight: 800; }
+.entity-links a { display: inline-flex; align-items: center; min-height: 36px; }
+.entity-links a + a { color: var(--muted); }
+
+.entity-layout .facts-panel,
+.entity-layout .tag-experience {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.entity-layout .facts-panel { align-self: stretch; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 0 64px 10px 0; border-bottom: 2px solid var(--ink); }
+.tag-experience .panel-head { border-bottom-color: var(--shu); }
+.panel-head h2 { margin: 0; font-family: var(--serif); font-size: 22px; line-height: 1.3; }
+.panel-count { flex: 1 1 200px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.count-about { display: inline; }
+.count-about > summary { display: inline; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.count-about .manga-source { margin: 6px 0 0; font-size: 12.5px; font-weight: 400; line-height: 1.7; overflow-wrap: anywhere; }
+
+.entity-layout .facts-list.is-fold { gap: 0; margin: 0; }
+.entity-layout details.fact-item { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.entity-layout details.fact-item > summary { min-height: 44px; padding: 0; border-radius: 0; }
+.entity-layout details.fact-item > summary:hover { background: none; color: var(--shu); }
+.entity-layout details.fact-item[open] { background: none; border-color: var(--line); }
+.entity-layout .fact-label { font-size: 15px; font-weight: 700; }
+.entity-layout .fact-body { padding: 0 0 12px; }
+.entity-layout .fact-body > p:first-child { margin: 0 0 4px; font-size: 15px; line-height: 1.7; }
+.entity-layout .fact-body a { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+.entity-layout .fact-form-wrap { margin-top: 10px; padding-top: 0; border-top: 0; }
+
+.entity-layout .fact-form-wrap > summary,
+.tag-form-wrap > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.tag-form-wrap > summary::-webkit-details-marker { display: none; }
+.entity-layout .fact-form-wrap > summary:hover,
+.tag-form-wrap > summary:hover { background: none; border-color: var(--ink); color: var(--ink); }
+.tag-form-wrap { margin-top: 12px; }
+.entity-layout .tag-form { padding: 12px 0 0; border-top: 0; }
+
+/* レンズの開閉は感想の見出しの右端に置く（見出しの padding-right がその場所） */
+.entity-layout .lens-fold { border-top: 0; }
+.entity-layout .lens-fold > summary {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-height: 32px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  list-style: none;
+}
+.entity-layout .lens-fold > summary::-webkit-details-marker { display: none; }
+.entity-layout .lens-fold > summary:hover { color: var(--ink); }
+.entity-layout .lens-fold[open] > .view-controls { margin-top: 12px; }
+.entity-layout .lens-stage { border-bottom: 0; }
+.entity-layout .lens-stage[data-lens="active"] { margin-top: 12px; }
+.entity-layout .cloud {
+  min-height: 0;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 8px 24px;
+  padding: 28px 0 24px;
+}
+.entity-layout .cloud-word { font-size: clamp(18px, calc(var(--size) * 0.95), 52px); }
+.entity-layout .lens-stage[data-lens="default"] .cloud { background: none; }
+.entity-layout .lens-stage[data-lens="active"] .cloud { padding: 32px 20px 24px; }
+.entity-layout .tag-list { border-top: 1px solid var(--line); }
+.entity-layout .tag-row { gap: 10px; min-height: 52px; padding: 6px 0; }
+.entity-layout .tag-row h3 { font-family: inherit; font-size: 16px; font-weight: 700; }
+.entity-layout .vote-buttons button { min-height: 38px; padding: 0 12px; }
+.entity-layout .vote-buttons button.is-zero { border-color: var(--line); color: var(--muted); }
+.entity-layout .zero-tags { padding: 12px 0; }
+.entity-layout .zero-chips button { min-height: 36px; padding: 0 12px; background: none; font-size: 13.5px; }
+.entity-layout .analysis-fold { margin-top: 12px; border-top: 1px solid var(--line); }
+.cloud-legend { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.entity-layout .analysis-fold > summary { min-height: 44px; padding: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+
+.buy-side { display: grid; justify-items: start; gap: 6px; }
+.buy-side .manga-pr { margin: 0 0 2px; padding: 0 6px; border: 1px solid var(--muted); border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 800; }
+.buy-side a { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; font-weight: 800; }
+
+@media (min-width: 900px) {
+  .entity-layout { padding-top: 44px; }
+}
+@media (min-width: 981px) {
+  .entity-layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 0 56px;
+    align-items: start;
+  }
+  .entity-side { display: flex; flex-direction: column; gap: 32px; grid-column: 1; grid-row: 1; }
+  .entity-layout .tag-experience { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 640px) {
+  .entity-layout .tag-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .entity-layout .cloud-word { width: auto; font-size: clamp(18px, calc(var(--size) * 0.8), 44px); }
+  .entity-layout .vote-buttons { width: auto; }
+  .entity-layout .vote-buttons button { flex: none; }
 }
 `;
