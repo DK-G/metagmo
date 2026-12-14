@@ -174,6 +174,16 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain("<p>マガポケ</p>");
     expect(body).toContain("<p>2026年12月3日</p>");
     expect(body).not.toContain("に公開された。");
+  });
+
+  it("収集した件数のファクト（mf-）は「本家のコメントの件数」の項目名で畳む", async () => {
+    const { work } = await oneEpisode();
+    const ep = await env.DB.prepare("SELECT entity_id FROM manga_episodes WHERE work_id = ?").bind(work).first<{ entity_id: string }>();
+    await env.DB.prepare("INSERT INTO facts (id, entity_id, content, source_url, source_type, status) VALUES (?, ?, ?, 'https://p', '一次', 'approved')")
+      .bind("mf-test-1", ep!.entity_id, "マガポケのコメント欄は2026年12月13日 16時ごろの時点で712 件。")
+      .run();
+    const body = await (await SELF.fetch(`${BASE}/manga/${work}/910001`)).text();
+    expect(body).toContain('<span class="fact-label">本家のコメントの件数</span>');
     // ① 票が 0 の話は最初の 1 票へ案内し、③ 0 票のタグは行でなくボタン群に入る。
     expect(body).toContain("まだ票がありません。");
     expect(body).not.toContain('<article class="tag-row">');

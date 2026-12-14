@@ -136,6 +136,9 @@ export function factLabel(content: string): string {
  * ファクトは項目名だけを並べ、押すと中身と出典が開く（2026-12-14 Kira「最初は項目だけ、クリックで詳細」）。
  * JS を使わない <details>。reportButton があれば出典の横に「通報」ボタン（Q-021）を置く（derived には付けない）。
  */
+/** 収集した時刻と件数のファクト（id は "mf-"。collector/src/labels.mjs）は、本文の頭で切ると日付の途中で切れるので名前を決める。 */
+const knownLabel = (f: FactRow) => (f.id.startsWith("mf-") ? "本家のコメントの件数" : undefined);
+
 function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string) | null = null): string {
   if (facts.length === 0) return `<div class="empty-state">ファクトはまだありません。</div>`;
   return facts
@@ -144,7 +147,7 @@ function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string)
       const date = f.derived ? "" : formatDate(f.created_at);
       const source = ["出典", kind, date].filter(Boolean).join(" / ");
       const report = reportButton && !f.derived ? reportButton(f) : "";
-      return `<details class="fact-item"><summary><span class="fact-label">${escapeHtml(f.label ?? factLabel(f.content))}</span></summary>
+      return `<details class="fact-item"><summary><span class="fact-label">${escapeHtml(f.label ?? knownLabel(f) ?? factLabel(f.content))}</span></summary>
 <div class="fact-body"><p>${escapeHtml(f.content)}</p>
 <p class="fact-source"><a href="${safeHref(f.source_url)}" target="_blank" rel="noreferrer nofollow">${source}</a>${report}</p></div></details>`;
     })
