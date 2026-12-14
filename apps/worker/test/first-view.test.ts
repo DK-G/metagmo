@@ -72,4 +72,18 @@ describe("ページの票の欄（/p/:id）", () => {
     const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
     expect(html).toContain('<div class="panel-count">まだ票がありません</div>');
   });
+
+  it("0 票のタグは雲に出さず、全タグ 0 票なら未投票の案内を出す。レンズは 2 列で開閉の印がある", async () => {
+    const res = await post("/api/entities", { title: "雲の0票", summary: "確かめる" });
+    const id = ((await res.json()) as { entity: { id: string } }).entity.id;
+    await post(`/api/entities/${id}/tags`, { tag_text: "まだゼロ" });
+    const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
+    const cloud = html.slice(html.indexOf('<div class="cloud"'), html.indexOf('<div class="tag-list">'));
+    expect(cloud).not.toContain("まだゼロ");
+    expect(cloud).toContain("まだ票が入っていません。");
+    expect(html).toContain('placeholder="例: 出典確認が前提"');
+    expect(html).toContain(".entity-layout .view-controls {\n  grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(html).toContain('.entity-layout .lens-fold > summary::after { content: "▾";');
+    expect(html).toContain('.entity-layout .analysis-fold > summary::after { content: "▾";');
+  });
 });

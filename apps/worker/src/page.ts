@@ -145,9 +145,10 @@ function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string)
 const safeVtId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
 
 function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string {
-  const visibleIds = new Set(tags.map((t) => t.id));
-  const ghosts = allTags === null ? [] : allTags.filter((t) => !visibleIds.has(t.id));
-  const maxAll = Math.max(1, ...(allTags ?? tags).map((t) => t.up + t.down));
+  const voted = tags.filter((t) => t.up + t.down > 0);
+  const visibleIds = new Set(voted.map((t) => t.id));
+  const ghosts = allTags === null ? [] : allTags.filter((t) => t.up + t.down > 0 && !visibleIds.has(t.id));
+  const maxAll = Math.max(1, ...(allTags ?? voted).map((t) => t.up + t.down));
 
   const ghostHtml =
     ghosts.length === 0
@@ -159,13 +160,15 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
           })
           .join("\n")}\n</div></div>`;
 
-  if (tags.length === 0) {
-    return `<div class="empty-state">この視界に一致するタグはまだありません。</div>${ghostHtml}`;
+  if (voted.length === 0) {
+    const emptyText =
+      allTags === null && tags.length > 0 ? "まだ票が入っていません。" : "この視界に一致するタグはまだありません。";
+    return `<div class="empty-state">${emptyText}</div>${ghostHtml}`;
   }
   // ⑦「その他」は最後に灰色で、大きさは OTHER_MAX_SIZE まで。ほかの語の大きさは「その他」を除いた最大で決める。
-  const others = tags.filter((t) => t.tag_text !== OTHER_TAG);
-  const max = Math.max(1, ...(others.length > 0 ? others : tags).map((t) => t.up + t.down));
-  const activeHtml = otherLast(tags)
+  const others = voted.filter((t) => t.tag_text !== OTHER_TAG);
+  const max = Math.max(1, ...(others.length > 0 ? others : voted).map((t) => t.up + t.down));
+  const activeHtml = otherLast(voted)
     .map((t) => {
       const isOther = t.tag_text === OTHER_TAG;
       const cls = isOther ? "cloud-word is-other" : t.score < 0 ? "cloud-word negative" : "cloud-word";
@@ -458,7 +461,12 @@ export async function pageResponse(
   const path = manga?.path ?? `/p/${encodeURIComponent(id)}`;
   const pageUrl = new URL(path, request.url).toString();
   const isFact = notice?.form === "fact";
-  const tagForm = renderTagForm(id, env.TURNSTILE_SITE_KEY, isFact ? null : notice);
+  const tagForm = renderTagForm(
+    id,
+    env.TURNSTILE_SITE_KEY,
+    isFact ? null : notice,
+    manga ? "例: 伏線回収、作画が神" : undefined,
+  );
   const factForm = renderFactForm(id, env.TURNSTILE_SITE_KEY, isFact ? notice : null);
   const query = viewQuery(parsed.view);
   const voteButtons = (tag: ViewTag) =>

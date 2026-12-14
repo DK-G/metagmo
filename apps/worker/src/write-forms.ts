@@ -135,14 +135,19 @@ export function turnstileWidget(siteKey: string | undefined): string {
 }
 
 /** `/p/:id` の下に置く、タグを足すフォーム。確認欄はタグの一覧の上の renderVoteCheck が持つ（D-027）。 */
-export function renderTagForm(entityId: string, siteKey: string | undefined, notice: FormNotice | null = null): string {
+export function renderTagForm(
+  entityId: string,
+  siteKey: string | undefined,
+  notice: FormNotice | null = null,
+  placeholder = "例: 出典確認が前提",
+): string {
   const action = `/p/${encodeURIComponent(entityId)}/tags`;
   const error = notice ? `<p class="form-error" role="alert">${esc(notice.message)}</p>` : "";
   const value = notice?.value ? ` value="${esc(notice.value)}"` : "";
   return `<form class="tag-form" id="tag-form" method="post" action="${esc(action)}">
 <label for="tag-input">タグを追加</label>
 ${error}<div>
-<input id="tag-input" name="tag_text" maxlength="${LIMITS.tagText}" required placeholder="例: 出典確認が前提"${value}>
+<input id="tag-input" name="tag_text" maxlength="${LIMITS.tagText}" required placeholder="${esc(placeholder)}"${value}>
 <button type="submit">投稿</button>
 </div>
 </form>

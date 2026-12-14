@@ -298,6 +298,7 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect(body).toContain("元のコメント欄");
     // 2026-12-14 ミニマル案: 感想の見出しの横に「N 票・<取得元>のコメントを含む」。取り込みの中身はそこに畳む。
     expect(body).toContain('<div class="panel-count">4 票・<details class="count-about"><summary>マガポケのコメントを含む</summary>');
+    expect(body).toContain('placeholder="例: 伏線回収、作画が神"');
     expect(body.indexOf("元のコメント欄")).toBeGreaterThan(body.indexOf('<details class="count-about">'));
     expect(body).not.toContain("本家の感想を除いて見るには");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();

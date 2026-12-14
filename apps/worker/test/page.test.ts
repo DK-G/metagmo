@@ -98,7 +98,8 @@ describe("ページ表示（/p/:id）", () => {
 
     const html = await (await get(`/p/${id}`)).text();
     const sizes = Object.fromEntries(cloudSizes(html));
-    expect(sizes).toEqual({ 割れている: 56, 賛成寄り: 43, 反対寄り: 31, 票なし: 18 });
+    // 0 票のタグは雲には出さず、下のボタン群に置く（2026-12-14）。
+    expect(sizes).toEqual({ 割れている: 56, 賛成寄り: 43, 反対寄り: 31 });
     expect(html).toMatch(/class="cloud-word" style="--sure: 0;[^>]*>割れている/);
     expect(html).toMatch(/class="cloud-word" style="--sure: 0.67;[^>]*>賛成寄り/);
     expect(html).toMatch(/class="cloud-word negative" style="--sure: 0.47;[^>]*>反対寄り/);
