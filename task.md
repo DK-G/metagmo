@@ -1,10 +1,10 @@
 <!-- CURRENT-START -->
 ## 現在地（2026-12-14 票の手間を最少にして本番へ）
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。土台は Cloudflare Workers＋D1（`spec.md` §7）。最初の分野は漫画（/manga/、取得元マガポケ 10 作品）。的の順番と採否の正本は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
-- 本番: main 133c5fa・Worker 00caefa0（12-14）、本番 D1 `metagmo` は migration 0001〜0009。管理画面は Access、書き込みは Turnstile（票の一覧の上で、ふつうは見えない）。
+- 本番: main 059c156・Worker e091815a（12-14）、本番 D1 `metagmo` は migration 0001〜0009。管理画面は Access、書き込みは Turnstile（票の一覧の上で、ふつうは見えない）。
 - 票: 本家の感想 3,851 票（15 話。12-14 03:23 の初の自動投入で 924 票足し、第163話を入れ直し。話ごとに票＝手元で読んだ件数で二重なし。D-028 で選り分けず、残りは「その他」）、人の票 1。人の閲覧は偽 iPhone を外した 12-07 時点で 0。
 - 毎日の自動化（12-13 登録）: 16:30 Claude の定期実行 `metagmo-comment-classify` が手元の `labels` へ分類、03:23 Windows のタスク `metagmo-comment-collector` が本番へ入れてから集める（AGENTS.md の例外。手順は `collector/README.md`）。02:30 `metagmo-auto-ship` が条件を満たす夜の列の枝を本番へ。
-- 直近（12-13〜14）: 話のページの一画面目（①〜③）、点検の ④〜⑧、票の手間を最少に、ファクトを項目名だけに畳む（12-14、Worker 00caefa0）を本番へ。ページの見た目をミニマルな 2 列に（`feat/minimal-episode`、未統合）。細目は下の引継ぎ。
+- 直近（12-13〜14）: 話のページの一画面目（①〜③）、点検の ④〜⑧、票の手間を最少に、ファクトを項目名だけに畳む、ページの見た目をミニマルな 2 列に（12-14、Worker e091815a）を本番へ。細目は下の引継ぎ。
 - 次の一手:
   1. 人の閲覧数を見る（12-14 の予定）。
   2. 本番で本物のトークンで 1 票入ること（手元のテスト鍵では入る）と `/admin/reports` へのログインは未確認（Kira）。
@@ -17,7 +17,7 @@
 - 外した物: 題の横の「この話の感想」の横棒（`renderVoteSummary`）、事実・印象の印、各欄の説明文、出どころの帯（`renderEpisodeLead`。「一週間後に入ります」「このサイトで入った分だけ」）、0 票のタグの見出し、レンズの案内文、反対 0 の行の「N 票」。
 - 残した物（場所を移した）: 取り込みの説明（AI が分けたこと・元のコメント欄）は感想の見出しの横の「N 票・<取得元>のコメントを含む」に畳む（`renderImportNote`）。雲の読み方は「詳しい図」の中。レンズと詳しい図は、押していない時は全部のページで畳む（前は本家の票だけのページだけ）。タグの入力も「＋ タグを足す」に畳む。Amazon の表記は足元のまま。
 - 検証: `npm test` 354 件・typecheck・lint 通過。手元の wrangler dev（`metagmo-minimal-episode`、8801）で、漫画の話・普通のページ・レンズを押した状態を PC 1440px とスマホ 375px で確認。
-- 未: 統合・push・deploy（Kira の指示待ち）。
+- 本番: main 059c156 を push、Worker e091815a を deploy（前は 00caefa0）。/・/manga・/about・/sitemap.xml・話のページが 200、話のページに新しい組み（`entity-layout`・「706 票・マガポケのコメントを含む」）が出ることを確認。
 
 ## 引継ぎ（2026-12-14・ファクトを畳む `feat/fact-fold`）
 
