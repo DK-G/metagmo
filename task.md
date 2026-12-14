@@ -11,14 +11,17 @@
 - 12-13 までの現在地の全文: `docs/archive/current-2026-12-14.md`。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-14・見た目添削の 4 点修正 `feat/ui-polish`）
-- 実施（`worktrees/metagmo/ui-polish`、`feat/ui-polish`）: 本番確認で見つかった 4 点を修正。
-  1. レンズの 2 列化（`first-view.ts` `LAYOUT_CSS`）: `.entity-layout .view-controls` を PC で 2 列（640px 以下は 1 列）にし、右カラム幅で「7日以内／7日より前」「決着済み」が重なる崩れを解消。
+## 引継ぎ（2026-12-14・見た目添削の修正 `feat/ui-polish`）
+- 実施（`worktrees/metagmo/ui-polish`、`feat/ui-polish`）: 本番確認で見つかった見た目・使い勝手の課題をまとめて修正。
+  1. レンズの 2 列化（`first-view.ts` `LAYOUT_CSS`）: `.entity-layout .view-controls` を PC で 2 列（640px 以下は 1 列）にし、入れ子のグレー箱を外して右カラム幅での文字重なりを解消。
   2. 開閉の視認性（`first-view.ts`）: 「レンズ」をピル枠＋`▾`/`▴` にし（`.panel-head` の右余白を 84px に拡大）、「詳しい図」にも `▾`/`▴` とホバー色を付与。HTML テキストは維持。
   3. 雲から 0 票タグを除外（`page.ts` `renderCloud`）: 1 票以上のタグだけ雲とゴーストに出す。既定表示でタグはあるが全タグ 0 票のときは「まだ票が入っていません。」を出す。
   4. プレースホルダー（`write-forms.ts`・`page.ts`）: 漫画の話のページではタグ追加欄を `例: 伏線回収、作画が神` に変更（一般ページは `例: 出典確認が前提` のまま）。
+  5. 見出しと折り返し（`first-view.ts`）: `h1` に `text-wrap: balance`、`count-about` 展開時に左線・余白を追加、640px 以下は `.panel-count` を次行全幅にして 1 文字孤立改行を防止。
+  6. 話のページ内の箱統一・幅揃え・追従（`first-view.ts`）: `.related` と `.site-footer` を `1240px` に揃えて関連の白箱を外し、`.analysis-deck` の背景を透過、PC 左カラム（`.entity-side`）を `position: sticky; top: 24px` に。
+  7. モバイル操作性（`first-view.ts`・`page-css.ts`）: タッチ端末・640px 以下で主要ボタンの `min-height: 44px` を復帰し、モバイルの `.site-nav` を `position: absolute` にしてスクロール被りを解消（900px 以上は従来どおり `fixed`）。
 - 検証: `npm test` 355 件（31 files）・`npm run typecheck`・`npm run lint` 通過。
-- 未統合: `feat/ui-polish` のみ（`main` への merge・push・deploy は未実施）。
+- 未統合: `feat/ui-polish` のみ（`main` への merge・push・deploy は未実施）。トップ・`/manga` の箱デザインは既存方針どおりそのまま。
 
 ## 引継ぎ（2026-12-14・ページをミニマルな 2 列に `feat/minimal-episode`）
 - 依頼（Kira）: 「できる限りミニマルに。言い訳的な説明は省き、変なすき間を空けない」「PC の最上部は右に感想、左にファクト関連を詰めて全体の高さを下げる」。案は Claude Design のキャンバス「メタグモ 見た目の整備案（12-14）」。

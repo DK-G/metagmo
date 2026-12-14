@@ -85,5 +85,8 @@ describe("ページの票の欄（/p/:id）", () => {
     expect(html).toContain(".entity-layout .view-controls {\n  grid-template-columns: repeat(2, minmax(0, 1fr));");
     expect(html).toContain('.entity-layout .lens-fold > summary::after { content: "▾";');
     expect(html).toContain('.entity-layout .analysis-fold > summary::after { content: "▾";');
+    expect(html).toContain(".entity-side { position: sticky; top: 24px;");
+    expect(html).toContain(".entity-layout ~ .related {\n  max-width: 1240px;");
+    expect(html).toContain("@media (pointer: coarse), (max-width: 640px)");
   });
 });

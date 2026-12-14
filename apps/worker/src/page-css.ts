@@ -92,7 +92,7 @@ a {
 
 /* ---- サイトの枠（site-shell.ts の siteHeader）。左端アコーディオン形式（JS なし <details>） ---- */
 .site-nav {
-  position: fixed;
+  position: absolute;
   top: 12px;
   left: 12px;
   z-index: 30;
@@ -306,6 +306,7 @@ a {
   }
 
   .site-nav {
+    position: fixed;
     inset: 0 auto 0 0;
     width: 52px;
     background: var(--bg);

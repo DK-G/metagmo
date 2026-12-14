@@ -123,7 +123,7 @@ export const LAYOUT_CSS = `
 .entity-layout .facts-panel { order: 3; }
 .entity-layout .buy-side { order: 4; }
 .entity-head .entity-kicker { margin: 0; }
-.entity-head h1 { margin: 0; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.25; letter-spacing: 0; overflow-wrap: anywhere; }
+.entity-head h1 { margin: 0; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.25; letter-spacing: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .entity-head .entity-summary { margin: 4px 0 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
 .entity-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0 0; font-size: 14px; font-weight: 800; }
 .entity-links a { display: inline-flex; align-items: center; min-height: 36px; }
@@ -146,7 +146,8 @@ export const LAYOUT_CSS = `
 .panel-count { flex: 1 1 200px; color: var(--muted); font-size: 13px; font-weight: 700; }
 .count-about { display: inline; }
 .count-about > summary { display: inline; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.count-about .manga-source { margin: 6px 0 0; font-size: 12.5px; font-weight: 400; line-height: 1.7; overflow-wrap: anywhere; }
+.count-about[open] > summary { color: var(--ink); }
+.count-about .manga-source { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12.5px; font-weight: 400; line-height: 1.7; overflow-wrap: anywhere; }
 
 .entity-layout .facts-list.is-fold { gap: 0; margin: 0; }
 .entity-layout details.fact-item { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
@@ -203,9 +204,9 @@ export const LAYOUT_CSS = `
 .entity-layout .lens-fold[open] > summary { border-color: var(--ink); color: var(--ink); }
 .entity-layout .view-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
 }
 .entity-layout .lens-fold[open] > .view-controls { margin-top: 12px; }
 .entity-layout .lens-stage { border-bottom: 0; }
@@ -243,6 +244,23 @@ export const LAYOUT_CSS = `
 .entity-layout .analysis-fold[open] > summary::after { content: "▴"; }
 .entity-layout .analysis-fold > summary:hover,
 .entity-layout .analysis-fold[open] > summary { color: var(--ink); }
+.entity-layout .analysis-deck { background: none; }
+
+.entity-layout ~ .related {
+  max-width: 1240px;
+  padding: 0 clamp(18px, 4vw, 64px);
+}
+.entity-layout ~ .related .related-block {
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.entity-layout ~ .site-footer {
+  max-width: 1240px;
+  padding-inline: clamp(18px, 4vw, 64px);
+}
 
 .buy-side { display: grid; justify-items: start; gap: 6px; }
 .buy-side .manga-pr { margin: 0 0 2px; padding: 0 6px; border: 1px solid var(--muted); border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 800; }
@@ -258,14 +276,23 @@ export const LAYOUT_CSS = `
     gap: 0 56px;
     align-items: start;
   }
-  .entity-side { display: flex; flex-direction: column; gap: 32px; grid-column: 1; grid-row: 1; }
+  .entity-side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 32px; grid-column: 1; grid-row: 1; }
   .entity-layout .tag-experience { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 640px) {
+  .entity-layout .panel-count { flex-basis: 100%; }
   .entity-layout .view-controls { grid-template-columns: 1fr; }
   .entity-layout .tag-row { grid-template-columns: minmax(0, 1fr) auto; }
   .entity-layout .cloud-word { width: auto; font-size: clamp(18px, calc(var(--size) * 0.8), 44px); }
   .entity-layout .vote-buttons { width: auto; }
   .entity-layout .vote-buttons button { flex: none; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .entity-layout .entity-links a,
+  .entity-layout .lens-fold > summary,
+  .entity-layout .vote-buttons button,
+  .entity-layout .zero-chips button,
+  .entity-layout .fact-form-wrap > summary,
+  .entity-layout .tag-form-wrap > summary { min-height: 44px; }
 }
 `;
