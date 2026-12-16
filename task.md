@@ -6,10 +6,16 @@
 - 毎日の自動化（12-13 登録）: 16:30 Claude の定期実行 `metagmo-comment-classify` が手元の `labels` へ分類、03:23 Windows のタスク `metagmo-comment-collector` が本番へ入れてから集める（AGENTS.md の例外。手順は `collector/README.md`）。02:30 `metagmo-auto-ship` が条件を満たす夜の列の枝を本番へ。
 - 直近（12-13〜14）: 話のページの一画面目（①〜③）、点検の ④〜⑧、票の手間を最少に、ファクトを項目名だけに畳む、ページの見た目をミニマルな 2 列に（Worker e091815a）、見た目の仕上げ（箱の統一・スマホのタップ領域など、Worker ef11d950）を 12-14 に本番へ。細目は下の引継ぎ。
 - 次の一手:
+  0. D-034（作品を選ばずマガポケで出た話を全部ページに、1 話 50 件を翌日・8 日目・15 日目に読んで朝に票まで）は `feat/d034-all-episodes` で実装済み・未統合。統合後にタスクの登録し直しと分類の 06:30 への移動が要る（下の引継ぎ）。
   1. 閲覧が票に変わるか（121 人に人の票 1）。12-14 夜に見た目を大きく変えたので、比べるのは 12-15 からの週。
   2. 本番で本物のトークンで 1 票入ること（手元のテスト鍵では入る）と `/admin/reports` へのログインは未確認（Kira）。
 - 12-13 までの現在地の全文: `docs/archive/current-2026-12-14.md`。
 <!-- CURRENT-END -->
+
+## 引継ぎ（2026-12-16・D-034 全部の話 `feat/d034-all-episodes`）
+- 実施: Worker の毎日の取り込みが `/series` の全作品（649）の RSS を並列 3 で読み、直近 2 日に話が出た作品を自動で登録する（登録日の 2 日前より古い話は作らない）。collector は `--site` で本番の話を翌日・8 日目・15 日目に いいね順 50 件まで読み、12-16 以後に出た話は いいね上位 50 件だけ票にする（読み直しで選び直し）。朝の `nightly.mjs --publish-only` と、タスク 2 つを登録する `register-task.ps1`。記録は `spec.md` §7 D-034。
+- 検証: `npm test` 358 件・typecheck・lint、collector `npm test` 24 件。上限 50 と読む日の決まりはわざと壊して落ちるのを確認。実際の本番・実ブラウザでは未確認（いいね順のタブを読む部分・650 本の RSS を 1 回の Cron で読み切れるか）。
+- 統合後に人がすること: `D:\dev\repos\metagmo\collector\register-task.ps1` を流し直す（朝 07:30 の `metagmo-comment-publish` が増える）。scheduled task `metagmo-comment-classify` を 16:30 → 06:30 に移し、`agents/routines/metagmo-comment-classify.md` の時刻を直す。最初の晩は `collect.log` の「本番の話: 今晩読む N」と、朝の分類の件数が 1,600 件に収まるかを見る。
 
 ## 引継ぎ（2026-12-14・見た目添削の修正 `feat/ui-polish`）
 - 実施（`worktrees/metagmo/ui-polish`、`feat/ui-polish`）: 本番確認で見つかった見た目・使い勝手の課題をまとめて修正。
