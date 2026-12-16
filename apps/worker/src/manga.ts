@@ -51,6 +51,8 @@ export interface MangaWork {
   author: string | null;
   title_url: string;
   feed_url: string;
+  /** 作品の行を作った時刻。D-034 で自動で入れた作品は、これより DISCOVER_WINDOW_DAYS 日前より古い話を作らない。 */
+  created_at?: string;
 }
 
 export interface MangaEpisode {
@@ -184,8 +186,14 @@ export async function ingestFeed(
   now: Date,
   windowDays = NEW_EPISODE_WINDOW_DAYS,
 ): Promise<number> {
+  // 作品を入れた日の DISCOVER_WINDOW_DAYS 日前より古い話は作らない（D-034。入れた翌日に 8 日の窓で数日前の話をまとめて作らない）。
+  const createdMs = work.created_at ? Date.parse(work.created_at) : NaN;
+  const days =
+    Number.isNaN(createdMs) || createdMs > now.getTime()
+      ? windowDays
+      : Math.min(windowDays, (now.getTime() - createdMs) / DAY_MS + DISCOVER_WINDOW_DAYS);
   let created = 0;
-  for (const item of freshItems(xml, now, windowDays)) {
+  for (const item of freshItems(xml, now, days)) {
     if (await createEpisode(env, source, work, item)) created++;
   }
   return created;
@@ -229,15 +237,15 @@ export function parseMgpkSeries(html: string): DiscoveredWork[] {
 }
 
 /** 見つけた作品を manga_works に入れて返す（既にあればそれを返す）。id は「取得元-作品の番号」。 */
-export async function registerWork(env: Env, source: MangaSource, d: DiscoveredWork): Promise<MangaWork> {
+export async function registerWork(env: Env, source: MangaSource, d: DiscoveredWork, now: Date): Promise<MangaWork> {
   const id = `${source.id}-${d.source_title_id}`;
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO manga_works (id, source_id, source_title_id, title, title_url, feed_url) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO manga_works (id, source_id, source_title_id, title, title_url, feed_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(id, source.id, d.source_title_id, d.title, d.title_url, d.feed_url)
+    .bind(id, source.id, d.source_title_id, d.title, d.title_url, d.feed_url, now.toISOString())
     .run();
   const work = await env.DB.prepare(
-    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works WHERE source_id = ? AND source_title_id = ?",
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url, created_at FROM manga_works WHERE source_id = ? AND source_title_id = ?",
   )
     .bind(source.id, d.source_title_id)
     .first<MangaWork>();
@@ -254,7 +262,7 @@ export async function listSources(env: Env): Promise<MangaSource[]> {
 
 export async function listWorks(env: Env): Promise<MangaWork[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works ORDER BY created_at, id",
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url, created_at FROM manga_works ORDER BY created_at, id",
   ).all<MangaWork>();
   return results;
 }
