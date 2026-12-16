@@ -163,19 +163,86 @@ export async function createEpisode(env: Env, source: MangaSource, work: MangaWo
   return true;
 }
 
+/** RSS の item のうち、ページにする話（窓の中・未来でない・宣伝でない）。 */
+export function freshItems(xml: string, now: Date, windowDays: number): FeedItem[] {
+  const since = now.getTime() - windowDays * DAY_MS;
+  return parseFeed(xml).filter((item) => {
+    const t = Date.parse(item.publishedAt);
+    return t >= since && t <= now.getTime() && !isPromoItem(item);
+  });
+}
+
 /**
  * RSS の中身から、公開して間もない話のページを作る。作った数を返す。
  * 古い話は作らない（初回に過去の全話を作らないため）。宣伝の item も作らない。
  */
-export async function ingestFeed(env: Env, source: MangaSource, work: MangaWork, xml: string, now: Date): Promise<number> {
-  const since = now.getTime() - NEW_EPISODE_WINDOW_DAYS * DAY_MS;
+export async function ingestFeed(
+  env: Env,
+  source: MangaSource,
+  work: MangaWork,
+  xml: string,
+  now: Date,
+  windowDays = NEW_EPISODE_WINDOW_DAYS,
+): Promise<number> {
   let created = 0;
-  for (const item of parseFeed(xml)) {
-    const t = Date.parse(item.publishedAt);
-    if (t < since || t > now.getTime() || isPromoItem(item)) continue;
+  for (const item of freshItems(xml, now, windowDays)) {
     if (await createEpisode(env, source, work, item)) created++;
   }
   return created;
+}
+
+/**
+ * まだ登録していない作品を見つけた時に、話を拾う窓（D-034・2026-12-16）。
+ * 取得元の全作品を毎日見るので、初回に 8 日分（数百話）を一度に作らないよう短くする。1 日取りこぼしても翌日に拾える。
+ */
+export const DISCOVER_WINDOW_DAYS = 2;
+
+/** 取得元の連載一覧で見つけた作品（まだ manga_works に無いかもしれない）。 */
+export interface DiscoveredWork {
+  source_title_id: string;
+  title: string;
+  title_url: string;
+  feed_url: string;
+}
+
+export const MGPK_SERIES_URL = "https://pocket.shonenmagazine.com/series";
+
+/**
+ * マガポケの連載一覧（/series。月〜日の欄）から作品を拾う（D-034）。同じ作品が 2 つの曜日の欄にあれば 1 つにまとめる。
+ * 作品ごとの RSS は mgpk-cdn の static/rss/<先頭の 0 を除いた番号>/feed.xml（D-021 の 10 作品と同じ形）。
+ * 一覧のリンクは最新話ではなく第 1 話などを指すので、新しい話の有無は RSS で見る（2026-12-16 に確認）。
+ */
+export function parseMgpkSeries(html: string): DiscoveredWork[] {
+  const seen = new Map<string, DiscoveredWork>();
+  for (const m of html.matchAll(/<li class="c-series-items__item"[\s\S]*?<\/li>/g)) {
+    const id = /href="\/title\/(\d{5})\//.exec(m[0])?.[1];
+    const title = /class="c-series-item__ttl">([^<]*)</.exec(m[0])?.[1];
+    if (!id || !title || seen.has(id)) continue;
+    seen.set(id, {
+      source_title_id: id,
+      title: decodeXml(title),
+      title_url: `https://pocket.shonenmagazine.com/title/${id}`,
+      feed_url: `https://mgpk-cdn.magazinepocket.com/static/rss/${Number(id)}/feed.xml`,
+    });
+  }
+  return [...seen.values()];
+}
+
+/** 見つけた作品を manga_works に入れて返す（既にあればそれを返す）。id は「取得元-作品の番号」。 */
+export async function registerWork(env: Env, source: MangaSource, d: DiscoveredWork): Promise<MangaWork> {
+  const id = `${source.id}-${d.source_title_id}`;
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO manga_works (id, source_id, source_title_id, title, title_url, feed_url) VALUES (?, ?, ?, ?, ?, ?)",
+  )
+    .bind(id, source.id, d.source_title_id, d.title, d.title_url, d.feed_url)
+    .run();
+  const work = await env.DB.prepare(
+    "SELECT id, source_id, source_title_id, title, author, title_url, feed_url FROM manga_works WHERE source_id = ? AND source_title_id = ?",
+  )
+    .bind(source.id, d.source_title_id)
+    .first<MangaWork>();
+  if (!work) throw new Error(`作品 ${id} を入れられなかった`);
+  return work;
 }
 
 export async function listSources(env: Env): Promise<MangaSource[]> {

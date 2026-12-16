@@ -1,4 +1,4 @@
-// 記録した分類を本番の「本家の票」に入れる（毎晩 03:23、nightly.mjs から。D:\dev\AGENTS.md の例外 2026-12-13）。
+// 記録した分類を本番の「本家の票」に入れる（毎晩 03:23 と朝、nightly.mjs から。D:\dev\AGENTS.md の例外 2026-12-13）。
 // 使い方: node src/publish.mjs [--dry-run]
 //   1. 本番にある話の一覧を読む（wrangler で SELECT）→ site-episodes.json（pending.mjs が使う）
 //   2. 入れる SQL を作る（labels.mjs の buildPublishSql）。無ければ終わる
@@ -39,8 +39,9 @@ function d1(args) {
 
 async function main() {
   const db = openDb(dir);
+  // published_at は 1 話 50 件の上限を当てるかの判断（labels.mjs の capped）、URL と題は収集（collect.mjs --site）が使う。
   const site = d1(
-    `--command "SELECT w.source_id AS source, e.source_episode_id AS episode_id FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.comments_blocked_at IS NULL ORDER BY e.published_at DESC"`,
+    `--command "SELECT w.source_id AS source, e.source_episode_id AS episode_id, e.published_at, e.episode_url, e.title, w.title AS work_title, w.source_title_id AS series_id FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.comments_blocked_at IS NULL ORDER BY e.published_at DESC"`,
   )[0].results;
   writeFileSync(join(dir, "site-episodes.json"), JSON.stringify({ fetched_at: new Date().toISOString(), episodes: site }, null, 1));
   const plan = buildPublishSql(db, site);

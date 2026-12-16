@@ -9,8 +9,8 @@ Kira の PC で毎晩回す収集の道具です。Worker（本番）とは別�
 「技術的に読める」は、ログインも細工もなしに、普通に開いた画面でコメントが読めること。ログインが要る・断りの応答が返る・CAPTCHA が出る取得元は入れません。
 
 - **ブラウザで人と同じように読む**。話のページを開いてコメント欄の「もっと見る」を押し、画面に出た文字を読みます。ページの裏の API は直接呼びません。
-- **ゆっくり読む**。話を開く間隔は 6〜10 秒、「もっと見る」は 1.5 秒ごと、1 回の実行で開く話は 60 まで（`src/policy.mjs`）。
-- **同じ話を何度も読まない**。公開から 30 日までは 6 日ごと、120 日までは 30 日ごと、それより古い話は一度だけ読みます。
+- **ゆっくり読む**。話を開く間隔は 6〜10 秒、「もっと見る」は 1.5 秒ごと、1 回の実行で開く話は 60 まで（毎晩の `--site` は 150 まで。`src/policy.mjs`・`src/collect.mjs`）。
+- **同じ話を何度も読まない**。毎晩の `--site`（本番の話）は、最初に出た日の翌日・8 日目・15 日目の 3 回だけ読みます（D-034）。`targets.json` の作品を読む時は、公開から 30 日までは 6 日ごと、120 日までは 30 日ごと、それより古い話は一度だけ読みます。
 - **名乗る**。User-Agent に `metagmo-collector/0.1 (+https://metagmo.com/about)` を足します。
 - **止まる**。規約のページから版の目印（取得元ごとの `termsMarker`）が消えたら、その取得元は読みません。401・403・429・5xx が返ったら、その回の残りを止めます。
 - **外に出すのは集計だけ**。コメントの本文とニックネームは公開しません（著作権法 30 条の 4 の解析の範囲）。本文は分類のためだけに手元に置きます。
@@ -41,7 +41,7 @@ node src/takedown.mjs comment mgpk <id>       # コメント 1 件
 
 | id | サイト | 話のたどり方 | コメント |
 |---|---|---|---|
-| `mgpk` | マガポケ | 公式の RSS | 画面のいいね順に出る分を全部（2,000 件まで。12-13 から。画面の総数より少ないことがある） |
+| `mgpk` | マガポケ | 公式の RSS（`--site` は本番の話の一覧） | 投稿順で全部（2,000 件まで。12-13 から）。`--site` はいいね順で 1 話 50 件まで、足りなければ投稿順で埋める（D-034・12-16 から） |
 | `webry` | サンデーうぇぶり | `#episode-json` の前の話・次の話 | 全部 |
 | `mangaone` | マンガワン | 「前話」「次話」のボタン | 全部 |
 | `mangapark` | マンガPark | 作品ページの一覧のうち、無料の話だけ | 「コメントを全部見る」を押して全部 |
@@ -54,7 +54,8 @@ node src/takedown.mjs comment mgpk <id>       # コメント 1 件
 ```
 cd collector
 npm ci
-node src/collect.mjs                # targets.json の作品を読む
+node src/collect.mjs --site         # 本番の話のうち今晩が読む日の話を読む（毎晩の nightly.mjs はこれ）
+node src/collect.mjs                # targets.json の作品を読む（傾向を見るための過去の話。毎晩は回さない）
 node src/collect.mjs --source mgpk --max-pages 3  # 試しに 1 つの取得元で 3 話だけ
 node src/trend.mjs                  # exports/ に episodes.csv と monthly.csv（本文なし）
 npm test                            # 決まりの単体テスト
@@ -71,16 +72,20 @@ main へ統合したあと、`D:\dev\repos\metagmo\collector` で `npm ci` を�
 powershell -ExecutionPolicy Bypass -File D:\dev\repos\metagmo\collector\register-task.ps1
 ```
 
-毎日 03:23 に動きます。記録は `D:\dev\shared\metagmo-comments\collect.log` と、DB の `runs` 表に残ります。
+タスクを 2 つ登録します: 毎日 03:23 の `metagmo-comment-collector`（入れてから集める）と、07:30 の `metagmo-comment-publish`（朝に分けた分を入れるだけ）。記録は `D:\dev\shared\metagmo-comments\collect.log` と、DB の `runs` 表に残ります。
 
-## 分類して本番の票にする（2026-12-13 Kira 決定）
+## 分類して本番の票にする（2026-12-13 Kira 決定・12-16 D-034 で時刻と件数を変更）
 
-毎晩の流れは 2 つに分かれています。
+毎日の流れは次のとおりです（D-034: 作品を選ばず、マガポケで最初に出た話を全部ページにし、翌日の朝に票まで入れる）。
 
 | いつ | 誰が | 何を |
 |---|---|---|
-| 夕方 | Claude の定期実行（scheduled task `metagmo-comment-classify`） | `node src/pending.mjs` で未分類のコメントを書き出し、読んで 13 タグに分け、`node src/label.mjs <ファイル>` で手元の `labels` 表に記録する |
-| 03:23 | Windows のタスク（`nightly.mjs`） | `publish.mjs` で記録した分類を本番の「本家の票」に入れ、続けて `collect.mjs` で集める |
+| 01:00 | Worker の Cron（本番） | マガポケの連載一覧の全作品の RSS を読み、新しい話のページを作る（作品の行もこの時に自動で作る） |
+| 03:23 | Windows のタスク `metagmo-comment-collector`（`nightly.mjs`） | `publish.mjs` で分けてある分類を本番の「本家の票」に入れ、続けて `collect.mjs --site` で本番の話のうち今晩が読む日（最初に出た日の翌日・8 日目・15 日目）の話を読む |
+| 06:30 | Claude の定期実行（scheduled task `metagmo-comment-classify`） | `node src/pending.mjs` で未分類のコメントを書き出し、読んで 13 タグに分け、`node src/label.mjs <ファイル>` で手元の `labels` 表に記録する |
+| 07:30 | Windows のタスク `metagmo-comment-publish`（`nightly.mjs --publish-only`） | `publish.mjs` で朝に分けた分を本番へ入れる |
+
+- 1 話 50 件まで（D-034）: 2026-12-16 以後に最初に出た話は、いいねの多い上位 50 件だけを書き出して票にする（`labels.mjs` の `LABELS_PER_EPISODE`・`CAP_FROM`）。読み直しで上位から落ちたコメントの票は `publish.mjs` が外し（分類は残す）、上位に戻れば分け直さずに入れ直す。それより前の 15 話は今の票のまま選び直さない。ファクトの「M 件を読み」は上位 50 件のうち分けた数。
 
 - 分け方は D-028（`spec.md` §7）: 1 コメント = 1 票。批判も選り分けずに数え、ほかに当たらない感想は「その他」。`none` は作品と関係のない宣伝と意味の取れないものだけで、票にしないが読んだ件数には入る。
 - 本番に書くのは node（`publish.mjs` → `wrangler d1 execute --remote`）で、Claude は本番に触れない。書くのは漫画の話の本家の票（BOT の印つきの票・`vote_imports`・`comments_done_at`）だけ。無人で書いてよい根拠は `D:\dev\AGENTS.md`「統合（merge / push）の権限」の例外（2026-12-13）。

@@ -34,6 +34,24 @@ export function needsFetch(publishedAt, fetchedAt, now) {
   return false;
 }
 
+/**
+ * 本番の話（D-034）を読む日: 最初に出た日の翌日・8 日目・15 日目（2026-12-16 Kira）。
+ * 手元の 約 9.5 万件で、付いたコメントは 1 日目まで 38%・8 日目まで 63%・15 日目まで 81%（7〜8・14〜15 日目に波）。
+ */
+export const SITE_READ_DAYS = [1, 8, 15];
+
+/**
+ * 本番の話を今読むか。いちばん最近に来た読む日（SITE_READ_DAYS）より後にまだ読んでいなければ読む。
+ * 晩を 1 つ飛ばしても次の晩に読む。15 日目の後に読んだ話は、もう読まない。
+ */
+export function siteReadDue(publishedAt, fetchedAt, now) {
+  const pub = Date.parse(publishedAt);
+  let slot = null;
+  for (const d of SITE_READ_DAYS) if (now - pub >= d * DAY) slot = d;
+  if (slot === null) return false;
+  return !fetchedAt || Date.parse(fetchedAt) < pub + slot * DAY;
+}
+
 /** 前の話をたどる範囲か（公開が backfillDays 日より前の話はたどらない）。 */
 export function withinBackfill(publishedAt, now, backfillDays) {
   return now - Date.parse(publishedAt) <= backfillDays * DAY;

@@ -10,6 +10,9 @@ import {
   COUNTED_ONLY,
   TAGS,
   addEpisodeTag,
+  capped,
+  keptComments,
+  pendingComments,
   buildPublishSql,
   ensureLabels,
   episodeTagId,
@@ -190,4 +193,57 @@ test("入れ直し: 件数だけで入れた分が残る話は入れ直さず、
   assert.deepEqual(imports(prod)[0], { entity_id: "mgpk-1", sample_size: 3, votes: 3, real: 3, model: "Claude（ブラウザ）" });
   markPublished(local, plan.marks);
   assert.equal(buildPublishSql(local, site).statements.length, 0);
+});
+
+test("1 話 50 件の上限（D-034）: いいねの上位 50 件だけ書き出して票にし、読み直しで上位から落ちた票は外し、戻れば分け直さずに入れ直す", () => {
+  const { local, prod } = setup();
+  const capSite = [{ source: "mgpk", episode_id: "1" }, { source: "mgpk", episode_id: "2", published_at: "2026-12-16T15:00:00.000Z" }];
+  const add = local.prepare("INSERT INTO comments VALUES ('mgpk', ?, '2', NULL, NULL, ?, '本文', 'x', 'x')");
+  for (let i = 1; i <= 55; i++) add.run(`e${i}`, 100 - i); // e1 がいちばん多い。d1・d2 は 0 件
+  const likes = local.prepare("UPDATE comments SET likes = ? WHERE comment_id = ?");
+  const votesOn2 = () =>
+    prod
+      .prepare("SELECT v.id FROM votes v JOIN tags t ON t.id = v.tag_id WHERE t.entity_id = 'mgpk-2' ORDER BY v.id")
+      .all()
+      .map((r) => r.id);
+  const publish = () => {
+    const plan = buildPublishSql(local, capSite);
+    prod.exec(plan.statements.join("\n"));
+    markPublished(local, plan.marks);
+    return plan;
+  };
+
+  const first = pendingComments(local, capSite).filter((r) => r.episode_id === "2");
+  assert.equal(first.length, 50);
+  assert.deepEqual(first.slice(0, 2).map((r) => r.comment_id), ["e1", "e2"]);
+  assert.ok(!first.some((r) => ["e51", "d1"].includes(r.comment_id)));
+  saveLabels(local, first.map((r) => ({ source: "mgpk", comment_id: r.comment_id, episode_id: "2", tag: r.comment_id === "e2" ? "none" : "笑える" })));
+  publish();
+  assert.equal(votesOn2().length, 49);
+  assert.deepEqual(imports(prod)[1], { entity_id: "mgpk-2", sample_size: 50, votes: 49, real: 49, model: "Claude（定期実行）" });
+
+  // 読み直しで e51 が上位に入り、e50 が落ちる。書き出すのは e51 だけ。
+  likes.run(1000, "e51");
+  const pendingOn2 = () => pendingComments(local, capSite).filter((r) => r.episode_id === "2").map((r) => r.comment_id);
+  assert.deepEqual(pendingOn2(), ["e51"]);
+  saveLabels(local, [{ source: "mgpk", comment_id: "e51", episode_id: "2", tag: "神回" }]);
+  publish();
+  assert.ok(votesOn2().includes("mc-mgpk-e51"));
+  assert.ok(!votesOn2().includes("mc-mgpk-e50"));
+  assert.equal(imports(prod)[1].sample_size, 50);
+  assert.equal(imports(prod)[1].real, 49);
+
+  // e50 が上位に戻り、e49 が落ちる。分け直さずに e50 の票が戻る。
+  likes.run(2000, "e50");
+  assert.deepEqual(pendingOn2(), []);
+  publish();
+  assert.ok(votesOn2().includes("mc-mgpk-e50"));
+  assert.ok(!votesOn2().includes("mc-mgpk-e49"));
+  assert.equal(imports(prod)[1].real, 49);
+  assert.equal(buildPublishSql(local, capSite).statements.length, 0);
+
+  // 上限を当てない話（published_at が無い・12-16 より前）は今までどおり全部。
+  assert.equal(capped({ source: "mgpk", episode_id: "1" }), false);
+  assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-15T14:59:59.000Z" }), false);
+  assert.equal(keptComments(local, capSite[0]), null);
 });

@@ -31,7 +31,7 @@ export const mgpk = {
   name: "マガポケ",
   termsUrl: "https://pocket.shonenmagazine.com/article/terms_of_service",
   termsMarker: "2025年5月25日（現規約）",
-  /** 投稿順で全部読む（2026-12-13 Kira「全件読んで」。それまではいいね順の上位 200 件）。 */
+  /** 投稿順で全部読む（2026-12-13 Kira「全件読んで」。それまではいいね順の上位 200 件）。--site は 1 話 50 件をいいね順で（D-034）。 */
   maxComments: 2000,
 
   async listEpisodes(_page, work, userAgent) {
@@ -41,40 +41,62 @@ export const mgpk = {
     return parseFeed(await res.text(), work.seriesId);
   },
 
+  /**
+   * 開いている話のコメントを読む。limits.order が "likes" なら いいね順（既定のタブ）で maxComments 件まで読み（D-034 の 1 話 50 件）、
+   * いいね順に出る分が足りない時（いいね 0 件のコメントはいいね順に出ない）だけ投稿順に切り替えて埋める。
+   * それ以外は投稿順で maxComments 件まで読む（2026-12-13「全件読んで」の読み方）。
+   */
   async readComments(page, limits) {
     const countText = await textUntilStable(page, ".p-episode__header-comment", /\(\d/);
+    const commentTotal = parseCount(countText);
     await page.locator("#comment").scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
-    const byPost = page.locator(TAB, { hasText: "投稿順" }).first();
-    if (!(await byPost.isVisible({ timeout: 8000 }).catch(() => false))) {
-      throw new Error("コメント欄に「投稿順」のタブが無い（画面の作りが変わった可能性。いいね順だけでは いいね 0 件のコメントを読めない）");
-    }
-    await byPost.click({ timeout: 5000 });
-    await page.waitForTimeout(limits.clickDelayMs);
-    const r = await clickMore(page, {
-      item: ITEM,
-      more: page.locator("#comment .p-episode-comment-tab-content.is-selected .p-episode-comment-tab-content__more a"),
-      limits,
-    });
-    const raw = await page.evaluate((sel) =>
-      [...document.querySelectorAll(sel)].map((li) => ({
-        uid: li.querySelector(".p-episode-comment-user__id-txt")?.textContent ?? "",
-        text: li.querySelector(".p-episode-comment-tab-content__item-txt")?.textContent ?? "",
-        likes: li.querySelector(".p-episode-comment-tab-content__item-like")?.textContent ?? "",
-        date: li.querySelector(".p-episode-comment-tab-content__item-date")?.textContent ?? "",
-      })), ITEM);
     const episodeId = page.url().split("/").pop().split(/[?#]/)[0];
     const now = Date.now();
-    return {
-      ...r,
-      commentTotal: parseCount(countText),
-      comments: raw.filter((c) => c.text.trim()).slice(0, limits.maxComments).map((c) => ({
+    const byPost = page.locator(TAB, { hasText: "投稿順" }).first();
+    const switchToPost = async () => {
+      if (!(await byPost.isVisible({ timeout: 8000 }).catch(() => false))) {
+        throw new Error("コメント欄に「投稿順」のタブが無い（画面の作りが変わった可能性。いいね順だけでは いいね 0 件のコメントを読めない）");
+      }
+      await byPost.click({ timeout: 5000 });
+      await page.waitForTimeout(limits.clickDelayMs);
+    };
+    const readTab = async () => {
+      const r = await clickMore(page, {
+        item: ITEM,
+        more: page.locator("#comment .p-episode-comment-tab-content.is-selected .p-episode-comment-tab-content__more a"),
+        limits,
+      });
+      const raw = await page.evaluate((sel) =>
+        [...document.querySelectorAll(sel)].map((li) => ({
+          uid: li.querySelector(".p-episode-comment-user__id-txt")?.textContent ?? "",
+          text: li.querySelector(".p-episode-comment-tab-content__item-txt")?.textContent ?? "",
+          likes: li.querySelector(".p-episode-comment-tab-content__item-like")?.textContent ?? "",
+          date: li.querySelector(".p-episode-comment-tab-content__item-date")?.textContent ?? "",
+        })), ITEM);
+      const comments = raw.filter((c) => c.text.trim()).slice(0, limits.maxComments).map((c) => ({
         // 画面にコメントの番号が無いので、話・投稿者の ID・本文から作る（投稿者の ID そのものは残さない）。
         id: createHash("sha256").update(`${episodeId}\n${c.uid}\n${c.text}`).digest("hex").slice(0, 24),
         seq: null,
         body: c.text.trim(),
         likes: Number(c.likes.replace(/\D/g, "")) || 0,
         postedOn: relativeDate(c.date, now),
-      })),
+      }));
+      return { ...r, comments };
     };
+
+    if (limits.order !== "likes") {
+      await switchToPost();
+      return { ...(await readTab()), commentTotal };
+    }
+    const liked = await readTab();
+    if (liked.comments.length >= limits.maxComments || (commentTotal !== null && liked.comments.length >= commentTotal)) {
+      return { ...liked, commentTotal };
+    }
+    // いいね順に出る分が足りない: 投稿順に切り替えて、上限まで埋める（同じコメントは 1 つにする）。
+    await switchToPost();
+    const posted = await readTab();
+    const seen = new Set(liked.comments.map((c) => c.id));
+    const comments = [...liked.comments, ...posted.comments.filter((c) => !seen.has(c.id))].slice(0, limits.maxComments);
+    return { clicks: liked.clicks + posted.clicks, buttonLeft: posted.buttonLeft, commentTotal, comments };
   },
 };

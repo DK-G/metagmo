@@ -100,9 +100,29 @@ export function addEpisodeTag(dir, source, episodeId, name) {
   return true;
 }
 
+/** 1 話で票にするコメントの数（D-034・2026-12-16 Kira「全部の話・1 話 50 件まで」）。いいねの多い順。 */
+export const LABELS_PER_EPISODE = 50;
+/**
+ * この日時より後に最初に出た話から、1 話 50 件の上限を当てる（2026-12-16 日本時間 0 時）。
+ * それより前の話（D-028 で集めた分を全部分けた 15 話）は今の票のまま残し、選び直さない。
+ */
+export const CAP_FROM = "2026-12-15T15:00:00.000Z";
+/** 上限を当てる話か。siteEpisode: { source, episode_id, published_at? }（published_at が無ければ当てない）。 */
+export const capped = (e) => typeof e.published_at === "string" && e.published_at >= CAP_FROM;
+
+/** 上限を当てる話の、今いいねの多い上位 50 件のコメントの id。当てない話は null。 */
+export function keptComments(db, e) {
+  if (!capped(e)) return null;
+  const rows = db
+    .prepare("SELECT comment_id FROM comments WHERE source = ? AND episode_id = ? ORDER BY likes DESC, comment_id LIMIT ?")
+    .all(e.source, e.episode_id, LABELS_PER_EPISODE);
+  return new Set(rows.map((r) => r.comment_id));
+}
+
 /**
  * 本番にある話（site-episodes.json の中身）のうち、まだ分類していないコメント。いいねの多い順。
- * siteEpisodes: [{ source, episode_id }]。取り下げたコメントは手元から消えているので出てこない。
+ * siteEpisodes: [{ source, episode_id, published_at? }]。取り下げたコメントは手元から消えているので出てこない。
+ * 上限を当てる話（capped）は、いいねの上位 50 件のうちの未分類だけ（読み直しで上位に入った分もここで出る）。
  */
 export function pendingComments(db, siteEpisodes, limit = Infinity) {
   ensureLabels(db);
@@ -114,7 +134,9 @@ export function pendingComments(db, siteEpisodes, limit = Infinity) {
       ORDER BY c.likes DESC, c.comment_id`,
   );
   for (const e of siteEpisodes) {
+    const kept = keptComments(db, e);
     for (const row of stmt.all(e.source, e.episode_id)) {
+      if (kept && !kept.has(row.comment_id)) continue;
       if (out.length >= limit) return out;
       out.push(row);
     }
@@ -211,8 +233,20 @@ export function buildPublishSql(db, siteEpisodes, now = new Date().toISOString()
   const marks = { imported: [], removed: [], rebuilt: [] };
   let votes = 0;
   let unremovable = 0;
-  const site = new Set(siteEpisodes.map((e) => `${e.source}\t${e.episode_id}`));
+  const site = new Map(siteEpisodes.map((e) => [`${e.source}\t${e.episode_id}`, e]));
   const onSite = (l) => site.has(`${l.source}\t${l.episode_id}`);
+  // 1 話 50 件の上限（D-034）。上限を当てない話は null。
+  const keptCache = new Map();
+  const keptOf = (source, ep) => {
+    const key = `${source}\t${ep}`;
+    if (!keptCache.has(key)) keptCache.set(key, site.has(key) ? keptComments(db, site.get(key)) : null);
+    return keptCache.get(key);
+  };
+  const inKept = (l) => {
+    const kept = keptOf(l.source, l.episode_id);
+    return kept === null || kept.has(l.comment_id);
+  };
+  const commentExists = db.prepare("SELECT 1 AS x FROM comments WHERE source = ? AND comment_id = ?");
   const episodeWhere = (source, ep) =>
     `FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
 WHERE w.source_id = ${q(source)} AND e.source_episode_id = ${q(ep)} AND w.comments_blocked_at IS NULL`;
@@ -240,11 +274,17 @@ WHERE w.source_id = ${q(source)} AND e.source_episode_id = ${q(ep)} AND w.commen
     pre.push(`DELETE FROM votes WHERE import_id = ${importOf(r.source, r.episode_id)};`);
   }
 
+  // 入れる分: まだ入れていない分類と、入れ直す話の分類。上限を当てる話は上位 50 件の分だけ。
+  // 読み直しで上位から落ちて外した分類（removed_at があり、コメントは手元にある）が、また上位に戻ったら入れ直す。
   const todo = db
-    .prepare("SELECT source, comment_id, episode_id, tag, imported_at FROM labels WHERE removed_at IS NULL ORDER BY source, episode_id")
+    .prepare("SELECT source, comment_id, episode_id, tag, imported_at, removed_at FROM labels ORDER BY source, episode_id")
     .all()
-    .filter((l) => onSite(l))
-    .filter((l) => rebuildKeys.has(`${l.source}\t${l.episode_id}`) || !l.imported_at);
+    .filter((l) => onSite(l) && inKept(l))
+    .filter((l) =>
+      l.removed_at === null
+        ? rebuildKeys.has(`${l.source}\t${l.episode_id}`) || !l.imported_at
+        : keptOf(l.source, l.episode_id) !== null && l.tag !== COUNTED_ONLY && commentExists.get(l.source, l.comment_id) !== undefined,
+    );
 
   const newTags = new Set();
   for (const l of todo) {
@@ -284,7 +324,24 @@ WHERE w.source_id = ${q(l.source)} AND e.source_episode_id = ${q(l.episode_id)} 
     if (onSite(l)) touched.add(`${l.source}\t${l.episode_id}`);
   }
 
+  // 読み直しでいいねの上位 50 件から落ちたコメントの票は外す（D-034）。分類は残し、上位に戻れば上の todo で入れ直す。
+  const dropped = db
+    .prepare(
+      `SELECT l.source, l.comment_id, l.episode_id, l.tag FROM labels l
+        JOIN comments c ON c.source = l.source AND c.comment_id = l.comment_id
+        WHERE l.imported_at IS NOT NULL AND l.removed_at IS NULL AND l.tag <> ?`,
+    )
+    .all(COUNTED_ONLY)
+    .filter((l) => onSite(l) && !inKept(l));
+  for (const l of dropped) {
+    marks.removed.push(l);
+    if (l.tag !== NONE) statements.push(`DELETE FROM votes WHERE id = ${q(voteId(l.source, l.comment_id))};`);
+    touched.add(`${l.source}\t${l.episode_id}`);
+  }
+
   // 読んだ件数と票の数: 手元にあるコメントの分類＋件数だけで入れた分のうち手元から消えたもの（本番の票は残っている）。
+  // 上限を当てる話は、いいねの上位 50 件のうち分類した分だけを数える。
+  const labelsOf = db.prepare("SELECT comment_id, tag FROM labels WHERE source = ? AND episode_id = ?");
   const counts = db.prepare(
     `SELECT COUNT(*) AS read, SUM(tag <> ?) AS votes FROM labels l
       WHERE l.source = ? AND l.episode_id = ?
@@ -295,9 +352,18 @@ WHERE w.source_id = ${q(l.source)} AND e.source_episode_id = ${q(l.episode_id)} 
   const blocks = [];
   for (const key of touched) {
     const [source, ep] = key.split("\t");
-    const c = counts.get(NONE, source, ep, COUNTED_ONLY);
-    const read = Number(c.read);
-    const voted = Number(c.votes ?? 0);
+    const kept = keptOf(source, ep);
+    let read;
+    let voted;
+    if (kept) {
+      const mine = labelsOf.all(source, ep).filter((l) => kept.has(l.comment_id));
+      read = mine.length;
+      voted = mine.filter((l) => l.tag !== NONE).length;
+    } else {
+      const c = counts.get(NONE, source, ep, COUNTED_ONLY);
+      read = Number(c.read);
+      voted = Number(c.votes ?? 0);
+    }
     const info = epInfo.get(source, ep) ?? {};
     const total = info.comment_total ?? null;
     blocks.push(
@@ -323,7 +389,8 @@ ON CONFLICT (id) DO UPDATE SET content = excluded.content, source_url = excluded
 
 /** 本番に入れ終わった後で、手元に印を付ける。 */
 export function markPublished(db, marks, at = new Date().toISOString()) {
-  const imp = db.prepare("UPDATE labels SET imported_at = ? WHERE source = ? AND comment_id = ?");
+  // 入れた分は removed_at を消す（上位から落ちて外した分類が、上位に戻って入れ直された時）。
+  const imp = db.prepare("UPDATE labels SET imported_at = ?, removed_at = NULL WHERE source = ? AND comment_id = ?");
   const rem = db.prepare("UPDATE labels SET removed_at = ? WHERE source = ? AND comment_id = ?");
   const reb = db.prepare("DELETE FROM rebuilds WHERE source = ? AND episode_id = ?");
   db.exec("BEGIN");

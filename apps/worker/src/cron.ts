@@ -1,12 +1,27 @@
 // 毎日の流れ（Cron Triggers。wrangler.jsonc の triggers）。Kira 決定 12-05:
 //   1. その日に更新された話のページを作る（作品ごとの公式 RSS を 1 回ずつ読む）。
+//      D-034（2026-12-16）から、作品は人が選ばず、取得元の連載一覧（SERIES_LISTERS）の全作品を見る。
+//      まだ登録していない作品は、直近 DISCOVER_WINDOW_DAYS 日に話が出ていた時だけ manga_works に入れる。
 //   2. 公開から一週間たった話の、本家の感想を読んで分類し、票にする。
 // 2 は取得元の comments_enabled が 1 で、取り方（FETCHERS）があり、ANTHROPIC_API_KEY がある時だけ動く。
 // どれかが欠けていれば何もせず、話は次の日にもう一度対象になる。
 
 import type { Env } from "./index";
 import { purgeOldViews } from "./related";
-import { ingestFeed, listSources, listWorks, type MangaEpisode, type MangaSource } from "./manga";
+import {
+  DISCOVER_WINDOW_DAYS,
+  freshItems,
+  ingestFeed,
+  listSources,
+  listWorks,
+  MGPK_SERIES_URL,
+  parseMgpkSeries,
+  registerWork,
+  type DiscoveredWork,
+  type MangaEpisode,
+  type MangaSource,
+  type MangaWork,
+} from "./manga";
 import {
   claudeClassifier,
   importClassified,
@@ -25,11 +40,28 @@ export const FETCHERS: Record<string, CommentFetcher | undefined> = {};
 /** 1 回の実行で感想を読む話の上限（取得元への負荷と API の費用を抑える）。 */
 export const COMMENTS_PER_RUN = 10;
 
+/** 取得元の連載一覧を読んで、作品の一覧を返す（D-034）。 */
+export type SeriesLister = (fetchFn: typeof fetch) => Promise<DiscoveredWork[]>;
+
+/** 取得元ごとの連載一覧の読み方。載っていない取得元は、登録済みの作品だけを見る。 */
+export const SERIES_LISTERS: Record<string, SeriesLister | undefined> = {
+  mgpk: async (fetchFn) => {
+    const res = await fetchFn(MGPK_SERIES_URL, { headers: { "User-Agent": USER_AGENT } });
+    if (!res.ok) throw new Error(`一覧 ${res.status}`);
+    return parseMgpkSeries(await res.text());
+  },
+};
+
+/** RSS を同時に読む数（取得元の CDN への負荷を抑える。1 日 約 650 件を 3 本ずつ）。 */
+export const FEED_CONCURRENCY = 3;
+
 export interface DailyDeps {
   fetch: typeof fetch;
   fetchers: Record<string, CommentFetcher | undefined>;
   /** 無ければ ANTHROPIC_API_KEY から作る。鍵も無ければ感想の取り込みは飛ばす。 */
   classifier?: Classifier;
+  /** 無ければ連載一覧は読まず、登録済みの作品だけを見る（テストの既定）。 */
+  listers?: Record<string, SeriesLister | undefined>;
 }
 
 /**
@@ -39,10 +71,13 @@ export interface DailyDeps {
 export const productionDeps = (): DailyDeps => ({
   fetch: (input, init) => fetch(input, init),
   fetchers: FETCHERS,
+  listers: SERIES_LISTERS,
 });
 
 export interface DailyReport {
   created: number;
+  /** この回に新しく manga_works に入れた作品の数（D-034）。 */
+  worksAdded: number;
   feedErrors: string[];
   imported: number;
   skipped: string[];
@@ -50,8 +85,19 @@ export interface DailyReport {
   viewsPurged: number;
 }
 
+type FeedJob = { source: MangaSource; work: MangaWork; found?: undefined } | { source: MangaSource; work?: undefined; found: DiscoveredWork };
+
+/** items を n 本ずつ並べて処理する。 */
+async function inPool<T>(items: T[], n: number, run: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) await run(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, lane));
+}
+
 export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<DailyReport> {
-  const report: DailyReport = { created: 0, feedErrors: [], imported: 0, skipped: [], viewsPurged: 0 };
+  const report: DailyReport = { created: 0, worksAdded: 0, feedErrors: [], imported: 0, skipped: [], viewsPurged: 0 };
   try {
     report.viewsPurged = await purgeOldViews(env, now);
   } catch (e) {
@@ -59,20 +105,51 @@ export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<Da
   }
   const sources = new Map((await listSources(env)).map((s) => [s.id, s]));
 
+  const jobs: FeedJob[] = [];
+  const known = new Set<string>();
   for (const work of await listWorks(env)) {
     const source = sources.get(work.source_id);
     if (!source) continue;
+    known.add(`${work.source_id}:${work.source_title_id}`);
+    jobs.push({ source, work });
+  }
+  for (const source of sources.values()) {
+    const lister = deps.listers?.[source.id];
+    if (!lister) continue;
     try {
-      const res = await deps.fetch(work.feed_url, { headers: { "User-Agent": USER_AGENT } });
-      if (!res.ok) {
-        report.feedErrors.push(`${work.id}: ${res.status}`);
-        continue;
+      for (const found of await lister(deps.fetch)) {
+        if (known.has(`${source.id}:${found.source_title_id}`)) continue;
+        known.add(`${source.id}:${found.source_title_id}`);
+        jobs.push({ source, found });
       }
-      report.created += await ingestFeed(env, source, work, await res.text(), now);
     } catch (e) {
-      report.feedErrors.push(`${work.id}: ${e instanceof Error ? e.message : String(e)}`);
+      // 一覧が読めなくても、登録済みの作品は続ける。
+      report.feedErrors.push(`${source.id} の連載一覧: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+
+  await inPool(jobs, FEED_CONCURRENCY, async (job) => {
+    const label = job.work ? job.work.id : `${job.source.id}-${job.found.source_title_id}`;
+    try {
+      const res = await deps.fetch(job.work ? job.work.feed_url : job.found.feed_url, { headers: { "User-Agent": USER_AGENT } });
+      if (!res.ok) {
+        report.feedErrors.push(`${label}: ${res.status}`);
+        return;
+      }
+      const xml = await res.text();
+      if (job.work) {
+        report.created += await ingestFeed(env, job.source, job.work, xml, now);
+        return;
+      }
+      // まだ登録していない作品は、直近に話が出ていた時だけ入れる（話の無い作品を一覧に並べない）。
+      if (freshItems(xml, now, DISCOVER_WINDOW_DAYS).length === 0) return;
+      const work = await registerWork(env, job.source, job.found);
+      report.worksAdded++;
+      report.created += await ingestFeed(env, job.source, work, xml, now, DISCOVER_WINDOW_DAYS);
+    } catch (e) {
+      report.feedErrors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  });
 
   await importDueComments(env, now, deps, sources, report);
   return report;

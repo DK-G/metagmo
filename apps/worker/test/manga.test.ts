@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
-import { TAG_VOCAB, parseFeed, type MangaEpisode } from "../src/manga";
+import { TAG_VOCAB, parseFeed, parseMgpkSeries, type MangaEpisode } from "../src/manga";
 import { renderBuyLinks, roughCount } from "../src/manga-lead";
 import { SITE_FOOTER } from "../src/site-pages";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
@@ -134,6 +134,95 @@ describe("毎日の流れ: 話のページを作る", () => {
     const { fn } = fakeFetch({ [`https://feed.example/${work}.xml`]: 503 });
     const report = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers });
     expect(report.feedErrors).toContain(`${work}: 503`);
+  });
+});
+
+describe("毎日の流れ: 連載一覧の全作品を見る（D-034）", () => {
+  const found = (id: string, title = `見つけた作品${id}`) => ({
+    source_title_id: id,
+    title,
+    title_url: `https://pocket.example/title/${id}`,
+    feed_url: `https://feed.example/found-${id}.xml`,
+  });
+
+  it("直近 2 日に話が出た作品だけ登録して話のページを作る。古い話だけ・宣伝だけの作品と、登録済みの作品は増やさない", async () => {
+    const { source, work } = await setup();
+    const lister = async () => [
+      found("70001", "新しい話のある作品"),
+      found("70002"),
+      found("70003"),
+      { ...found("01524"), feed_url: "https://feed.example/never.xml" },
+    ];
+    const { fn, calls } = fakeFetch({
+      [`https://feed.example/${work}.xml`]: feed(item("910101", "【第1話】登録済み", "Sat, 05 Dec 2026 00:00:00 +0900")),
+      "https://feed.example/found-70001.xml": feed(
+        item("910201", "【第9話】昨日の話", "Sat, 05 Dec 2026 00:00:00 +0900", "見つけた作者"),
+        item("910202", "【第8話】三日前の話", "Thu, 03 Dec 2026 00:00:00 +0900"),
+      ),
+      "https://feed.example/found-70002.xml": feed(item("910301", "【第5話】三日前の話", "Thu, 03 Dec 2026 00:00:00 +0900")),
+      "https://feed.example/found-70003.xml": feed(item("910401", "【単行本宣伝話】", "Sat, 05 Dec 2026 00:00:00 +0900")),
+    });
+    const report = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers, listers: { [source]: lister } });
+    expect(report.worksAdded).toBe(1);
+    expect(report.created).toBe(2);
+    expect(calls).not.toContain("https://feed.example/never.xml");
+
+    const added = await env.DB.prepare("SELECT id, title, author, title_url, feed_url FROM manga_works WHERE source_id = ? AND source_title_id = '70001'")
+      .bind(source)
+      .first();
+    expect(added).toEqual({
+      id: `${source}-70001`,
+      title: "新しい話のある作品",
+      author: "見つけた作者",
+      title_url: "https://pocket.example/title/70001",
+      feed_url: "https://feed.example/found-70001.xml",
+    });
+    expect(await episodeOf(`${source}-70001`, "910201")).not.toBeNull();
+    expect(await episodeOf(`${source}-70001`, "910202")).toBeNull();
+    const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM manga_works WHERE source_id = ? AND source_title_id IN ('70002', '70003')")
+      .bind(source)
+      .first<{ n: number }>();
+    expect(others!.n).toBe(0);
+
+    const again = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers, listers: { [source]: lister } });
+    expect(again.worksAdded).toBe(0);
+    expect(again.created).toBe(0);
+  });
+
+  it("連載一覧が読めなくても記録して、登録済みの作品は続ける", async () => {
+    const { source, work } = await setup();
+    const { fn } = fakeFetch({
+      [`https://feed.example/${work}.xml`]: feed(item("910501", "【第2話】登録済み", "Sat, 05 Dec 2026 00:00:00 +0900")),
+    });
+    const lister = async () => {
+      throw new Error("一覧 503");
+    };
+    const report = await runDaily(env, NOW, { fetch: fn, fetchers: noFetchers, listers: { [source]: lister } });
+    expect(report.feedErrors).toContain(`${source} の連載一覧: 一覧 503`);
+    expect(report.created).toBe(1);
+  });
+});
+
+describe("parseMgpkSeries", () => {
+  it("曜日の欄から作品の番号・題・RSS の URL を拾い、2 つの欄にある作品は 1 つにする", () => {
+    const li = (id: string, ep: string, title: string) =>
+      `<li class="c-series-items__item" style="display:block;"><a href="/title/${id}/episode/${ep}" class="c-series-item"><div class="c-series-item__detail"><h3 class="c-series-item__ttl">${title}</h3></div></a></li>`;
+    const html = `<div id="monday" class="p-series__sec"><ul>${li("02229", "377650", "ヤニねこ")}${li("01330", "1", "A&amp;B")}</ul></div>
+<div id="thursday" class="p-series__sec"><ul>${li("02229", "377650", "ヤニねこ")}</ul></div>`;
+    expect(parseMgpkSeries(html)).toEqual([
+      {
+        source_title_id: "02229",
+        title: "ヤニねこ",
+        title_url: "https://pocket.shonenmagazine.com/title/02229",
+        feed_url: "https://mgpk-cdn.magazinepocket.com/static/rss/2229/feed.xml",
+      },
+      {
+        source_title_id: "01330",
+        title: "A&B",
+        title_url: "https://pocket.shonenmagazine.com/title/01330",
+        feed_url: "https://mgpk-cdn.magazinepocket.com/static/rss/1330/feed.xml",
+      },
+    ]);
   });
 });
 
