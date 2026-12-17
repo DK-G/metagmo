@@ -319,10 +319,18 @@ export interface RecentEpisode extends MangaEpisode {
   work_title: string;
 }
 
-export async function listRecentEpisodes(env: Env, limit: number): Promise<RecentEpisode[]> {
+/**
+ * 新着の話（公開の新しい順）。votedOnly は票が 1 つ以上ある話だけ（トップの「漫画の新しい話」。
+ * 2026-12-17 Kira「トップの表示はコメントが入ったものにしたい」。D-034 で感想の入る前の話のページが毎日並ぶため）。
+ */
+export async function listRecentEpisodes(env: Env, limit: number, opts: { votedOnly?: boolean } = {}): Promise<RecentEpisode[]> {
+  const voted = opts.votedOnly
+    ? "WHERE EXISTS (SELECT 1 FROM tags t JOIN votes v ON v.tag_id = t.id WHERE t.entity_id = e.entity_id)"
+    : "";
   const { results } = await env.DB.prepare(
     `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
+      ${voted}
       ORDER BY e.published_at DESC, e.entity_id LIMIT ?`,
   )
     .bind(limit)

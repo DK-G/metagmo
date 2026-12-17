@@ -109,6 +109,18 @@ describe("⑥ トップ", () => {
     expect(html).toContain("そのほかのページ");
   });
 
+  it("「漫画の新しい話」は票が入った話だけ。もっと新しくても票の無い話は出さない（/manga には出る）", async () => {
+    const voted = await episode("【第9話】票あり", "2026-12-13T00:00:00Z", [["笑える", 1, 1]]);
+    const fresh = await episode("【第10話】票なし", "2026-12-20T00:00:00Z", []);
+    const html = await (await SELF.fetch(`${BASE}/`)).text();
+    expect(html).toContain("漫画の新しい話");
+    expect(html.indexOf("漫画の新しい話")).toBeLessThan(html.indexOf("そのほかのページ"));
+    expect(html).toContain(`href="${voted.path}"`);
+    expect(html).not.toContain(`href="${fresh.path}"`);
+    const index = await (await SELF.fetch(`${BASE}/manga`)).text();
+    expect(index).toContain(`href="${fresh.path}"`);
+  });
+
   it("ヒーローの右は、いちばん票の多い話の実際の数（例のデモでなく）", async () => {
     await episode("【第7話】少ない", "2026-12-12T00:00:00Z", [["笑える", 2, 1]]);
     const big = await episode("【第8話】多い", "2026-12-01T00:00:00Z", [["その他", 10, 1], ["不穏", 15, 1]]);

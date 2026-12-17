@@ -341,13 +341,12 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).not.toContain('<span class="manga-pr">');
   });
 
-  it("/manga とトップに新しい話が出る", async () => {
+  it("/manga には票の無い新しい話も出る。トップには票が入るまで出さない", async () => {
     const { work } = await oneEpisode();
     const index = await (await SELF.fetch(`${BASE}/manga`)).text();
     expect(index).toContain(`href="/manga/${work}/910001"`);
     const home = await (await SELF.fetch(`${BASE}/`)).text();
-    expect(home).toContain("漫画の新しい話");
-    expect(home.indexOf("漫画の新しい話")).toBeLessThan(home.indexOf("そのほかのページ"));
+    expect(home).not.toContain(`href="/manga/${work}/910001"`);
   });
 
   it("無い作品・話は 404", async () => {

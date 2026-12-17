@@ -517,7 +517,7 @@ function renderTopEpisode(top: NonNullable<MangaTotals["top"]>): string {
 function renderMangaSection(episodes: RecentEpisode[], votes: Map<string, EpisodeVotes>): string {
   return `<section class="home-list">
 <div class="facts-panel">
-<div class="section-title"><h2>漫画の新しい話</h2><p>公開の新しい順。カードの数は票の総数です。<a href="/manga">作品の一覧</a></p></div>
+<div class="section-title"><h2>漫画の新しい話</h2><p>感想の票が入った話を、公開の新しい順に。カードの数は票の総数です。<a href="/manga">作品の一覧</a></p></div>
 <div class="facts-list">
 ${renderRecentEpisodes(episodes, votes)}
 </div>
@@ -562,7 +562,7 @@ export async function handleHome(request: Request, env: Env): Promise<Response> 
 }
 
 async function loadHomeManga(env: Env): Promise<HomeManga> {
-  const [recent, totals] = await Promise.all([listRecentEpisodes(env, HOME_MANGA_LIMIT), mangaTotals(env)]);
+  const [recent, totals] = await Promise.all([listRecentEpisodes(env, HOME_MANGA_LIMIT, { votedOnly: true }), mangaTotals(env)]);
   const votes = await episodeVotes(env, recent.map((e) => e.entity_id));
   return { recent, votes, totals };
 }
