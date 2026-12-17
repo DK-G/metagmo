@@ -242,8 +242,9 @@ test("1 話 50 件の上限（D-034）: いいねの上位 50 件だけ書き出
   assert.equal(imports(prod)[1].real, 49);
   assert.equal(buildPublishSql(local, capSite).statements.length, 0);
 
-  // 上限を当てない話（published_at が無い・12-16 より前）は今までどおり全部。
+  // 上限を当てない話（published_at が無い・12-15 より前）は今までどおり全部。12-15 0 時に出た話からは当てる。
   assert.equal(capped({ source: "mgpk", episode_id: "1" }), false);
-  assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-15T14:59:59.000Z" }), false);
+  assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-14T14:59:59.000Z" }), false);
+  assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-14T15:00:00.000Z" }), true);
   assert.equal(keptComments(local, capSite[0]), null);
 });

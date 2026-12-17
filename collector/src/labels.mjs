@@ -103,10 +103,11 @@ export function addEpisodeTag(dir, source, episodeId, name) {
 /** 1 話で票にするコメントの数（D-034・2026-12-16 Kira「全部の話・1 話 50 件まで」）。いいねの多い順。 */
 export const LABELS_PER_EPISODE = 50;
 /**
- * この日時より後に最初に出た話から、1 話 50 件の上限を当てる（2026-12-16 日本時間 0 時）。
- * それより前の話（D-028 で集めた分を全部分けた 15 話）は今の票のまま残し、選び直さない。
+ * この日時より後に最初に出た話から、1 話 50 件の上限を当てる（2026-12-15 日本時間 0 時）。
+ * それより前の話（D-028 で集めた分を全部分けた 15 話。いちばん新しいのが 12-12 に出た話）は今の票のまま残し、選び直さない。
+ * 2026-12-17 に 12-16 から 1 日早めた（Kira「12-15 に出た話にも感想を入れて」。Worker の BACKFILL_FROM と同じ時刻）。
  */
-export const CAP_FROM = "2026-12-15T15:00:00.000Z";
+export const CAP_FROM = "2026-12-14T15:00:00.000Z";
 /** 上限を当てる話か。siteEpisode: { source, episode_id, published_at? }（published_at が無ければ当てない）。 */
 export const capped = (e) => typeof e.published_at === "string" && e.published_at >= CAP_FROM;
 

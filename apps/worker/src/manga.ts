@@ -188,10 +188,11 @@ export async function ingestFeed(
 ): Promise<number> {
   // 作品を入れた日の DISCOVER_WINDOW_DAYS 日前より古い話は作らない（D-034。入れた翌日に 8 日の窓で数日前の話をまとめて作らない）。
   const createdMs = work.created_at ? Date.parse(work.created_at) : NaN;
-  const days =
+  const floored =
     Number.isNaN(createdMs) || createdMs > now.getTime()
       ? windowDays
       : Math.min(windowDays, (now.getTime() - createdMs) / DAY_MS + DISCOVER_WINDOW_DAYS);
+  const days = Math.max(floored, backfillDays(now));
   let created = 0;
   for (const item of freshItems(xml, now, days)) {
     if (await createEpisode(env, source, work, item)) created++;
@@ -204,6 +205,21 @@ export async function ingestFeed(
  * 取得元の全作品を毎日見るので、初回に 8 日分（数百話）を一度に作らないよう短くする。1 日取りこぼしても翌日に拾える。
  */
 export const DISCOVER_WINDOW_DAYS = 2;
+
+/**
+ * 12-15（日本時間）に出た話を一度だけ拾う（2026-12-17 Kira「12-15 に出た話にも感想を入れて」）。
+ * D-034 の初回（12-17 01:00）は、作品を入れた時刻の 2 日前（12-15 01:00）を下限にしたので、12-15 0 時に出た話を 1 時間差で外した。
+ * 12-18 01:00 の取り込み 1 回（BACKFILL_RUN_FROM〜BACKFILL_RUN_UNTIL に動く Cron）だけ、見つける窓と話を作る下限を BACKFILL_FROM まで広げる。
+ * それ以外の時刻では 0 を返し、今までの窓のまま。collector の CAP_FROM も同じ時刻。
+ */
+export const BACKFILL_FROM = "2026-12-14T15:00:00.000Z";
+export const BACKFILL_RUN_FROM = "2026-12-17T15:00:00.000Z";
+export const BACKFILL_RUN_UNTIL = "2026-12-18T15:00:00.000Z";
+export function backfillDays(now: Date): number {
+  const iso = now.toISOString();
+  if (iso < BACKFILL_RUN_FROM || iso >= BACKFILL_RUN_UNTIL) return 0;
+  return (now.getTime() - Date.parse(BACKFILL_FROM)) / DAY_MS;
+}
 
 /** 取得元の連載一覧で見つけた作品（まだ manga_works に無いかもしれない）。 */
 export interface DiscoveredWork {

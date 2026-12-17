@@ -201,6 +201,41 @@ describe("毎日の流れ: 連載一覧の全作品を見る（D-034）", () => 
     expect(report.feedErrors).toContain(`${source} の連載一覧: 一覧 503`);
     expect(report.created).toBe(1);
   });
+
+  it("12-18 01:00 の 1 回だけ、12-15 0 時に出た話まで拾う（作品の登録も話のページも）。前後の回は今までの窓", async () => {
+    const BACKFILL_RUN = new Date("2026-12-17T16:00:00.000Z"); // 12-18 01:00 JST
+    const NEXT_RUN = new Date("2026-12-18T16:00:00.000Z"); // 12-19 01:00 JST
+    const { source, work } = await setup();
+    // 12-17 01:00 に自動で入れた作品（下限は 12-15 01:00 で、12-15 0 時の話を外していた）。
+    await env.DB.prepare("UPDATE manga_works SET created_at = '2026-12-16T16:00:56.000Z' WHERE id = ?").bind(work).run();
+    const lister = async () => [found("71001"), found("71002")];
+    const routes = {
+      [`https://feed.example/${work}.xml`]: feed(
+        item("920101", "【第3話】12-15 の話", "Tue, 15 Dec 2026 00:00:00 +0900"),
+        item("920102", "【第2話】12-14 の話", "Mon, 14 Dec 2026 00:00:00 +0900"),
+      ),
+      // 12-15 にだけ話が出た作品（12-16・12-17 には出ていない）。
+      "https://feed.example/found-71001.xml": feed(item("920201", "【第7話】12-15 の話", "Tue, 15 Dec 2026 00:00:00 +0900")),
+      "https://feed.example/found-71002.xml": feed(item("920301", "【第4話】12-14 の話", "Mon, 14 Dec 2026 00:00:00 +0900")),
+    };
+    const { fn } = fakeFetch(routes);
+    const report = await runDaily(env, BACKFILL_RUN, { fetch: fn, fetchers: noFetchers, listers: { [source]: lister } });
+    expect(report.worksAdded).toBe(1);
+    expect(report.created).toBe(2);
+    expect(await episodeOf(work, "920101")).not.toBeNull();
+    expect(await episodeOf(work, "920102")).toBeNull();
+    expect(await episodeOf(`${source}-71001`, "920201")).not.toBeNull();
+    expect(await episodeOf(`${source}-71002`, "920301")).toBeNull();
+
+    // 次の回は今までの窓に戻る: 12-15 にだけ話が出た作品は、まだ登録していなければ入れない。
+    const other = await setup();
+    const later = fakeFetch({
+      [`https://feed.example/${other.work}.xml`]: feed(),
+      "https://feed.example/found-71001.xml": routes["https://feed.example/found-71001.xml"],
+    });
+    const next = await runDaily(env, NEXT_RUN, { fetch: later.fn, fetchers: noFetchers, listers: { [other.source]: async () => [found("71001")] } });
+    expect(next.worksAdded).toBe(0);
+  });
 });
 
 describe("parseMgpkSeries", () => {
