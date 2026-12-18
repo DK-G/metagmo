@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { productionDeps, runDaily } from "../src/cron";
 import { TAG_VOCAB, parseFeed, parseMgpkSeries, type MangaEpisode } from "../src/manga";
 import { renderBuyLinks, roughCount } from "../src/manga-lead";
+import { episodeLabel } from "../src/manga-pages";
 import { SITE_FOOTER } from "../src/site-pages";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
@@ -287,7 +288,8 @@ describe("話のページ・作品のページ・/manga", () => {
     // 2026-12-13 点検 ②: 大見出しは話名だけ、作品名は上の小さいリンク。<title> は全部の名前のまま。
     expect(body).toContain("<h1>【第1話】はじまり</h1>");
     expect(body).toMatch(new RegExp(`<a class="entity-kicker" href="/manga/${work}">作品\\d+</a>`));
-    expect(body).toMatch(/<title>作品\d+ 【第1話】はじまり \| メタグモ<\/title>/);
+    expect(body).toMatch(/<title>作品\d+ 【第1話】はじまり 感想 \| メタグモ<\/title>/);
+    expect(body).toMatch(/<meta name="description" content="[^"]*読んだ人の感想をタグの票で見られます。">/);
     // 2026-12-14: 話の題・作者・公開媒体・公開日はファクトへ。見出しの下の 1 行は無くし、取り込みの公式のファクトは重なるので出さない。
     expect(body).not.toContain("作者さん ・ マガポケ");
     const labels = [...body.matchAll(/<span class="fact-label">([^<]+)<\/span>/g)].map((m) => m[1]);
@@ -339,6 +341,16 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain(`href="/manga/${work}/910001"`);
     expect(body).toContain("【第1話】はじまり");
     expect(body).not.toContain('<span class="manga-pr">');
+    // M3（2026-12-19）: 検索語は「作品名＋話数」で、着くのは作品のページ。題と説明に一番新しい話を入れる。
+    expect(body).toMatch(/<title>作品\d+ 第1話までの感想 \| メタグモ<\/title>/);
+    expect(body).toMatch(/<meta name="description" content="[^"]*一番新しい話は【第1話】はじまり。[^"]*">/);
+  });
+
+  it("話数の呼び名は【】の中から取り、(2) などの枝番は外す。【】が無ければ付けない", () => {
+    expect(episodeLabel("【第229話】ゲラ")).toBe("第229話");
+    expect(episodeLabel("【第82話(2)】続き")).toBe("第82話");
+    expect(episodeLabel("【＃12】題")).toBe("＃12");
+    expect(episodeLabel("番外編")).toBeNull();
   });
 
   it("/manga には票の無い新しい話も出る。トップには票が入るまで出さない", async () => {

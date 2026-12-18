@@ -186,16 +186,26 @@ ${panel("新しい話", "公式の更新から毎日作っています。", rend
   );
 }
 
+/** 話の題から話数の呼び名を取る（「【第229話】ゲラ」→「第229話」、「【＃12】…」→「＃12」）。【】が無ければ null。 */
+export function episodeLabel(title: string): string | null {
+  const m = /^【([^】]{1,20})】/.exec(title.trim());
+  if (!m) return null;
+  return m[1].replace(/[(（][^)）]*[)）]$/, "").trim() || null;
+}
+
 /** `/manga/<作品>`。 */
 export async function handleWorkPage(request: Request, env: Env, workId: string): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
   const work = await getWork(env, workId);
   if (!work) return notFoundResponse();
   const [episodes, authors] = await Promise.all([listEpisodes(env, work.id), sameAuthorWorks(env, work)]);
-  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとのページ。読んだ人の印象をタグの票で見られます。`;
+  // 検索で当たるのは「作品名＋話数」で、着くのはこのページ（M3、2026-12-19）。題と説明に一番新しい話を入れる。
+  const latest = episodes[0];
+  const label = latest ? episodeLabel(latest.title) : null;
+  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}読んだ人の印象をタグの票で見られます。`;
   return html(
     layout({
-      title: `${work.title} | メタグモ`,
+      title: `${work.title}${label ? ` ${label}までの感想` : " 感想"} | メタグモ`,
       heading: work.title,
       lead,
       canonical: new URL(workPath(work.id), request.url).toString(),

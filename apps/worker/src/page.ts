@@ -245,6 +245,10 @@ ${body}
 export interface PageExtra {
   /** 検索に載せない（本家の感想の票が入るまでの話のページ）。 */
   noindex?: boolean;
+  /** <title> の名前の後ろに足す語（漫画の話のページは「 感想」。検索語が「作品名＋話数」なので。M3）。 */
+  titleSuffix?: string;
+  /** 説明文の後ろに足す文（同上）。 */
+  summarySuffix?: string;
   css?: string;
   /** ファクトの下に置く物（漫画の話のページは単行本の PR の帯）。PC では左の列。 */
   side?: string;
@@ -353,8 +357,8 @@ ${tagForm}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | メタグモ</title>
-<meta name="description" content="${summary}">
+<title>${title}${extra.titleSuffix ?? ""} | メタグモ</title>
+<meta name="description" content="${summary}${extra.summarySuffix ?? ""}">
 <link rel="canonical" href="${url}">
 ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:type" content="article">
@@ -522,6 +526,8 @@ async function mangaExtra(
     path: episodePath(work.id, episode.source_episode_id),
     extra: {
       noindex: imports.length === 0,
+      titleSuffix: " 感想",
+      summarySuffix: "読んだ人の感想をタグの票で見られます。",
       side: renderBuySide(work.title, env),
       nav: "manga",
       heading: {
