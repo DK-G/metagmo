@@ -40,6 +40,7 @@ import { notHidden } from "./reports";
 import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
+import { FEED_LINK } from "./feed";
 import { renderShareNote, VOTED_PARAM } from "./share";
 import { getEpisodeByEntity, getWork, listImports, episodePath, jstDate, workPath, type MangaEpisode, type MangaWork } from "./manga";
 import {
@@ -363,6 +364,7 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
+${FEED_LINK}
 <style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}</style>
 </head>
 <body>
