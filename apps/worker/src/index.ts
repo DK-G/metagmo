@@ -2,6 +2,7 @@ import { handleAdmin } from "./admin";
 import { productionDeps, runDaily } from "./cron";
 import { handleEpisodePage, handleMangaIndex, handleWorkPage } from "./manga-pages";
 import { handleApi } from "./api";
+import { FEED_PATH, handleFeed } from "./feed";
 import { handleHome } from "./home";
 import { handleFactForm, handleReportForm, handleTagForm, handleVoteForm } from "./form-routes";
 import { handleNewPage } from "./new-page";
@@ -59,6 +60,8 @@ export default {
     if (url.pathname === "/about") return handleAbout(request);
     if (url.pathname === "/new") return handleNewPage(request, env);
     if (url.pathname === "/manga" || url.pathname === "/manga/") return handleMangaIndex(request, env);
+
+    if (url.pathname === FEED_PATH) return handleFeed(request, env);
 
     const manga = /^\/manga\/([^/]+)(?:\/([^/]+))?\/?$/.exec(url.pathname);
     if (manga) {

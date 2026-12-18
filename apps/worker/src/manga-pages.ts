@@ -3,6 +3,7 @@
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
+import { FEED_LINK } from "./feed";
 import { MANGA_CSS, renderBuyLinks } from "./manga-lead";
 import {
   getEpisode,
@@ -82,6 +83,7 @@ ${SITE_ASIDE}</div>`
 <meta property="og:description" content="${escapeHtml(opts.lead)}">
 <meta property="og:url" content="${escapeHtml(opts.canonical)}">
 <meta name="twitter:card" content="summary">
+${FEED_LINK}
 <style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${opts.index ? MANGA_INDEX_CSS : ""}</style>
 </head>
 <body>
