@@ -45,7 +45,7 @@ describe("ページの票の欄（/p/:id）", () => {
     const { id, tagIds } = await page();
     const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
     // 反対の無い行は票数の 1 行を出さない（数は賛成・反対のボタンにある）。
-    const rows = [...html.matchAll(/<article class="tag-row"><div><h3>([^<]+)<\/h3><\/div>/g)].map((m) => m[1]);
+    const rows = [...html.matchAll(/<article class="tag-row"[^>]*><div><h3>([^<]+)<\/h3><\/div>/g)].map((m) => m[1]);
     expect(rows).toEqual(["票あり"]);
     expect(html).toMatch(/class="vote-up">賛成 2<\/button>/);
     expect(html).toMatch(/class="vote-down is-zero">反対 0<\/button>/);

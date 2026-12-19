@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { WRITE_HEADERS } from "./write-headers";
-import { certainty, diffSize, escapeHtml, factLabel, wordSize } from "../src/page";
+import { certainty, cloudScale, diffSize, escapeHtml, factLabel, wordSize } from "../src/page";
 
 const BASE = "https://example.com";
 
@@ -143,6 +143,18 @@ describe("ページ表示（/p/:id）", () => {
 });
 
 describe("部品", () => {
+  it("cloudScale は 1 語が突出したページで大きく、長いタグが拮抗するページで今までの大きさに収める", () => {
+    // 本番の話のページの形: 2 字の語が最大、残り 9 語は小さい。
+    const skewed = [{ chars: 2, size: 56 }, ...Array.from({ length: 9 }, () => ({ chars: 6, size: 20 }))];
+    expect(cloudScale(skewed)).toBe(1.7);
+    // 見本のページの形: 9 字前後の語が 8 つ、どれも大きい。
+    const even = Array.from({ length: 8 }, () => ({ chars: 9, size: 46 }));
+    expect(cloudScale(even)).toBe(0.85);
+    // 間は広さに応じて連続に決まり、語が無ければ 1。
+    expect(cloudScale([{ chars: 8, size: 50 }, { chars: 6, size: 40 }, { chars: 6, size: 36 }, { chars: 5, size: 30 }])).toBe(1.42);
+    expect(cloudScale([])).toBe(1);
+  });
+
   it("wordSize は総票数を 18〜56 に写す", () => {
     expect(wordSize(0, 10)).toBe(18);
     expect(wordSize(10, 10)).toBe(56);

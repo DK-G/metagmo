@@ -87,7 +87,7 @@ describe("⑦「その他」は最後", () => {
     expect(words.map((w) => w[0])).toEqual(["笑える", "不穏", "その他"]);
     expect(words[2][1]).toBeLessThanOrEqual(20);
     expect(cloud).toContain('class="cloud-word is-other"');
-    const rows = [...html.matchAll(/<article class="tag-row"><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
+    const rows = [...html.matchAll(/<article class="tag-row"[^>]*><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
     expect(rows[rows.length - 1]).toBe("その他");
   });
 });

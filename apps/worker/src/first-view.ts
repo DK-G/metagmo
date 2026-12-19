@@ -227,6 +227,70 @@ export const LAYOUT_CSS = `
 .entity-layout .vote-buttons button { min-height: 38px; padding: 0 12px; }
 .entity-layout .vote-buttons button.is-zero { border-color: var(--line); color: var(--muted); }
 .entity-layout .zero-tags { padding: 12px 0; }
+
+/*
+ * 雲が主役（2026-12-19 Kira「構成はミニマルなまま演出でメインを印象付けたい」）。
+ * 箱や飾りは足さず、(1) 突出した語は見出しより大きく（倍率 --k は page.ts の cloudScale） (2) 開いた時に票の多い順に立ち上がる
+ * (3) レンズと票で語が変形する (4) 票の行は下線の長さで同じ数を静かに繰り返す、の 4 つだけ。
+ */
+.entity-layout .cloud { gap: 10px 26px; padding: 30px 0 28px; }
+.entity-layout .cloud > .cloud-word {
+  font-size: clamp(18px, calc(var(--size) * var(--k, 0.95)), 96px);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  view-transition-class: tagword;
+}
+.entity-layout a.cloud-word:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+::view-transition-group(.tagword) { animation-duration: 560ms; }
+
+@keyframes mg-rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.94); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes mg-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes mg-grow { from { transform: scaleX(0); } }
+@keyframes mg-flash { from { background-color: color-mix(in oklab, var(--green) 16%, transparent); } }
+
+.entity-layout .cloud > a.cloud-word {
+  transform-origin: left bottom;
+  animation: mg-rise 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms + 60ms);
+}
+html.mg-same .entity-layout .cloud > a.cloud-word { animation: none; }
+.entity-layout .cloud > a.cloud-word[data-voted],
+html.mg-same .entity-layout .cloud > a.cloud-word[data-voted] {
+  animation: mg-pop 900ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards;
+}
+
+.entity-layout .tag-row { position: relative; scroll-margin-block: 35vh; }
+.entity-layout .tag-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: calc(var(--share, 0) * 100%);
+  min-width: 3px;
+  height: 2px;
+  background: var(--green);
+  transform-origin: left;
+  animation: mg-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms + 320ms);
+}
+.entity-layout .tag-row[data-tone="neg"]::after { background: var(--red); }
+.entity-layout .tag-row[data-tone="other"]::after { background: color-mix(in oklab, var(--muted) 55%, transparent); }
+html.mg-same .entity-layout .tag-row::after { animation: none; }
+.entity-layout .tag-row[data-voted],
+.entity-layout .tag-row:target { animation: mg-flash 1800ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .entity-layout .cloud > a.cloud-word,
+  .entity-layout .tag-row,
+  .entity-layout .tag-row::after { animation: none !important; }
+}
 .entity-layout .zero-chips button { min-height: 36px; padding: 0 12px; background: none; font-size: 13.5px; }
 .entity-layout .analysis-fold { margin-top: 12px; border-top: 1px solid var(--line); }
 .cloud-legend { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
@@ -283,7 +347,9 @@ export const LAYOUT_CSS = `
   .entity-layout .panel-count { flex-basis: 100%; }
   .entity-layout .view-controls { grid-template-columns: 1fr; }
   .entity-layout .tag-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .entity-layout .cloud-word { width: auto; font-size: clamp(18px, calc(var(--size) * 0.8), 44px); }
+  .entity-layout .cloud { gap: 8px 18px; }
+  .entity-layout .cloud-word { width: auto; }
+  .entity-layout .cloud > .cloud-word { font-size: clamp(18px, calc(var(--size) * var(--k, 0.95) * 0.76), 68px); }
   .entity-layout .vote-buttons { width: auto; }
   .entity-layout .vote-buttons button { flex: none; }
 }

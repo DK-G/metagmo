@@ -119,7 +119,12 @@ const HOME_CSS = `
 .hero-top-bars { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
 .hero-top-bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; font-weight: 800; }
 .hero-top-bars li b { font-variant-numeric: tabular-nums; }
-.hero-top-bars li i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--green); }
+.hero-top-bars li i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--green); transform-origin: left; animation: mg-bar 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.hero-top-bars li:nth-child(2) i { animation-delay: 90ms; }
+.hero-top-bars li:nth-child(3) i { animation-delay: 180ms; }
+.hero-top-bars li:nth-child(n+4) i { animation-delay: 270ms; }
+@keyframes mg-bar { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .hero-top-bars li i { animation: none; } }
 .hero-top-bars li.is-other { color: var(--muted); }
 .hero-top-bars li.is-other i { background: color-mix(in oklab, var(--muted) 45%, transparent); }
 .hero-top-cta { margin-top: 4px; color: var(--shu); font-size: 13px; font-weight: 900; }

@@ -311,7 +311,7 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain('<span class="fact-label">本家のコメントの件数</span>');
     // 票が 0 の話は感想の見出しの横にそう出し、③ 0 票のタグは行でなくボタン群に入る。
     expect(body).toContain('<div class="panel-count">まだ票がありません</div>');
-    expect(body).not.toContain('<article class="tag-row">');
+    expect(body).not.toContain('<article class="tag-row"');
     expect(body).toContain('aria-label="票のないタグ"');
   });
 

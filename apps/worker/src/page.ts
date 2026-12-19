@@ -145,7 +145,31 @@ function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string)
 
 const safeVtId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
 
-function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string {
+/**
+ * 同じページの中の移動（レンズの切り替え・票の後の戻り）では、語の出だしの動きを止めて、語の変形だけを見せる。
+ * pagereveal は最初の描画の前に来るので、<head> に置く。対応していないブラウザでは何も起きない（出だしの動きが毎回出る）。
+ */
+const SAME_PAGE_SCRIPT = `<script>addEventListener("pagereveal",function(e){try{var a=window.navigation&&navigation.activation,f=a&&a.from;if(e.viewTransition&&f&&new URL(f.url).pathname===location.pathname)document.documentElement.classList.add("mg-same")}catch(_){}});</script>`;
+
+/** 雲の語が占める広さの目安（px²）。PC の感想の列（幅 730px 前後）で 3〜4 行に収まる量。 */
+const CLOUD_AREA = 84000;
+
+/**
+ * 雲の全体の倍率（0.85〜1.7）。語どうしの大きさの比（＝票数の比、D-012）は変えず、全部に同じ倍率を掛ける。
+ * 1 語が突出して残りが小さいページは大きく、票が拮抗して長いタグが並ぶページは今までの大きさに収まる。
+ * 広さは「字数 × 大きさ²」の合計で見積もる。
+ */
+export function cloudScale(words: { chars: number; size: number }[]): number {
+  const area = words.reduce((sum, w) => sum + w.chars * w.size * w.size, 0);
+  if (area === 0) return 1;
+  return Math.round(Math.min(1.7, Math.max(0.85, Math.sqrt(CLOUD_AREA / area))) * 100) / 100;
+}
+
+/**
+ * 雲がページの主役（2026-12-19）。語は自分の票の行（#row-<id>）へのリンクで、--i は出てくる順番、
+ * data-voted は票を入れた直後の語（?voted=）。動きは first-view.ts の LAYOUT_CSS。
+ */
+function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null, votedId: string | null = null): string {
   const voted = tags.filter((t) => t.up + t.down > 0);
   const visibleIds = new Set(voted.map((t) => t.id));
   const ghosts = allTags === null ? [] : allTags.filter((t) => t.up + t.down > 0 && !visibleIds.has(t.id));
@@ -169,22 +193,32 @@ function renderCloud(tags: ViewTag[], allTags: ViewTag[] | null = null): string 
   // ⑦「その他」は最後に灰色で、大きさは OTHER_MAX_SIZE まで。ほかの語の大きさは「その他」を除いた最大で決める。
   const others = voted.filter((t) => t.tag_text !== OTHER_TAG);
   const max = Math.max(1, ...(others.length > 0 ? others : voted).map((t) => t.up + t.down));
+  const sizeOf = (t: ViewTag) =>
+    t.tag_text === OTHER_TAG ? Math.min(OTHER_MAX_SIZE, wordSize(t.up + t.down, max)) : wordSize(t.up + t.down, max);
+  const k = cloudScale(voted.map((t) => ({ chars: Array.from(t.tag_text).length, size: sizeOf(t) })));
   const activeHtml = otherLast(voted)
-    .map((t) => {
+    .map((t, i) => {
       const isOther = t.tag_text === OTHER_TAG;
       const cls = isOther ? "cloud-word is-other" : t.score < 0 ? "cloud-word negative" : "cloud-word";
-      const size = isOther ? Math.min(OTHER_MAX_SIZE, wordSize(t.up + t.down, max)) : wordSize(t.up + t.down, max);
-      return `<span class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --size: ${size}px" title="賛成 ${t.up}・反対 ${t.down}・合計 ${t.up + t.down}">${escapeHtml(t.tag_text)}<small>${t.up + t.down} 票${t.down > 0 ? `（反対 ${t.down}）` : ""}</small></span>`;
+      const size = sizeOf(t);
+      return `<a class="${cls}" style="--sure: ${certainty(t.up, t.down)}; view-transition-name: tag-${safeVtId(t.id)}; --i: ${i}; --k: ${k}; --size: ${size}px" href="#row-${safeVtId(t.id)}"${t.id === votedId ? " data-voted" : ""} title="賛成 ${t.up}・反対 ${t.down}・合計 ${t.up + t.down}">${escapeHtml(t.tag_text)}<small>${t.up + t.down} 票${t.down > 0 ? `（反対 ${t.down}）` : ""}</small></a>`;
     })
     .join("\n");
   return `${activeHtml}${ghostHtml}`;
 }
 
 /** voteButtons があれば票数の代わりに賛成・反対ボタン（Q-014、write-forms.ts）を置く。 */
-function renderTagList(tags: ViewTag[], voteButtons: ((tag: ViewTag) => string) | null = null): string {
+function renderTagList(
+  tags: ViewTag[],
+  voteButtons: ((tag: ViewTag) => string) | null = null,
+  votedId: string | null = null,
+): string {
+  // 行の下の細い線の長さ --share は、雲の語の大きさと同じく「その他」を除いた最大の票数との比。
+  const others = tags.filter((t) => t.tag_text !== OTHER_TAG);
+  const max = Math.max(1, ...(others.length > 0 ? others : tags).map((t) => t.up + t.down));
   return tags
     .map(
-      (t) => `<article class="tag-row"><div><h3>${escapeHtml(t.tag_text)}</h3>${t.down > 0 ? `<p>${voteCountLabel(t)}</p>` : ""}</div>
+      (t, i) => `<article class="tag-row" id="row-${safeVtId(t.id)}" style="--share: ${Math.min(1, Math.round(((t.up + t.down) / max) * 1000) / 1000)}; --i: ${i}"${t.tag_text === OTHER_TAG ? ' data-tone="other"' : t.score < 0 ? ' data-tone="neg"' : ""}${t.id === votedId ? " data-voted" : ""}><div><h3>${escapeHtml(t.tag_text)}</h3>${t.down > 0 ? `<p>${voteCountLabel(t)}</p>` : ""}</div>
 ${voteButtons ? voteButtons(t) : `<div class="vote-counts"><span class="vote-up">賛成 ${t.up}</span><span class="vote-down">反対 ${t.down}</span></div>`}</article>`,
     )
     .join("\n");
@@ -251,6 +285,8 @@ export interface PageExtra {
   /** 説明文の後ろに足す文（同上）。 */
   summarySuffix?: string;
   css?: string;
+  /** 票を入れた直後のタグの id（?voted=）。雲の語と票の行を 1 度だけ光らせる。 */
+  votedId?: string;
   /** ファクトの下に置く物（漫画の話のページは単行本の PR の帯）。PC では左の列。 */
   side?: string;
   /** 感想とファクトの下に置く、ほかのページへのおすすめ（Q-024。src/related.ts）。 */
@@ -337,7 +373,10 @@ ${renderViewDiff(diff, shouldStandardizeDiff(view))}
       : `${totalVotes.toLocaleString("en-US")} 票${extra.countNote ? `・${extra.countNote}` : ""}`;
   // ③ 票のあるタグだけ行で出し、0 票のタグはボタン群にまとめる（視界で数えた票で分ける）。
   const { voted, zero } = splitByVotes(otherLast(tags));
-  const tagRows = extra.zeroTags ? `${renderTagList(voted, voteButtons)}${extra.zeroTags(zero)}` : renderTagList(tags, voteButtons);
+  const votedId = extra.votedId ?? null;
+  const tagRows = extra.zeroTags
+    ? `${renderTagList(voted, voteButtons, votedId)}${extra.zeroTags(zero)}`
+    : renderTagList(tags, voteButtons, votedId);
   const shownFacts = [...(extra.facts ?? []), ...(extra.hideFact ? facts.filter((f) => !extra.hideFact!(f)) : facts)];
   const wrappedFactForm =
     factForm === ""
@@ -370,6 +409,7 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
 <style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}</style>
+${SAME_PAGE_SCRIPT}
 </head>
 <body>
 <main class="app-shell">
@@ -394,7 +434,7 @@ ${lensControls}
 <div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
 ${isDefault ? "" : renderActiveLensBar(view, path, tags.length, totalTagCount)}
 <div class="cloud" aria-label="タグワードクラウド">
-${renderCloud(tags, allTags)}
+${renderCloud(tags, allTags, votedId)}
 </div>
 </div>
 <div class="tag-list">
@@ -500,7 +540,7 @@ export async function pageResponse(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
       voteButtons, renderVoteCheck(env.TURNSTILE_SITE_KEY), factForm, factReportButton, reported + shareNote,
       momentumFor(voteTimes, tags, allTags, parsed.view, now),
-      { ...manga?.extra, related, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
+      { ...manga?.extra, related, votedId: votedTag?.id, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
     status,
   );
