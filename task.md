@@ -17,6 +17,7 @@
 - 検証: typecheck・lint 通過。`npm test` 368 件のうち、全体実行では 5 秒の時間切れが 3 件前後出る（回ごとに別の件・変更前の `m3-titles` でも同じく出る・該当ファイルだけの実行では全部通る＝マシンの混み具合）。手元の Worker を Chrome で撮って確認: 初回は出だしあり・レンズ後は動いているアニメ 0 で変形だけ・動きを減らす設定で 0・スマホ幅で横あふれ 0。画は `D:/dev/agents/temp/metagmo-stage/`（`prod-*` が今、`skewed/`・`even/` が後）。
 - 未解決: 本番のデータでは未確認（deploy していない）。Safari・Firefox の実機は未確認（Firefox は変形に未対応で、出だしの動きだけ出る）。`npm ci` がこの worktree で 2 回固まったので、検証は同じ commit の `m3-titles` の node_modules を一時的に借りて行い、外した（この worktree に node_modules は無い）。
 - 次の手: Kira が画を見て採否 → 採るなら main へ統合・deploy。レンズの入口（右上の小さいボタン）を目立たせるかは別の判断として残した。
+- 追記（12-19 夕方）: Kira「文字の大きさで軽重を出すと長い人気タグで崩れそう。見せ方の探索から」。この枝の雲の倍率（`cloudScale`）は保留。雲をやめて票の行を図にする案のサンプルを `D:/dev/agents/reports/metagmo-tag-viz/`（`samples-v1.html` = 4 案の比較、`samples-v2.html` = 調整版）に置いた。Kira の確認待ち。Codex（`agents/reports/codex/ask-tag-stage-2026-12-19-193234.md`）の指摘は、主役の条件を符号つき z・20 票以上・2 位の 1.5 倍に締める／帯の分母の下限 20 票／行は今のレンズの順・行列は固定順／帯の終端の線／主役は別の箱でなく先頭の行、を採用。行列を既定にする案は初見の 3 秒とミニマルを優先して見送り。
 
 ## 引継ぎ（2026-12-17・トップは票の入った話だけ `feat/home-commented-episodes`）
 - 実施: トップ `/` の「漫画の新しい話」（10 話）は、票が 1 つ以上ある話だけを公開の新しい順に出す（`listRecentEpisodes` の `votedOnly`）。`/manga` の新しい話は今までどおり全部。Kira「トップの表示はコメントが入ったものにしたい」。票は本家の感想の票に限らず、人の票も数える。
