@@ -32,6 +32,9 @@ export default defineConfig(async () => {
     ],
     test: {
       setupFiles: ["./test/apply-migrations.ts"],
+      // 既定の 5 秒だと、PC が混んでいる時に 60 回続けて送る流量制限のテスト 2 件が時間切れになる
+      // （2026-12-19 に main でも 3 回続けて再現。単独で流すと通る）。
+      testTimeout: 20_000,
     },
   };
 });
