@@ -158,33 +158,55 @@ export function handleRobots(request: Request): Response {
 
 const xmlEscape = (s: string) => escapeHtml(s).replace(/&#39;/g, "&apos;");
 
-/** `/sitemap.xml`。トップ・/about と、全ページの `/p/:id`（新しい順、全体で上限 5 万件）。 */
+/** sitemap の lastmod（UTC の YYYY-MM-DD）。渡した時刻のうち一番新しい日を書く。どれも無ければ空。 */
+function lastmodTag(...times: (string | null | undefined)[]): string {
+  const days = times.map((t) => /^\d{4}-\d{2}-\d{2}/.exec(t ?? "")?.[0]).filter((d): d is string => d !== undefined);
+  return days.length > 0 ? `<lastmod>${days.sort().at(-1)}</lastmod>` : "";
+}
+
+/**
+ * `/sitemap.xml`。トップ・/about と、全ページの `/p/:id`（新しい順、全体で上限 5 万件）。
+ * lastmod は「そのページの中身が最後に変わった日」を書く（2026-12-19。検索エンジンが更新に気づく手がかり）:
+ *   - 作品のページと /manga: 新しい話が足された日か、本家の票が入った日の新しい方
+ *     （作品のページは題に一番新しい話が入るので、話が足されるたびに変わる）。
+ *   - 話のページ: 本家の票が最後に入った日（無ければ作った日）。
+ */
 export async function handleSitemap(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
-  const fixed: string[] = ["/", "/about"];
+  const loc = (path: string) => xmlEscape(new URL(path, request.url).toString());
+  const fixed: string[] = ["/", "/about"].map((p) => `<url><loc>${loc(p)}</loc></url>`);
   // 漫画の話のページは /manga/<作品>/<話> の形で、本家の感想の票が入った話だけ載せる（それまでは noindex）。
   // /manga と作品のページも載せる。
-  const { results: works } = await env.DB.prepare("SELECT id FROM manga_works ORDER BY id").all<{ id: string }>();
-  if (works.length > 0) fixed.push("/manga", ...works.map((w) => workPath(w.id)));
+  const { results: works } = await env.DB.prepare(
+    `SELECT w.id,
+            (SELECT MAX(m.created_at) FROM manga_episodes m WHERE m.work_id = w.id) AS episode_at,
+            (SELECT MAX(i.created_at) FROM vote_imports i JOIN manga_episodes m ON m.entity_id = i.entity_id
+              WHERE m.work_id = w.id) AS voted_at
+       FROM manga_works w ORDER BY w.id`,
+  ).all<{ id: string; episode_at: string | null; voted_at: string | null }>();
+  if (works.length > 0) {
+    fixed.push(
+      `<url><loc>${loc("/manga")}</loc>${lastmodTag(...works.flatMap((w) => [w.episode_at, w.voted_at]))}</url>`,
+      ...works.map((w) => `<url><loc>${loc(workPath(w.id))}</loc>${lastmodTag(w.episode_at, w.voted_at)}</url>`),
+    );
+  }
   const { results } = await env.DB.prepare(
-    `SELECT e.id, e.created_at, m.work_id, m.source_episode_id
+    `SELECT e.id, e.created_at, m.work_id, m.source_episode_id,
+            (SELECT MAX(i.created_at) FROM vote_imports i WHERE i.entity_id = e.id) AS voted_at
        FROM entities e LEFT JOIN manga_episodes m ON m.entity_id = e.id
       WHERE m.entity_id IS NULL OR EXISTS (SELECT 1 FROM vote_imports i WHERE i.entity_id = e.id)
       ORDER BY e.created_at DESC, e.id LIMIT ?`,
   )
     .bind(SITEMAP_LIMIT - fixed.length)
-    .all<{ id: string; created_at: string; work_id: string | null; source_episode_id: string | null }>();
-  const loc = (path: string) => xmlEscape(new URL(path, request.url).toString());
+    .all<{ id: string; created_at: string; work_id: string | null; source_episode_id: string | null; voted_at: string | null }>();
   const urls = [
-    ...fixed.map((p) => `<url><loc>${loc(p)}</loc></url>`),
+    ...fixed,
     ...results.map((r) => {
-      const day = /^\d{4}-\d{2}-\d{2}/.exec(r.created_at)?.[0];
-      const lastmod = day ? `<lastmod>${day}</lastmod>` : "";
       const path =
         r.work_id !== null && r.source_episode_id !== null
           ? episodePath(r.work_id, r.source_episode_id)
           : `/p/${encodeURIComponent(r.id)}`;
-      return `<url><loc>${loc(path)}</loc>${lastmod}</url>`;
+      return `<url><loc>${loc(path)}</loc>${lastmodTag(r.created_at, r.voted_at)}</url>`;
     }),
   ];
   const body = `<?xml version="1.0" encoding="UTF-8"?>
