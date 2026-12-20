@@ -71,7 +71,7 @@ describe("④ レンズと詳しい図は畳む（2026-12-14 ミニマル案で�
 
 describe("⑤ 視界の名前", () => {
   it("4 つ目の視界は「本家の感想」で、レンズの見出しは「本家を除く」。「BOT の票」とは書かない", async () => {
-    const ep = await episode("【第4話】名前", "2026-12-10T00:00:00Z", [["笑える", 1, 1]]);
+    const ep = await episode("【第4話】名前", "2026-12-10T00:00:00Z", [["笑える", 1, 1], ["不穏", 1, 0]]);
     const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
     expect(html).not.toContain("BOT の票");
     expect(html).toContain('data-lens-col="site"><span>本家を<wbr>除く</span>');

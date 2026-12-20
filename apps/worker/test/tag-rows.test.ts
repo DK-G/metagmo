@@ -145,13 +145,32 @@ describe("レンズの行列", () => {
   });
 
   it("見出しは合意・論争を保ったまま期間と本家だけを切り替える", () => {
-    const counts = [{ id: "a", tag_text: "a", counts: { all: { up: 3, down: 0 }, recent: { up: 3, down: 0 }, older: { up: 0, down: 0 }, site: { up: 0, down: 0 } } }];
+    const counts = [{ id: "a", tag_text: "a", counts: { all: { up: 3, down: 1 }, recent: { up: 3, down: 0 }, older: { up: 0, down: 1 }, site: { up: 1, down: 0 } } }];
     const html = renderLensMatrix(counts, { recent: 1, consensus: 2, controversy: 0, nobot: 0 }, "/p/x");
     const href = (key: string) => new RegExp(`href="([^"]+)" data-lens-col="${key}"`).exec(html)?.[1];
     expect(href("all")).toBe("/p/x?consensus=2#tag-experience");
     expect(href("older")).toBe("/p/x?recent=2&amp;consensus=2#tag-experience");
     expect(href("site")).toBe("/p/x?consensus=2&amp;nobot=1#tag-experience");
     expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+  });
+
+  it("票が 0 の列は見出しもマスも出さない。今見ているレンズの列だけは 0 でも残す", () => {
+    const none = { up: 0, down: 0 };
+    const counts = ["a", "b"].map((id) => ({ id, tag_text: id, counts: { all: { up: 3, down: 0 }, recent: { up: 3, down: 0 }, older: none, site: none } }));
+    const shown = (html: string) => [...html.matchAll(/data-lens-col="(\w+)"/g)].map((m) => m[1]);
+    const cells = (html: string) => html.match(/<td[^>]*>\d+<\/td>/g)?.length;
+
+    const all = renderLensMatrix(counts, DEFAULT_VIEW, "/p/x");
+    expect(shown(all)).toEqual(["all", "recent"]);
+    expect(cells(all)).toBe(4);
+
+    const site = renderLensMatrix(counts, { ...DEFAULT_VIEW, nobot: 1 }, "/p/x");
+    expect(shown(site)).toEqual(["all", "recent", "site"]);
+    expect(cells(site)).toBe(6);
+    expect(site).toMatch(/is-now"[^>]*data-lens-col="site"/);
+
+    const voted = counts.map((t) => ({ ...t, counts: { ...t.counts, site: { up: 0, down: 1 } } }));
+    expect(shown(renderLensMatrix(voted, DEFAULT_VIEW, "/p/x"))).toEqual(["all", "recent", "site"]);
   });
 
   it("今の列は期間か本家の 1 つ。両方かけた URL では当たる列が無い", () => {

@@ -2,6 +2,7 @@
 // 期間と「本家を除く」のボタンの置き換えで、列の見出しがそのままレンズの切り替えになる（JS なしのリンク）。
 // 行の順番は全期間の多い順で固定（見比べる役。下の票の行は今のレンズの順に並び替わる）。
 // 濃さ = その列の中でいちばん多いタグとの比。票の合計が 20 に満たない列は数字だけ。
+// 票が 0 の列は出さず、票が入ったら出る（2026-12-20 Kira）。今見ているレンズの列だけは 0 でも残す。
 // 合意・論争は票の数え方でなくタグの絞り込みで、列にできないので、行列の下に今までのボタンで残す（view-buttons.ts）。
 
 import { escapeHtml } from "./escape";
@@ -38,7 +39,7 @@ export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: st
     const sum = rows.reduce((n, t) => n + votes(t, c.key), 0);
     const max = Math.max(1, ...rows.filter((t) => t.tag_text !== OTHER_TAG).map((t) => votes(t, c.key)));
     return { ...c, sum, max, thin: sum < BAR_FLOOR, isNow: c.key === now };
-  });
+  }).filter((c) => c.sum > 0 || c.isNow);
   const head = columns
     .map((c) => {
       const href = escapeHtml(path + viewQuery({ ...view, ...c.view }));
