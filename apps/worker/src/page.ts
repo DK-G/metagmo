@@ -142,7 +142,17 @@ export function diffSize(strength: number, maxStrength: number): number {
   return maxStrength > 0 ? 18 + Math.round((Math.abs(strength) / maxStrength) * 38) : 18;
 }
 
-const percent = (share: number) => `${Math.round(share * 100)}%`;
+/**
+ * いちばん大きい字（56px）にしてよい差の下限。これより小さい差しか無い画面では、最大の差でも大きくしない
+ * （0.3% → 0% のような差が、画面の中で最大というだけで大きな字になっていた。2026-12-20）。
+ * 生の差は 5 ポイント、直近一週間の視界（D-008）は偶然の揺れの 2 倍。
+ */
+export const DIFF_FULL = { share: 0.05, standardized: 2 } as const;
+
+const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+
+/** 小数 1 桁でも同じ数字になる差は、読んでも違いが分からないので出さない。 */
+const isVisibleDiff = (d: TagShareDiff) => percent(d.allShare) !== percent(d.viewShare);
 
 function renderDiffRow(entries: TagShareDiff[], maxStrength: number, negative: boolean, emptyText: string): string {
   if (entries.length === 0) return `<div class="empty-state">${emptyText}</div>`;
@@ -157,7 +167,7 @@ function renderDiffRow(entries: TagShareDiff[], maxStrength: number, negative: b
 
 /**
  * 視界と全体とで、タグの票の比率の差を上下 2 段で出す。上段＝上がったタグ、下段＝下がったタグ。
- * 変わらないタグは出さない。語の大きさは差の大きさ（両段で同じ物差し）。
+ * 変わらないタグと、小数 1 桁で同じになるタグは出さない。語の大きさは差の大きさ（両段で同じ物差し。小さい差だけの画面では大きくしない）。
  * diff が null（視界ボタンが全部未押し）なら、ボタンを押すよう 1 行だけ出す。
  * 視界に票が 1 つも無いときは、全部を「下がった」に見せないよう、比べられない旨の 1 行だけ出す（D-007）。
  * standardized（直近一週間の視界）なら、大きさが偶然の揺れで割った差であることを書き添える（D-008）。
@@ -169,19 +179,21 @@ export function renderViewDiff(diff: ViewDiff | null, standardized = false): str
   } else if (!diff.comparable) {
     body = `<div class="empty-state">この視界には票が 1 つも無いので、全体と比べられません。</div>`;
   } else {
-    const max = Math.max(0, ...[...diff.up, ...diff.down].map((d) => d.strength));
+    const up = diff.up.filter(isVisibleDiff);
+    const down = diff.down.filter(isVisibleDiff);
+    const max = Math.max(standardized ? DIFF_FULL.standardized : DIFF_FULL.share, ...[...up, ...down].map((d) => d.strength));
     body = `<div class="diff-row diff-up" aria-label="上がったタグ"><h4>上がった</h4>
 <div class="diff-words">
-${renderDiffRow(diff.up, max, false, "この視界で比率の上がったタグはありません。")}
+${renderDiffRow(up, max, false, "この視界で比率の上がったタグはありません。")}
 </div></div>
 <div class="diff-row diff-down" aria-label="下がったタグ"><h4>下がった</h4>
 <div class="diff-words">
-${renderDiffRow(diff.down, max, true, "この視界で比率の下がったタグはありません。")}
+${renderDiffRow(down, max, true, "この視界で比率の下がったタグはありません。")}
 </div></div>`;
   }
   return `<details class="view-diff">
 <summary>全体との差を見る</summary>
-<p class="diff-note">比率はタグの票数 ÷ ページの票数。全体での比率と、この視界での比率の差です。${
+<p class="diff-note">比率はタグの票数 ÷ ページの票数。全体での比率と、この視界での比率の差です。小数 1 桁で同じになるタグは出しません。${
     standardized ? "直近一週間のボタンを押した視界では、票が少ないと比率が偶然に大きく動くので、語の大きさと並びは、その票数なら偶然に出る揺れで差を割った値です。" : ""
   }</p>
 ${body}

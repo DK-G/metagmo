@@ -1,7 +1,8 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { WRITE_HEADERS } from "./write-headers";
-import { diffSize, escapeHtml, factLabel } from "../src/page";
+import { diffSize, escapeHtml, factLabel, renderViewDiff } from "../src/page";
+import { diffTagShares, type ViewTag } from "../src/views";
 
 const BASE = "https://example.com";
 
@@ -263,8 +264,8 @@ describe("ページの「全体との差」（Q-011）", () => {
     const html = await (await get(`/p/${id}?consensus=1`)).text();
     expect(diffRow(html, "diff-up").map(([t]) => t)).toEqual(["合意される語"]);
     expect(diffRow(html, "diff-down").map(([t]) => t).sort()).toEqual(["割れる語", "拒否される語"].sort());
-    expect(html).toContain("33% → 100%");
-    expect(html).toContain("33% → 0%");
+    expect(html).toContain("33.3% → 100.0%");
+    expect(html).toContain("33.3% → 0.0%");
   });
 
   it("語の大きさは差の大きさで、差の大きい語ほど大きい", async () => {
@@ -313,6 +314,39 @@ describe("ページの「全体との差」（Q-011）", () => {
     const consensus = await (await get(`/p/${id}?consensus=1`)).text();
     expect(recent).toContain("偶然に出る揺れで差を割った値です。");
     expect(consensus).not.toContain("偶然に出る揺れ");
+  });
+});
+
+describe("差が小さい時（2026-12-20）", () => {
+  const votes = (id: string, up: number) => ({ id, tag_text: id, up, down: 0 }) as ViewTag;
+  const render = (all: ViewTag[], left: string[], standardize = false) =>
+    renderViewDiff(diffTagShares(all, all.filter((t) => left.includes(t.id)), { standardize }), standardize);
+
+  it("最大の差が 0.3 ポイントなら、その画面で最大でも大きくしない", () => {
+    const html = render([votes("大", 997), votes("小", 3)], ["大"]);
+    expect(html).toContain("99.7% → 100.0%");
+    expect(diffRow(html, "diff-up")).toEqual([["大", 20]]);
+    expect(diffRow(html, "diff-down")).toEqual([["小", 20]]);
+  });
+
+  it("差が 5 ポイント以上ある画面では、今までどおり最大の差が 56px", () => {
+    expect(diffRow(render([votes("大", 90), votes("小", 10)], ["大"]), "diff-down")).toEqual([["小", 56]]);
+  });
+
+  it("小数 1 桁で同じ数字になるタグは出さず、左右が同じ % の語は 1 つも無い", () => {
+    const html = render([votes("大", 700), votes("中", 299), votes("小", 4), votes("外れる", 1)], ["大", "中", "小"]);
+    expect(diffRow(html, "diff-up").map(([t]) => t)).toEqual(["大"]);
+    expect(diffRow(html, "diff-down").map(([t]) => t)).toEqual(["外れる"]);
+    const pairs = [...html.matchAll(/<em>([\d.]+%) → ([\d.]+%)<\/em>/g)];
+    expect(pairs).toHaveLength(2);
+    for (const [, a, b] of pairs) expect(a).not.toBe(b);
+  });
+
+  it("直近一週間の視界は、揺れの 2 倍に満たない差を大きくしない", () => {
+    const all = [votes("a", 55), votes("b", 45)];
+    const diff = diffTagShares(all, [votes("a", 6), votes("b", 4)], { standardize: true });
+    expect(diff.up[0].strength).toBeLessThan(0.5);
+    expect(diffRow(renderViewDiff(diff, true), "diff-up")[0][1]).toBeLessThan(30);
   });
 });
 

@@ -474,7 +474,7 @@ export function renderHomePage(
 <main class="app-shell">
 ${siteHeader("home")}
 <section class="site-hero" id="top">
-<div><p class="eyebrow">メタグモ</p><h1>同じタグを、<br><em>違う視界</em>で覗く。</h1><p class="hero-lead">${lead}</p></div>
+<div><p class="eyebrow">メタグモ</p><h1>同じタグを、<br><span class="keep"><em>違う視界</em>で覗く。</span></h1><p class="hero-lead">${lead}</p></div>
 ${top ? renderTopEpisode(top) : HERO_LENS_DEMO}
 </section>
 <div class="hero-kinds">${KINDS_LEGEND}</div>

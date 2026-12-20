@@ -334,7 +334,7 @@ a {
 /* ---- ヒーロー（トップ・/manga）と右の列 ---- */
 .site-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 400px);
+  grid-template-columns: minmax(min-content, 1fr) minmax(260px, 400px);
   gap: clamp(20px, 4vw, 48px);
   align-items: center;
   max-width: 1160px;
@@ -354,6 +354,11 @@ a {
   margin: 0;
   font-size: clamp(32px, 4.6vw, 52px);
   line-height: 1.25;
+}
+
+/* 見出しの 1 句を途中で折らない（幅 725〜790 で「く。」だけ次の行に落ちていた）。 */
+.site-hero h1 .keep {
+  white-space: nowrap;
 }
 
 .site-hero h1 em {
@@ -862,16 +867,29 @@ details.fact-item[open] > summary::after {
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
+/* 1 回目は青・2 回目は橙。論争だけは割れている方（1 回目）を橙にして、トップのデモの「論争中」とそろえる（lensTone も同じ）。 */
+.view-group,
+.lens-chip {
+  --state-1: var(--blue);
+  --state-2: var(--orange);
+}
+
+.view-group[data-view="controversy"],
+.lens-chip[data-remove-view="controversy"] {
+  --state-1: var(--orange);
+  --state-2: var(--blue);
+}
+
 .view-group.state-1 {
-  border-color: color-mix(in oklab, var(--blue) 45%, var(--line));
-  background: color-mix(in oklab, var(--blue) 4%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--blue);
+  border-color: color-mix(in oklab, var(--state-1) 45%, var(--line));
+  background: color-mix(in oklab, var(--state-1) 4%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--state-1);
 }
 
 .view-group.state-2 {
-  border-color: color-mix(in oklab, var(--orange) 50%, var(--line));
-  background: color-mix(in oklab, var(--orange) 5%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--orange);
+  border-color: color-mix(in oklab, var(--state-2) 50%, var(--line));
+  background: color-mix(in oklab, var(--state-2) 5%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--state-2);
 }
 
 .view-group-head {
@@ -899,12 +917,12 @@ details.fact-item[open] > summary::after {
 
 .view-group.state-1 .view-group-label,
 .view-group.state-1 .view-group-current {
-  color: var(--blue);
+  color: var(--state-1);
 }
 
 .view-group.state-2 .view-group-label,
 .view-group.state-2 .view-group-current {
-  color: var(--orange);
+  color: var(--state-2);
 }
 
 .view-group-current {
@@ -953,15 +971,15 @@ details.fact-item[open] > summary::after {
 }
 
 .view-seg.is-active.state-1 {
-  background: var(--blue);
+  background: var(--state-1);
   color: #fff;
-  box-shadow: 0 1px 4px rgba(37, 95, 212, 0.3);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--state-1) 30%, transparent);
 }
 
 .view-seg.is-active.state-2 {
-  background: var(--orange);
+  background: var(--state-2);
   color: #fff;
-  box-shadow: 0 1px 4px rgba(196, 103, 34, 0.3);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--state-2) 30%, transparent);
 }
 
 /* ---- 光学ファインダー（視界の現在地バー＋票の行） ---- */
@@ -1061,13 +1079,13 @@ details.fact-item[open] > summary::after {
 }
 
 .lens-chip.state-1 {
-  border-color: color-mix(in oklab, var(--blue) 45%, var(--line));
-  color: var(--blue);
+  border-color: color-mix(in oklab, var(--state-1) 45%, var(--line));
+  color: var(--state-1);
 }
 
 .lens-chip.state-2 {
-  border-color: color-mix(in oklab, var(--orange) 50%, var(--line));
-  color: var(--orange);
+  border-color: color-mix(in oklab, var(--state-2) 50%, var(--line));
+  color: var(--state-2);
 }
 
 .lens-chip:hover {

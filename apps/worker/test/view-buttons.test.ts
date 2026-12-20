@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
   activeLensChips,
+  lensTone,
   nextMode,
   renderActiveLensBar,
   renderViewButtons,
@@ -10,6 +11,7 @@ import {
   viewSegmentGroups,
   VIEW_BUTTONS,
 } from "../src/view-buttons";
+import { PAGE_CSS } from "../src/page-css";
 import { DEFAULT_VIEW, listTagsByView, parseViewState, type ViewState } from "../src/views";
 
 const NOW = new Date("2026-10-16T12:00:00.000Z");
@@ -104,6 +106,21 @@ describe("renderViewButtons（セグメント型）", () => {
 
   it("パスに混じった記号はエスケープする", () => {
     expect(renderViewButtons(DEFAULT_VIEW, '/p/"x<')).toContain('href="/p/&quot;x&lt;?recent=1#tag-experience"');
+  });
+});
+
+describe("lensTone", () => {
+  it("1 回目は青（tone-1）・2 回目は橙（tone-2）。論争だけは割れている方が橙", () => {
+    expect(lensTone(DEFAULT_VIEW)).toBe("default");
+    expect(lensTone({ ...DEFAULT_VIEW, consensus: 1 })).toBe("tone-1");
+    expect(lensTone({ ...DEFAULT_VIEW, consensus: 2 })).toBe("tone-2");
+    expect(lensTone({ ...DEFAULT_VIEW, controversy: 1 })).toBe("tone-2");
+    expect(lensTone({ ...DEFAULT_VIEW, controversy: 2 })).toBe("tone-1");
+    expect(lensTone({ ...DEFAULT_VIEW, nobot: 1 })).toBe("tone-1");
+  });
+
+  it("ボタンとチップの色も、論争だけ青と橙を入れ替える", () => {
+    expect(PAGE_CSS).toMatch(/\.view-group\[data-view="controversy"\],\s*\.lens-chip\[data-remove-view="controversy"\] \{\s*--state-1: var\(--orange\);\s*--state-2: var\(--blue\);/);
   });
 });
 

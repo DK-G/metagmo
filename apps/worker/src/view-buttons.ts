@@ -123,11 +123,10 @@ export function activeLensChips(view: ViewState, path: string): ActiveLensChip[]
   return chips;
 }
 
-/** ファインダー枠の見た目切替用。主となる視界トーンを返す（複数が ON の時は最初の非 0 軸のトーン）。 */
+/** ファインダー枠の見た目切替用。主となる視界トーンを返す（複数が ON の時は最初の非 0 軸のトーン）。tone-1 は青・tone-2 は橙。論争は 1 回目が橙（page-css.ts の --state-1 と同じ）。 */
 export function lensTone(view: ViewState): "default" | "tone-1" | "tone-2" {
   for (const { id } of VIEW_BUTTONS) {
-    if (view[id] === 1) return "tone-1";
-    if (view[id] === 2) return "tone-2";
+    if (view[id] !== 0) return (view[id] === 1) === (id !== "controversy") ? "tone-1" : "tone-2";
   }
   return "default";
 }
