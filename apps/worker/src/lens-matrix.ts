@@ -2,7 +2,8 @@
 // 期間と「本家を除く」のボタンの置き換えで、列の見出しがそのままレンズの切り替えになる（JS なしのリンク）。
 // 行の順番は全期間の多い順で固定（見比べる役。下の票の行は今のレンズの順に並び替わる）。
 // 濃さ = その列の中でいちばん多いタグとの比。票の合計が 20 に満たない列は数字だけ。
-// 票が 0 の列は出さず、票が入ったら出る（2026-12-20 Kira）。今見ているレンズの列だけは 0 でも残す。
+// 票が 0 の列と、全期間と同じ数の列は出さず、差が出たら出る（2026-12-20 Kira）。今見ているレンズの列だけは残す。
+// 比べる列が無くなったら（全期間だけになったら）表ごと出さない。
 // 合意・論争は票の数え方でなくタグの絞り込みで、列にできないので、行列の下に今までのボタンで残す（view-buttons.ts）。
 
 import { escapeHtml } from "./escape";
@@ -27,7 +28,7 @@ export function currentColumn(view: ViewState): LensKey | null {
   return COLUMNS.find((c) => c.view.recent === view.recent && c.view.nobot === view.nobot)?.key ?? null;
 }
 
-/** 合意・論争は保ったまま、期間と本家だけを切り替えるリンクの行列。票が 1 つも無いページでは空。 */
+/** 合意・論争は保ったまま、期間と本家だけを切り替えるリンクの行列。票が 1 つも無いページと、比べる列が無いページでは空。 */
 export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: string): string {
   const votes = (t: LensCounts, key: LensKey) => t.counts[key].up + t.counts[key].down;
   const rows = orderByVotes(
@@ -39,7 +40,9 @@ export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: st
     const sum = rows.reduce((n, t) => n + votes(t, c.key), 0);
     const max = Math.max(1, ...rows.filter((t) => t.tag_text !== OTHER_TAG).map((t) => votes(t, c.key)));
     return { ...c, sum, max, thin: sum < BAR_FLOOR, isNow: c.key === now };
-  }).filter((c) => c.sum > 0 || c.isNow);
+  }).filter((c, _, [all]) => c.key === "all" || c.isNow || (c.sum > 0 && c.sum < all.sum));
+  // 当たる列の無い URL（期間と本家を両方）で開いた時は、戻る先として全期間の列を残す。
+  if (columns.length === 1 && columns[0].isNow) return "";
   const head = columns
     .map((c) => {
       const href = escapeHtml(path + viewQuery({ ...view, ...c.view }));

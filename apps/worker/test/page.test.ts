@@ -27,6 +27,13 @@ async function newTag(entityId: string, tagText: string, ups: number, downs: num
   return tagId;
 }
 
+/** 票を 1 つだけ 20 日前にする（レンズの行列は、全期間と 7 日以内に差がある時だけ列を出す）。 */
+async function ageOneVote(tagId: string) {
+  await env.DB.prepare("UPDATE votes SET created_at = ? WHERE id = (SELECT id FROM votes WHERE tag_id = ? LIMIT 1)")
+    .bind(new Date(Date.now() - 20 * 86_400_000).toISOString(), tagId)
+    .run();
+}
+
 async function newFact(entityId: string, content: string, status?: string) {
   const res = await post(`/api/entities/${entityId}/facts`, { content, source_url: "https://www.mext.go.jp/" });
   const factId = ((await res.json()) as { fact: { id: string } }).fact.id;
@@ -159,7 +166,7 @@ function viewGroup(html: string, id: string): string {
 describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
   it("既定では行列の「全期間」と、合意・論争の未押しが選ばれ、各選択肢への直接リンクを持つ", async () => {
     const id = await newEntity("視界ボタンの既定", "未押しの確認。");
-    await newTag(id, "合意される語", 4, 0);
+    await ageOneVote(await newTag(id, "合意される語", 4, 0));
     const html = await (await get(`/p/${id}`)).text();
     expect(html).toContain('<nav class="view-controls" aria-label="視界ボタン">');
     expect(html).toContain(`<a class="lens-col is-now" href="/p/${id}#tag-experience" data-lens-col="all" aria-current="true">`);
@@ -174,7 +181,7 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
 
   it("?consensus=1 で合意が state-1 になり、表示タグと薄く沈むタグが分かれる", async () => {
     const id = await newEntity("視界ボタンの合意", "合意の確認。");
-    await newTag(id, "合意される語", 4, 0);
+    await ageOneVote(await newTag(id, "合意される語", 4, 0));
     await newTag(id, "拒否される語", 0, 4);
     await newTag(id, "割れる語", 2, 2);
 

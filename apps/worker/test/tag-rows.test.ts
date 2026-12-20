@@ -154,23 +154,44 @@ describe("レンズの行列", () => {
     expect(html.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
-  it("票が 0 の列は見出しもマスも出さない。今見ているレンズの列だけは 0 でも残す", () => {
+  describe("列を出す条件", () => {
     const none = { up: 0, down: 0 };
-    const counts = ["a", "b"].map((id) => ({ id, tag_text: id, counts: { all: { up: 3, down: 0 }, recent: { up: 3, down: 0 }, older: none, site: none } }));
-    const shown = (html: string) => [...html.matchAll(/data-lens-col="(\w+)"/g)].map((m) => m[1]);
-    const cells = (html: string) => html.match(/<td[^>]*>\d+<\/td>/g)?.length;
+    const three = { up: 3, down: 0 };
+    const tag = (counts: object) => [{ id: "a", tag_text: "a", counts: { all: three, recent: three, older: none, site: none, ...counts } }];
+    const shown = (counts: object, view: object = {}) =>
+      [...renderLensMatrix(tag(counts), { ...DEFAULT_VIEW, ...view }, "/p/x").matchAll(/data-lens-col="(\w+)"/g)].map((m) => m[1]);
 
-    const all = renderLensMatrix(counts, DEFAULT_VIEW, "/p/x");
-    expect(shown(all)).toEqual(["all", "recent"]);
-    expect(cells(all)).toBe(4);
+    it("票が 0 の列と、全期間と同じ数の列は出さず、差が出たら出る", () => {
+      expect(shown({ site: { up: 0, down: 1 } })).toEqual(["all", "site"]);
+      expect(shown({ recent: { up: 2, down: 0 }, older: { up: 1, down: 0 } })).toEqual(["all", "recent", "older"]);
+      expect(shown({ recent: { up: 2, down: 0 }, older: { up: 1, down: 0 }, site: three })).toEqual(["all", "recent", "older"]);
+    });
 
-    const site = renderLensMatrix(counts, { ...DEFAULT_VIEW, nobot: 1 }, "/p/x");
-    expect(shown(site)).toEqual(["all", "recent", "site"]);
-    expect(cells(site)).toBe(6);
-    expect(site).toMatch(/is-now"[^>]*data-lens-col="site"/);
+    it("マスの数は見出しと同じ", () => {
+      const html = renderLensMatrix(tag({ site: { up: 0, down: 1 } }), DEFAULT_VIEW, "/p/x");
+      expect(html.match(/<td[^>]*>\d+<\/td>/g)).toHaveLength(2);
+    });
 
-    const voted = counts.map((t) => ({ ...t, counts: { ...t.counts, site: { up: 0, down: 1 } } }));
-    expect(shown(renderLensMatrix(voted, DEFAULT_VIEW, "/p/x"))).toEqual(["all", "recent", "site"]);
+    it("比べる列が無ければ表ごと出さない", () => {
+      expect(renderLensMatrix(tag({}), DEFAULT_VIEW, "/p/x")).toBe("");
+      expect(renderLensMatrix(tag({ recent: none, older: three, site: three }), DEFAULT_VIEW, "/p/x")).toBe("");
+    });
+
+    it("今見ているレンズの列は残し、両方かけた URL でも全期間へ戻れる", () => {
+      expect(shown({}, { nobot: 1 })).toEqual(["all", "site"]);
+      expect(shown({}, { recent: 1 })).toEqual(["all", "recent"]);
+      expect(shown({}, { recent: 1, nobot: 1 })).toEqual(["all"]);
+    });
+
+    it("ページ: 表を出さない時も、期間と本家のボタンへは戻らず、合意と論争だけを残す", async () => {
+      const id = await pageWithVotes({ a: [["up", 1, 1, 5]] });
+      const html = await (await SELF.fetch(`${BASE}/p/${id}`)).text();
+      expect(html).not.toContain('<table class="lens-matrix"');
+      expect(html).toContain('data-view="consensus"');
+      expect(html).toContain('data-view="controversy"');
+      expect(html).not.toContain('data-view="recent"');
+      expect(html).not.toContain('data-view="nobot"');
+    });
   });
 
   it("今の列は期間か本家の 1 つ。両方かけた URL では当たる列が無い", () => {

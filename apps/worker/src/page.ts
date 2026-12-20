@@ -274,7 +274,7 @@ ${analysisBlocks.join("\n")}
   const openAttr = isDefault ? "" : " open";
   const matrix = extra.lensCounts ? renderLensMatrix(extra.lensCounts, view, path) : "";
   const lensControls = `<details class="lens-fold"${openAttr}><summary>レンズ</summary>
-${matrix}${renderViewButtons(view, path, matrix ? ["consensus", "controversy"] : null)}
+${matrix}${renderViewButtons(view, path, extra.lensCounts ? ["consensus", "controversy"] : null)}
 </details>`;
   const analysisBlock = `<details class="analysis-fold"${openAttr}><summary>詳しい図</summary>
 <p class="rows-legend">行の帯の長さは票の総数（賛成 + 反対）、帯の緑は賛成・赤は反対の割合です。行は票の多い順に並びます。</p>
