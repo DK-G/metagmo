@@ -1,3 +1,4 @@
+import { credit } from "./credit";
 // 漫画の区画の画面（D-021）: /manga（作品と新着の話）・/manga/<作品>（話の一覧と単行本のリンク）・/manga/<作品>/<話>。
 // 話のページの本体は /p/:id と同じ（page.ts の pageResponse）。正の URL がこちらになる。
 
@@ -194,7 +195,8 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
 ${renderLatestVotes(work, episodes, votes)}
 ${renderBuyLinks(work.title, env)}
 ${panel("話", "新しい順。", renderEpisodeList(episodes, votes))}
-${renderRelated([renderSameAuthor(authors)])}`,
+${renderRelated([renderSameAuthor(authors)])}
+${credit(work.id === "mgpk-01153" ? "work_01153" : "work_other")}`,
     }),
   );
 }

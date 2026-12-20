@@ -1,3 +1,4 @@
+import { creditEvent } from "./credit";
 import { handleAdmin } from "./admin";
 import { productionDeps, runDaily } from "./cron";
 import { handleEpisodePage, handleMangaIndex, handleWorkPage } from "./manga-pages";
@@ -38,6 +39,8 @@ const safeDecode = (s: string): string | null => {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/dk-count/")) return creditEvent(request, env);
 
     if (request.method === "GET" && url.pathname === "/health") {
       const row = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
