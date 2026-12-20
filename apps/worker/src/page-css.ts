@@ -480,7 +480,7 @@ a {
   }
 
   .page-aside {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
     padding: 0 clamp(18px, 4vw, 56px) 32px;
   }
 }
@@ -645,7 +645,7 @@ a {
 
 .facts-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
   margin: 14px 0 0;
 }
