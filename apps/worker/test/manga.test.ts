@@ -341,6 +341,8 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(body).toContain(`href="/manga/${work}/910001"`);
     expect(body).toContain("【第1話】はじまり");
     expect(body).not.toContain('<span class="manga-pr">');
+    // 票の入った話が無い作品では、感想の節を出さない。
+    expect(body).not.toContain('<section class="prose-panel work-votes">');
     // M3（2026-12-19）: 検索語は「作品名＋話数」で、着くのは作品のページ。題と説明に一番新しい話を入れる。
     expect(body).toMatch(/<title>作品\d+ 第1話までの感想 \| メタグモ<\/title>/);
     expect(body).toMatch(/<meta name="description" content="[^"]*一番新しい話は【第1話】はじまり。[^"]*">/);
@@ -438,6 +440,14 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect(body).not.toContain("本家の感想を除いて見るには");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
     expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/920001</loc>`);
+    // 2026-12-19: 作品のページにも、票の入った一番新しい話の感想と、説明文の 1 文を出す。
+    const workBody = await (await SELF.fetch(`${BASE}/manga/${work}`)).text();
+    const latest = workBody.slice(workBody.indexOf('<section class="prose-panel work-votes">'));
+    expect(latest).toContain(`<h2>${ep.title} の感想</h2>`);
+    expect(latest.slice(0, latest.indexOf("</section>"))).toContain('<span class="mini-text">泣ける</span><b>2</b>');
+    expect(latest).toContain(`<a href="/manga/${work}/920001">この話のページで票を入れる・内訳を見る</a>`);
+    expect(workBody).toMatch(/<meta name="description" content="[^"]*は「泣ける」2 票・「[^」]+」1 票など 4 票。[^"]*">/);
+    expect(workBody).not.toContain("まだ集まっていません");
     // 2026-12-19: 作品のページと /manga にも lastmod を書く。話を作った日でなく、票が入った日（今日）になる。
     const today = new Date().toISOString().slice(0, 10);
     await env.DB.prepare("UPDATE entities SET created_at = '2026-01-02T00:00:00.000Z' WHERE id = ?").bind(ep.entity_id).run();

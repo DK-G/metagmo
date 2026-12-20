@@ -26,6 +26,7 @@ import { RELATED_CSS, renderRelated, renderSameAuthor, sameAuthorWorks } from ".
 import { PAGE_CSS } from "./page-css";
 import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { HERO_ART, KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
+import { latestVoted, renderLatestVotes, votesSentence, WORK_VOTES_CSS } from "./work-votes";
 
 /** /manga とトップに出す新着の話の数。 */
 export const RECENT_EPISODES = 30;
@@ -84,7 +85,7 @@ ${SITE_ASIDE}</div>`
 <meta property="og:url" content="${escapeHtml(opts.canonical)}">
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
-<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${EPISODE_CARD_CSS}${opts.index ? MANGA_INDEX_CSS : ""}</style>
+<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${EPISODE_CARD_CSS}${opts.index ? MANGA_INDEX_CSS : WORK_VOTES_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -177,11 +178,12 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
   const work = await getWork(env, workId);
   if (!work) return notFoundResponse();
   const [episodes, authors] = await Promise.all([listEpisodes(env, work.id), sameAuthorWorks(env, work)]);
+  // 着いたページで感想が読めるように、票の入った一番新しい話の感想もこのページに出す（2026-12-19）。
   const votes = await episodeVotes(env, episodes.map((e) => e.entity_id));
   // 検索で当たるのは「作品名＋話数」で、着くのはこのページ（M3、2026-12-19）。題と説明に一番新しい話を入れる。
   const latest = episodes[0];
   const label = latest ? episodeLabel(latest.title) : null;
-  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}読んだ人の印象をタグの票で見られます。`;
+  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}${votesSentence(latestVoted(episodes, votes), latest)}読んだ人の印象をタグの票で見られます。`;
   return html(
     layout({
       title: `${work.title}${label ? ` ${label}までの感想` : " 感想"} | メタグモ`,
@@ -189,8 +191,9 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
       lead,
       canonical: new URL(workPath(work.id), request.url).toString(),
       body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
+${renderLatestVotes(work, episodes, votes)}
 ${renderBuyLinks(work.title, env)}
-${panel("話", "新しい順。帯は票の数で、緑が賛成・赤が反対です。", renderEpisodeList(episodes, votes))}
+${panel("話", "新しい順。", renderEpisodeList(episodes, votes))}
 ${renderRelated([renderSameAuthor(authors)])}`,
     }),
   );
