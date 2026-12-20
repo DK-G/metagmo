@@ -2,7 +2,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 // 2026-12-13 デザイン点検の ④〜⑦: 本家の感想だけのページはレンズを畳む・票の色・「本家の感想」の名前・
-// トップの一覧を 1 本にして票を載せる・「その他」は雲と行の最後。⑧（色の濃さ）は design-tokens.test.ts。
+// トップの一覧を 1 本にして票を載せる・「その他」は行の最後。⑧（色の濃さ）は design-tokens.test.ts。
 // この file の中では D1 が test をまたいで残るので、「いちばん票の多い話」は前の test の話より多くしてある。
 
 const BASE = "https://example.com";
@@ -70,25 +70,23 @@ describe("④ レンズと詳しい図は畳む（2026-12-14 ミニマル案で�
 });
 
 describe("⑤ 視界の名前", () => {
-  it("4 つ目の視界は「本家の感想」で、ページの案内もその名前で書く", async () => {
+  it("4 つ目の視界は「本家の感想」で、レンズの見出しは「本家を除く」。「BOT の票」とは書かない", async () => {
     const ep = await episode("【第4話】名前", "2026-12-10T00:00:00Z", [["笑える", 1, 1]]);
     const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
     expect(html).not.toContain("BOT の票");
-    expect(html).toContain("本家の感想");
+    expect(html).toContain('data-lens-col="site"><span>本家を<wbr>除く</span>');
+    const on = await (await SELF.fetch(`${BASE}${ep.path}?nobot=1`)).text();
+    expect(on).toContain("本家の感想: <strong>除く</strong>");
+    expect(on).not.toContain("BOT の票");
   });
 });
 
 describe("⑦「その他」は最後", () => {
-  it("雲でも票の行でも「その他」を最後に灰色で、語の大きさは 20px まで", async () => {
+  it("票の行では「その他」を、票がいちばん多くても最後に灰色で出す", async () => {
     const ep = await episode("【第5話】その他", "2026-12-10T00:00:00Z", [["その他", 9, 1], ["笑える", 4, 1], ["不穏", 2, 1]]);
     const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
-    const cloud = html.slice(html.indexOf('class="cloud'), html.indexOf("</section>", html.indexOf('class="cloud')));
-    const words = [...cloud.matchAll(/--size: (\d+)px"[^>]*>([^<]+)<small>/g)].map((m) => [m[2], Number(m[1])]);
-    expect(words.map((w) => w[0])).toEqual(["笑える", "不穏", "その他"]);
-    expect(words[2][1]).toBeLessThanOrEqual(20);
-    expect(cloud).toContain('class="cloud-word is-other"');
-    const rows = [...html.matchAll(/<article class="tag-row"[^>]*><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
-    expect(rows[rows.length - 1]).toBe("その他");
+    const rows = [...html.matchAll(/<article class="([^"]+)"(?:(?!<h3>)[\s\S])*<h3>([^<]+)<\/h3>/g)].map((m) => [m[2], m[1]]);
+    expect(rows).toEqual([["笑える", "tag-row is-lead"], ["不穏", "tag-row"], ["その他", "tag-row is-other"]]);
   });
 });
 

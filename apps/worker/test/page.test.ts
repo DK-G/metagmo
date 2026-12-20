@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { WRITE_HEADERS } from "./write-headers";
-import { certainty, cloudScale, diffSize, escapeHtml, factLabel, wordSize } from "../src/page";
+import { diffSize, escapeHtml, factLabel } from "../src/page";
 
 const BASE = "https://example.com";
 
@@ -32,12 +32,6 @@ async function newFact(entityId: string, content: string, status?: string) {
   const factId = ((await res.json()) as { fact: { id: string } }).fact.id;
   if (status) await env.DB.prepare("UPDATE facts SET status = ? WHERE id = ?").bind(status, factId).run();
   return factId;
-}
-
-/** ワードクラウドの中の語ごとの大きさ（px）を、出てくる順に返す。 */
-function cloudSizes(html: string): Array<[string, number]> {
-  const cloud = html.slice(html.indexOf('class="cloud"'), html.indexOf('class="tag-list"'));
-  return [...cloud.matchAll(/--size: (\d+)px"[^>]*>([^<]+)<small>/g)].map((m) => [m[2], Number(m[1])]);
 }
 
 describe("ページ表示（/p/:id）", () => {
@@ -89,22 +83,22 @@ describe("ページ表示（/p/:id）", () => {
     expect(html).toMatch(/<div class="fact-body"><p>2025 年度に指針が改訂された。翌年から適用。<\/p>/);
   });
 
-  it("ワードクラウドの語の大きさは総票数、濃さは偏りの確かさで決まり、反対寄りは別の色（D-012）", async () => {
-    const id = await newEntity("大きさ", "総票数で語の大きさが変わる");
-    await newTag(id, "割れている", 3, 3); // 6 票・z 0
-    await newTag(id, "賛成寄り", 4, 0); // 4 票・z 2
-    await newTag(id, "反対寄り", 0, 2); // 2 票・z 1.41
-    await newTag(id, "票なし", 0, 0); // 0 票
+  it("票の行は総票数の多い順で、帯の長さは総票数、帯の中は賛成と反対の割合", async () => {
+    const id = await newEntity("帯", "総票数で帯の長さが変わる");
+    await newTag(id, "割れている", 3, 3);
+    await newTag(id, "賛成寄り", 4, 0);
+    await newTag(id, "反対寄り", 0, 2);
+    await newTag(id, "票なし", 0, 0);
 
     const html = await (await get(`/p/${id}`)).text();
-    const sizes = Object.fromEntries(cloudSizes(html));
-    // 0 票のタグは雲には出さず、下のボタン群に置く（2026-12-14）。
-    expect(sizes).toEqual({ 割れている: 56, 賛成寄り: 43, 反対寄り: 31 });
-    expect(html).toMatch(/class="cloud-word" style="--sure: 0;[^>]*>割れている/);
-    expect(html).toMatch(/class="cloud-word" style="--sure: 0.67;[^>]*>賛成寄り/);
-    expect(html).toMatch(/class="cloud-word negative" style="--sure: 0.47;[^>]*>反対寄り/);
+    // 0 票のタグは行には出さず、下のボタン群に置く（2026-12-14）。
+    expect(listedTags(html)).toEqual(["割れている", "賛成寄り", "反対寄り"]);
+    // 帯の分母は 20 票が下限。
+    const bars = [...html.matchAll(/--w: ([\d.]+); --up: (\d+); --down: (\d+)/g)].map((m) => m.slice(1).map(Number));
+    expect(bars).toEqual([[0.3, 3, 3], [0.2, 4, 0], [0.1, 0, 2]]);
+    expect(html).toMatch(/class="tag-row is-neg"[^>]*>(?:(?!<h3>)[\s\S])*<h3>反対寄り/);
     // 読み方の説明は「詳しい図」の中に畳む（2026-12-14 ミニマル案）。
-    expect(html).toMatch(/<details class="analysis-fold"><summary>詳しい図<\/summary>\n<p class="cloud-legend">雲の語の大きさは票の総数（賛成 \+ 反対）/);
+    expect(html).toMatch(/<details class="analysis-fold"><summary>詳しい図<\/summary>\n<p class="rows-legend">行の帯の長さは票の総数（賛成 \+ 反対）/);
   });
 
   it("入力の文字は HTML として解釈させない", async () => {
@@ -143,42 +137,16 @@ describe("ページ表示（/p/:id）", () => {
 });
 
 describe("部品", () => {
-  it("cloudScale は 1 語が突出したページで大きく、長いタグが拮抗するページで今までの大きさに収める", () => {
-    // 本番の話のページの形: 2 字の語が最大、残り 9 語は小さい。
-    const skewed = [{ chars: 2, size: 56 }, ...Array.from({ length: 9 }, () => ({ chars: 6, size: 20 }))];
-    expect(cloudScale(skewed)).toBe(1.7);
-    // 見本のページの形: 9 字前後の語が 8 つ、どれも大きい。
-    const even = Array.from({ length: 8 }, () => ({ chars: 9, size: 46 }));
-    expect(cloudScale(even)).toBe(0.85);
-    // 間は広さに応じて連続に決まり、語が無ければ 1。
-    expect(cloudScale([{ chars: 8, size: 50 }, { chars: 6, size: 40 }, { chars: 6, size: 36 }, { chars: 5, size: 30 }])).toBe(1.42);
-    expect(cloudScale([])).toBe(1);
-  });
-
-  it("wordSize は総票数を 18〜56 に写す", () => {
-    expect(wordSize(0, 10)).toBe(18);
-    expect(wordSize(10, 10)).toBe(56);
-    expect(wordSize(5, 10)).toBe(37);
-    expect(wordSize(0, 0)).toBe(18);
-  });
-
-  it("certainty は z = |up − down| ÷ √(up + down) を 0〜3 で 0〜1 に写す", () => {
-    expect(certainty(10, 10)).toBe(0);
-    expect(certainty(18, 2)).toBe(1); // z 3.58 → 上限
-    expect(certainty(1, 0)).toBe(0.33);
-    expect(certainty(0, 9)).toBe(1); // z 3 ちょうど
-    expect(certainty(0, 0)).toBe(0);
-  });
-
   it("escapeHtml は 5 文字を置き換える", () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
   });
 });
 
-/** タグ一覧（.tag-list）に出たタグ名を、出てくる順に返す。 */
-function listedTags(html: string): string[] {
-  const list = html.slice(html.indexOf('class="tag-list"'));
-  return [...list.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
+/** 票の行に出たタグ名を、出てくる順に返す。レンズで沈んだ行は sunk = true で別に取る。 */
+function listedTags(html: string, sunk = false): string[] {
+  return [...html.matchAll(/<article class="tag-row([^"]*)"(?:(?!<h3>)[\s\S])*<h3>([^<]+)<\/h3>/g)]
+    .filter((m) => m[1].includes("is-sunk") === sunk)
+    .map((m) => m[2]);
 }
 
 /** 視界グループ 1 つ分の HTML を返す。 */
@@ -189,12 +157,14 @@ function viewGroup(html: string, id: string): string {
 }
 
 describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
-  it("既定ではボタン 3 つが未押しで、各選択肢への直接リンクを持つ", async () => {
+  it("既定では行列の「全期間」と、合意・論争の未押しが選ばれ、各選択肢への直接リンクを持つ", async () => {
     const id = await newEntity("視界ボタンの既定", "未押しの確認。");
     await newTag(id, "合意される語", 4, 0);
     const html = await (await get(`/p/${id}`)).text();
     expect(html).toContain('<nav class="view-controls" aria-label="視界ボタン">');
-    for (const view of ["recent", "consensus", "controversy"]) {
+    expect(html).toContain(`<a class="lens-col is-now" href="/p/${id}#tag-experience" data-lens-col="all" aria-current="true">`);
+    expect(html).toContain(`href="/p/${id}?recent=1#tag-experience" data-lens-col="recent"`);
+    for (const view of ["consensus", "controversy"]) {
       expect(viewGroup(html, view)).toContain('data-state="0"');
     }
     expect(viewGroup(html, "consensus")).toContain(`href="/p/${id}?consensus=1#tag-experience"`);
@@ -202,7 +172,7 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     expect(html).toContain('data-lens="default"');
   });
 
-  it("?consensus=1 で合意が state-1 になり、表示タグと背景に沈むゴーストタグが分かれる", async () => {
+  it("?consensus=1 で合意が state-1 になり、表示タグと薄く沈むタグが分かれる", async () => {
     const id = await newEntity("視界ボタンの合意", "合意の確認。");
     await newTag(id, "合意される語", 4, 0);
     await newTag(id, "拒否される語", 0, 4);
@@ -219,13 +189,13 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     expect(consensus).toContain(`href="/p/${id}?consensus=2#tag-experience"`);
     expect(consensus).toContain('<strong class="view-group-current">合意</strong>');
     // 他の軸のセグメントは今の視界を保ったまま、自分だけ切り替える。
-    expect(viewGroup(html, "recent")).toContain(`href="/p/${id}?recent=1&amp;consensus=1#tag-experience"`);
+    expect(html).toContain(`href="/p/${id}?recent=1&amp;consensus=1#tag-experience" data-lens-col="recent"`);
     expect(listedTags(html)).toEqual(["合意される語"]);
-    // アクティブ視界バーとファインダー演出、および背景に沈んだゴーストタグが出る。
+    // アクティブ視界バーが出て、外れたタグは薄い行で残る（全体の票数つき・投票ボタンなし）。
     expect(html).toContain('data-lens="active"');
     expect(html).toContain('data-remove-view="consensus"');
-    expect(html).toContain('class="cloud-ghosts"');
-    expect(html).toContain('class="cloud-word is-ghost"');
+    expect(listedTags(html, true).sort()).toEqual(["割れる語", "拒否される語"].sort());
+    expect(html.match(/<p class="row-sunk">このレンズでは外れる・全体 4 票<\/p>/g)).toHaveLength(2);
     // canonical は視界の値を付けない。
     expect(html).toContain(`<link rel="canonical" href="${BASE}/p/${id}">`);
   });
@@ -265,11 +235,11 @@ function diffRow(html: string, row: "diff-up" | "diff-down"): Array<[string, num
 }
 
 describe("ページの「全体との差」（Q-011）", () => {
-  it("既定の表示はワードクラウドのままで、差は閉じた <details> に入り、ボタンを押すよう 1 行出す", async () => {
+  it("既定の表示は票の行のままで、差は閉じた <details> に入り、ボタンを押すよう 1 行出す", async () => {
     const id = await newEntity("差の既定", "未押しの確認。");
     await newTag(id, "合意される語", 4, 0);
     const html = await (await get(`/p/${id}`)).text();
-    expect(html).toContain('<div class="cloud" aria-label="タグワードクラウド">');
+    expect(listedTags(html)).toEqual(["合意される語"]);
     expect(html).toContain('<details class="view-diff">');
     expect(html).not.toContain('<details class="view-diff" open');
     expect(html).toContain("視界ボタンを押すと");

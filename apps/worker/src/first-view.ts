@@ -1,6 +1,6 @@
 // ページの票の欄の部品と組み（2026-12-13 デザイン点検、2026-12-14 ミニマル案）。
 // ③ 票の欄は、票のあるタグだけを行で出し、0 票のタグは 1 行のボタン群にまとめる。
-// 「その他」は数は残す（D-028）が、雲と行では最後に灰色で出す。
+// 「その他」は数は残す（D-028）が、行では最後に灰色で出す（行の図は tag-rows.ts）。
 // 12-14: 題の横の「この話の感想」の横棒は、感想の欄を右の列の一番上に置いたので外した。
 
 import { escapeHtml } from "./escape";
@@ -9,21 +9,12 @@ import type { ViewTag } from "./views";
 /** 「その他」のタグ（漫画の固定の語彙。manga.ts の TAG_VOCAB）。横棒では最後に回す。 */
 export const OTHER_TAG = "その他";
 
-/** 「その他」を最後へ回す（ほかの並びは変えない）。雲と票の行に使う（2026-12-13 点検 ⑦）。 */
+/** 「その他」を最後へ回す（ほかの並びは変えない）（2026-12-13 点検 ⑦）。 */
 export function otherLast<T extends { tag_text: string }>(tags: T[]): T[] {
   return [...tags.filter((t) => t.tag_text !== OTHER_TAG), ...tags.filter((t) => t.tag_text === OTHER_TAG)];
 }
 
-/** 雲の「その他」の語の大きさの上限（px）。数は残し、目立つ場所は譲る。 */
-export const OTHER_MAX_SIZE = 20;
-
 const total = (t: Pick<ViewTag, "up" | "down">) => t.up + t.down;
-
-/** タグの行の票数の表記（行に出すのは反対が 1 票でもある時だけ。page.ts の renderTagList）。 */
-export function voteCountLabel(t: Pick<ViewTag, "up" | "down">): string {
-  const n = total(t);
-  return t.down > 0 ? `${n} 票（賛成 ${t.up}・反対 ${t.down}）` : `${n} 票`;
-}
 
 /** 票のあるタグ・無いタグに分ける（視界で数えた票）。 */
 export function splitByVotes(tags: ViewTag[]): { voted: ViewTag[]; zero: ViewTag[] } {
@@ -89,7 +80,6 @@ export const FIRST_VIEW_CSS = `
 .zero-reports summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .zero-reports ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .zero-reports li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.cloud-word.is-other { color: var(--muted); }
 .lens-fold, .analysis-fold { border-top: 1px solid var(--line); }
 .lens-fold > summary, .analysis-fold > summary {
   display: flex;
@@ -211,89 +201,14 @@ export const LAYOUT_CSS = `
 .entity-layout .lens-fold[open] > .view-controls { margin-top: 12px; }
 .entity-layout .lens-stage { border-bottom: 0; }
 .entity-layout .lens-stage[data-lens="active"] { margin-top: 12px; }
-.entity-layout .cloud {
-  min-height: 0;
-  justify-content: flex-start;
-  align-items: baseline;
-  gap: 8px 24px;
-  padding: 28px 0 24px;
-}
 .entity-layout .cloud-word { font-size: clamp(18px, calc(var(--size) * 0.95), 52px); }
-.entity-layout .lens-stage[data-lens="default"] .cloud { background: none; }
-.entity-layout .lens-stage[data-lens="active"] .cloud { padding: 32px 20px 24px; }
-.entity-layout .tag-list { border-top: 1px solid var(--line); }
-.entity-layout .tag-row { gap: 10px; min-height: 52px; padding: 6px 0; }
-.entity-layout .tag-row h3 { font-family: inherit; font-size: 16px; font-weight: 700; }
 .entity-layout .vote-buttons button { min-height: 38px; padding: 0 12px; }
 .entity-layout .vote-buttons button.is-zero { border-color: var(--line); color: var(--muted); }
 .entity-layout .zero-tags { padding: 12px 0; }
 
-/*
- * 雲が主役（2026-12-19 Kira「構成はミニマルなまま演出でメインを印象付けたい」）。
- * 箱や飾りは足さず、(1) 突出した語は見出しより大きく（倍率 --k は page.ts の cloudScale） (2) 開いた時に票の多い順に立ち上がる
- * (3) レンズと票で語が変形する (4) 票の行は下線の長さで同じ数を静かに繰り返す、の 4 つだけ。
- */
-.entity-layout .cloud { gap: 10px 26px; padding: 30px 0 28px; }
-.entity-layout .cloud > .cloud-word {
-  font-size: clamp(18px, calc(var(--size) * var(--k, 0.95)), 96px);
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  view-transition-class: tagword;
-}
-.entity-layout a.cloud-word:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
-::view-transition-group(.tagword) { animation-duration: 560ms; }
-
-@keyframes mg-rise {
-  from { opacity: 0; transform: translateY(16px) scale(0.94); filter: blur(5px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-@keyframes mg-pop {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.16); }
-  100% { transform: scale(1); }
-}
-@keyframes mg-grow { from { transform: scaleX(0); } }
-@keyframes mg-flash { from { background-color: color-mix(in oklab, var(--green) 16%, transparent); } }
-
-.entity-layout .cloud > a.cloud-word {
-  transform-origin: left bottom;
-  animation: mg-rise 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 60ms + 60ms);
-}
-html.mg-same .entity-layout .cloud > a.cloud-word { animation: none; }
-.entity-layout .cloud > a.cloud-word[data-voted],
-html.mg-same .entity-layout .cloud > a.cloud-word[data-voted] {
-  animation: mg-pop 900ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards;
-}
-
-.entity-layout .tag-row { position: relative; scroll-margin-block: 35vh; }
-.entity-layout .tag-row::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: calc(var(--share, 0) * 100%);
-  min-width: 3px;
-  height: 2px;
-  background: var(--green);
-  transform-origin: left;
-  animation: mg-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 50ms + 320ms);
-}
-.entity-layout .tag-row[data-tone="neg"]::after { background: var(--red); }
-.entity-layout .tag-row[data-tone="other"]::after { background: color-mix(in oklab, var(--muted) 55%, transparent); }
-html.mg-same .entity-layout .tag-row::after { animation: none; }
-.entity-layout .tag-row[data-voted],
-.entity-layout .tag-row:target { animation: mg-flash 1800ms ease-out; }
-
-@media (prefers-reduced-motion: reduce) {
-  .entity-layout .cloud > a.cloud-word,
-  .entity-layout .tag-row,
-  .entity-layout .tag-row::after { animation: none !important; }
-}
 .entity-layout .zero-chips button { min-height: 36px; padding: 0 12px; background: none; font-size: 13.5px; }
 .entity-layout .analysis-fold { margin-top: 12px; border-top: 1px solid var(--line); }
-.cloud-legend { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.rows-legend { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .entity-layout .analysis-fold > summary {
   gap: 6px;
   min-height: 44px;
@@ -346,10 +261,7 @@ html.mg-same .entity-layout .tag-row::after { animation: none; }
 @media (max-width: 640px) {
   .entity-layout .panel-count { flex-basis: 100%; }
   .entity-layout .view-controls { grid-template-columns: 1fr; }
-  .entity-layout .tag-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .entity-layout .cloud { gap: 8px 18px; }
   .entity-layout .cloud-word { width: auto; }
-  .entity-layout .cloud > .cloud-word { font-size: clamp(18px, calc(var(--size) * var(--k, 0.95) * 0.76), 68px); }
   .entity-layout .vote-buttons { width: auto; }
   .entity-layout .vote-buttons button { flex: none; }
 }

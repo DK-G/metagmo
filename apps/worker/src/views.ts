@@ -119,6 +119,51 @@ export async function listTagsByView(
     .map((row) => ({ ...row, score: row.up - row.down }));
 }
 
+/** 行列（lens-matrix.ts）の列: 全期間・7 日以内・7 日より前・本家を除く。 */
+export type LensKey = "all" | "recent" | "older" | "site";
+
+export interface LensCounts {
+  id: string;
+  tag_text: string;
+  counts: Record<LensKey, { up: number; down: number }>;
+}
+
+type LensCountRow = { id: string; tag_text: string } & Record<
+  "up" | "down" | "recent_up" | "recent_down" | "site_up" | "site_down",
+  number
+>;
+
+/** ページの全タグの票を、期間と「本家を除く」の 4 通りで一度に数える。合意・論争の絞り込みは掛けない。 */
+export async function listLensCounts(db: D1Database, entityId: string, now: Date = new Date()): Promise<LensCounts[]> {
+  const cutoff = new Date(now.getTime() - RECENT_WINDOW_MS).toISOString();
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.tag_text,
+              COALESCE(SUM(v.vote_type = 'up'), 0) AS up,
+              COALESCE(SUM(v.vote_type = 'down'), 0) AS down,
+              COALESCE(SUM(v.vote_type = 'up' AND v.created_at >= ?1), 0) AS recent_up,
+              COALESCE(SUM(v.vote_type = 'down' AND v.created_at >= ?1), 0) AS recent_down,
+              COALESCE(SUM(v.vote_type = 'up' AND v.is_bot = 0), 0) AS site_up,
+              COALESCE(SUM(v.vote_type = 'down' AND v.is_bot = 0), 0) AS site_down
+       FROM tags t LEFT JOIN votes v ON v.tag_id = t.id
+       WHERE t.entity_id = ?2 AND ${notHidden("tag", "t.id")}
+       GROUP BY t.id
+       ORDER BY (up - down) DESC, t.created_at DESC, t.id`,
+    )
+    .bind(cutoff, entityId)
+    .all<LensCountRow>();
+  return results.map((r) => ({
+    id: r.id,
+    tag_text: r.tag_text,
+    counts: {
+      all: { up: r.up, down: r.down },
+      recent: { up: r.recent_up, down: r.recent_down },
+      older: { up: r.up - r.recent_up, down: r.down - r.recent_down },
+      site: { up: r.site_up, down: r.site_down },
+    },
+  }));
+}
+
 export interface TagShareDiff {
   id: string;
   tag_text: string;

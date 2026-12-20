@@ -964,7 +964,7 @@ details.fact-item[open] > summary::after {
   box-shadow: 0 1px 4px rgba(196, 103, 34, 0.3);
 }
 
-/* ---- 光学ファインダー（視界の現在地バー＋雲キャンバス） ---- */
+/* ---- 光学ファインダー（視界の現在地バー＋票の行） ---- */
 .lens-stage {
   --lens-accent: var(--ink);
   --lens-tint: transparent;
@@ -1117,36 +1117,7 @@ details.fact-item[open] > summary::after {
   color: var(--bg);
 }
 
-.cloud {
-  position: relative;
-  display: flex;
-  min-height: 380px;
-  align-items: center;
-  justify-content: center;
-  align-content: center;
-  gap: 18px 28px;
-  flex-wrap: wrap;
-  padding: clamp(36px, 6vw, 68px) clamp(24px, 5vw, 56px);
-  background:
-    radial-gradient(circle at 20% 20%, rgba(29, 27, 23, 0.03), transparent 34%),
-    radial-gradient(circle at 80% 70%, rgba(201, 71, 43, 0.04), transparent 34%),
-    var(--surface);
-}
-
-.lens-stage[data-lens="active"] .cloud {
-  background:
-    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px 14px / 14px 2px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px 14px / 2px 14px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) 14px / 14px 2px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) 14px / 2px 14px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px calc(100% - 14px) / 14px 2px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) 14px calc(100% - 14px) / 2px 14px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) calc(100% - 14px) / 14px 2px no-repeat,
-    linear-gradient(var(--lens-accent), var(--lens-accent)) calc(100% - 14px) calc(100% - 14px) / 2px 14px no-repeat,
-    linear-gradient(180deg, var(--lens-tint), var(--lens-tint)),
-    var(--surface);
-}
-
+/* 「全体との差」の 2 段の語（page.ts の renderDiffRow） */
 .cloud-word {
   display: inline-flex;
   align-items: baseline;
@@ -1154,8 +1125,6 @@ details.fact-item[open] > summary::after {
   border: 0;
   background: transparent;
   color: var(--green);
-  /* 濃さ --sure（0〜1）で灰色から向きの色へ寄せる（D-012）。--sure の無い差の 2 段は 1＝今の色のまま。 */
-  color: color-mix(in oklab, var(--green) calc(var(--sure, 1) * 100%), var(--muted));
   font-size: clamp(20px, calc(var(--size) * 1.28), 72px);
   font-weight: 900;
   letter-spacing: 0;
@@ -1165,59 +1134,13 @@ details.fact-item[open] > summary::after {
 
 .cloud-word.negative {
   color: var(--red);
-  color: color-mix(in oklab, var(--red) calc(var(--sure, 1) * 100%), var(--muted));
-}
-
-.cloud-word small {
-  color: var(--muted);
-  font-size: max(11px, calc(var(--size) * 0.25));
-  font-weight: 700;
 }
 
 .cloud-word:hover {
   transform: translateY(-2px);
 }
 
-/* Focus + Context: 現在の視界から外れたタグは消さずに背景へ沈めて残す */
-.cloud-ghosts {
-  width: 100%;
-  margin-top: 22px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-  text-align: center;
-}
-
-.cloud-ghosts-label {
-  display: inline-block;
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  opacity: 0.78;
-}
-
-.cloud-ghost-words {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 8px 16px;
-}
-
-.cloud-word.is-ghost {
-  color: var(--muted);
-  opacity: 0.28;
-  filter: grayscale(1);
-  font-weight: 700;
-}
-
-.cloud-word.is-ghost:hover {
-  opacity: 0.72;
-  transform: none;
-}
-
-/* 雲の下へまとめた分析データ帯（輪郭・広がり・勢い・漏斗図） */
+/* 票の行の下へまとめた分析データ帯（輪郭・広がり・勢い・漏斗図） */
 .analysis-deck {
   border-top: 1px solid var(--line);
   background: var(--surface);
@@ -1272,12 +1195,6 @@ details.fact-item[open] > summary::after {
   .lens-chip,
   .lens-reset {
     min-height: 36px;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .cloud-word.is-ghost {
-    opacity: 0.45;
   }
 }
 
@@ -1388,11 +1305,6 @@ details.fact-item[open] > summary::after {
   .tag-row,
   .tag-form div {
     grid-template-columns: 1fr;
-  }
-
-  .cloud {
-    min-height: 300px;
-    justify-content: flex-start;
   }
 
   .cloud-word {

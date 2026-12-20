@@ -120,22 +120,16 @@ describe("ページ（/p/:id?nobot=1）", () => {
     }
   });
 
-  it("BOT の票のボタンは、押すと ?nobot=1 へ、もう一度押すと外れる。他の視界は保つ", async () => {
+  it("「本家を除く」は行列の見出しで切り替え、「全期間」で戻る。合意の視界は保ち、合意のボタンも nobot=1 を保つ", async () => {
     const entityId = await newEntity();
     await tag(entityId, "BOT が押した", [...n(3, ["up", "bot"]), ["down", "human"]]);
-    const group = (html: string) =>
-      html.match(/<div class="view-group[^>]*data-view="nobot"[^>]*>[\s\S]*?<\/div>\n<\/div>/)?.[0] ?? "";
-
     const off = await (await SELF.fetch(`${BASE}/p/${entityId}?consensus=1`)).text();
-    expect(group(off)).toContain(`href="/p/${entityId}?consensus=1&amp;nobot=1#tag-experience"`);
-    expect(group(off)).toContain('<strong class="view-group-current">含める</strong>');
+    expect(off).toContain(`<a class="lens-col" href="/p/${entityId}?consensus=1&amp;nobot=1#tag-experience" data-lens-col="site">`);
 
     const on = await (await SELF.fetch(`${BASE}/p/${entityId}?consensus=1&nobot=1`)).text();
-    expect(group(on)).toContain(`href="/p/${entityId}?consensus=1#tag-experience"`);
-    expect(group(on)).toContain('class="view-group state-1 is-engaged"');
-    expect(group(on)).toContain('<strong class="view-group-current">除く</strong>');
-    // 他の視界のボタンも nobot=1 を引き継ぐ。
-    expect(on).toContain(`href="/p/${entityId}?recent=1&amp;consensus=1&amp;nobot=1#tag-experience"`);
+    expect(on).toContain(`<a class="lens-col is-now" href="/p/${entityId}?consensus=1&amp;nobot=1#tag-experience" data-lens-col="site" aria-current="true">`);
+    expect(on).toContain(`<a class="lens-col" href="/p/${entityId}?consensus=1#tag-experience" data-lens-col="all">`);
+    expect(on).toContain(`href="/p/${entityId}?consensus=2&amp;nobot=1#tag-experience"`);
   });
 
   it("BOT の票を除くと、タグの票数が人の票だけになり、全体との差が出る", async () => {
@@ -144,8 +138,8 @@ describe("ページ（/p/:id?nobot=1）", () => {
     await tag(entityId, "人だけ", n(2, ["up", "human"]));
     const all = await (await SELF.fetch(`${BASE}/p/${entityId}`)).text();
     const nobot = await (await SELF.fetch(`${BASE}/p/${entityId}?nobot=1`)).text();
-    expect(all).toContain("4 票（賛成 3・反対 1）");
-    expect(nobot).toContain("1 票（賛成 0・反対 1）");
+    expect(all).toContain("--up: 3; --down: 1");
+    expect(nobot).toContain("--up: 0; --down: 1");
     expect(nobot).toContain('aria-label="上がったタグ"');
   });
 

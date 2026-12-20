@@ -160,7 +160,7 @@ const figure = (html: string) => {
 };
 
 describe("票の漏斗図（/p/:id）", () => {
-  it("勢いの帯の下、雲の上に 1 枚出る", async () => {
+  it("票の行の下、勢いの帯の次に 1 枚出る", async () => {
     const id = await newEntity();
     await tagWithVotes(id, "ふつう1", 10, 10);
     await tagWithVotes(id, "ふつう2", 10, 10);
@@ -171,7 +171,7 @@ describe("票の漏斗図（/p/:id）", () => {
     const at = html.indexOf('<figure class="vote-funnel">');
     expect(momentum).toBeGreaterThan(0);
     expect(at).toBeGreaterThan(momentum);
-    expect(at).toBeGreaterThan(html.indexOf('<div class="cloud"'));
+    expect(at).toBeGreaterThan(html.indexOf('<div class="tag-list"'));
     expect(figure(html)).toContain("賛成ばかり（40/40）");
   });
 

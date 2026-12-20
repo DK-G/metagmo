@@ -135,15 +135,21 @@ export function lensTone(view: ViewState): "default" | "tone-1" | "tone-2" {
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** 視界切替時にページ先頭へ戻らずタグの雲の位置を保つためのアンカー。 */
+/** 視界切替時にページ先頭へ戻らず感想の欄の位置を保つためのアンカー。 */
 export const VIEW_ANCHOR = "#tag-experience";
 
 /**
- * 視界ボタン 4 軸のセグメントバー HTML。
+ * 視界ボタンのセグメントバー HTML（既定は 4 軸）。
  * 各軸は全選択肢を横に並べ、現在選ばれている視界と他の視界が一目で分かる。
+ * ids を渡すとその軸だけ出す（ページでは期間と本家を行列 lens-matrix.ts が受け持ち、ここは合意と論争だけ）。
  */
-export function renderViewButtons(view: ViewState, path: string): string {
+export function renderViewButtons(
+  view: ViewState,
+  path: string,
+  ids: readonly (keyof ViewState)[] | null = null,
+): string {
   const groups = viewSegmentGroups(view, path)
+    .filter((group) => ids === null || ids.includes(group.id))
     .map((group) => {
       const activeCls = group.currentState === 0 ? "state-0" : `state-${group.currentState} is-engaged`;
       const options = group.options
@@ -163,7 +169,7 @@ export function renderViewButtons(view: ViewState, path: string): string {
 }
 
 /**
- * 雲キャンバスの直上に置く「現在の視界」ステータスバー。
+ * 票の行の直上に置く「現在の視界」ステータスバー。
  * 素の視界では控えめに案内し、1 つでも視界が ON の時は適用中のレンズをチップと件数・リセットリンクで明示する。
  */
 export function renderActiveLensBar(
