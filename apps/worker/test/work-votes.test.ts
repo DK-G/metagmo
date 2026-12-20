@@ -54,7 +54,10 @@ describe("作品のページの感想の票", () => {
     const v = votes([["その他", 9], ["神回", 6], ["<b>", 2], ["泣ける", 1]]);
     expect(votesSentence({ episode: newer, votes: v })).toBe("【第2話】題2の感想は「神回」6 票・「<b>」2 票など 18 票。");
     expect(votesSentence({ episode: newer, votes: v }, newer)).toBe("感想は「神回」6 票・「<b>」2 票など 18 票。");
-    expect(votesSentence({ episode: older, votes: votes([["神回", 1200]]) }, newer)).toBe("【第1話】題1の感想は「神回」1,200 票など 1,200 票。");
+    expect(votesSentence({ episode: older, votes: votes([["神回", 1200], ["その他", 34]]) }, newer)).toBe("【第1話】題1の感想は「神回」1,200 票など 1,234 票。");
+    // 名前を出したタグで票が全部なら「など N 票」は付けない。
+    expect(votesSentence({ episode: newer, votes: votes([["不穏", 1]]) }, newer)).toBe("感想は「不穏」1 票。");
+    expect(votesSentence({ episode: newer, votes: votes([["神回", 2], ["不穏", 1]]) }, newer)).toBe("感想は「神回」2 票・「不穏」1 票。");
     expect(votesSentence({ episode: newer, votes: votes([["その他", 4]]) })).toBe("【第2話】題2の感想は 4 票。");
     const html = renderLatestVotes(work, [newer], new Map([[newer.entity_id, v]]));
     expect(html).toContain("&lt;b&gt;");

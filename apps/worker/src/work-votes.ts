@@ -36,6 +36,7 @@ export function latestVoted(
 /**
  * 説明文（meta description）に足す 1 文。「【第229話】ゲラの感想は「神回」12 票・「作画が神」8 票など 40 票。」
  * 直前の文が「一番新しい話は〜。」なので、その話（newest）の感想なら題を繰り返さず「感想は〜」で始める。
+ * 名前を出したタグで票が全部なら「など N 票」は付けない（「1 票など 1 票」になるため）。
  */
 export function votesSentence(shown: { episode: MangaEpisode; votes: EpisodeVotes } | null, newest?: MangaEpisode): string {
   if (!shown) return "";
@@ -43,7 +44,8 @@ export function votesSentence(shown: { episode: MangaEpisode; votes: EpisodeVote
   const n = (count: number) => `${count.toLocaleString("en-US")} 票`;
   const top = shown.votes.tags.filter((t) => t.text !== OTHER_TAG).slice(0, 2);
   if (top.length === 0) return `${subject}は ${n(shown.votes.total)}。`;
-  return `${subject}は${top.map((t) => `「${t.text}」${n(t.count)}`).join("・")}など ${n(shown.votes.total)}。`;
+  const all = top.reduce((sum, t) => sum + t.count, 0) === shown.votes.total;
+  return `${subject}は${top.map((t) => `「${t.text}」${n(t.count)}`).join("・")}${all ? "" : `など ${n(shown.votes.total)}`}。`;
 }
 
 /**
