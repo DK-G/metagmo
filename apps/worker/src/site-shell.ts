@@ -43,7 +43,7 @@ export const KINDS_LEGEND = `<dl class="kinds">
 export const SITE_ASIDE = `<aside class="page-aside" aria-label="メタグモの読み方">
 <section class="aside-block">
 <h2>票の色</h2>
-<p><span class="vote-key vote-key-up">賛成</span>は緑、<span class="vote-key vote-key-down">反対</span>は赤。割れているタグは灰色に出ます。</p>
+<p>帯の長さが票の数で、<span class="vote-key vote-key-up">賛成</span>は緑、<span class="vote-key vote-key-down">反対</span>は赤。割れているタグは緑と赤が並びます。「その他」は灰色です。</p>
 </section>
 <section class="aside-block">
 <h2>視界</h2>
