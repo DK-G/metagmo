@@ -1,25 +1,25 @@
 <!-- CURRENT-START -->
 ## 現在地（2026-12-19 新しい話が検索に載っていない → まず Google に見つけてもらう）
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。土台は Cloudflare Workers＋D1（`spec.md` §7）。分野は漫画（/manga/）で、D-034（12-16）から作品を選ばずマガポケで出た話を毎日全部ページにする。的の順番と採否は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
-- 本番: main 31ccaf7・Worker d6aaf572（12-19。M3 の題と `/manga/feed.xml`）、D1 は migration 0001〜0009。sitemap は 12-19 夕方で 92 作品・話 96。
+- 本番: main 3bb6ab4・Worker 58cc8318（12-20 02:33 の自動出荷。sitemap の lastmod）、D1 は migration 0001〜0009。sitemap は 12-19 夕方で 92 作品・話 96。
 - 検索の実測（12-19、下の引継ぎ）: 表示が出たのは 12-12 までに出始めた作品のページ 9 つだけ。話のページは累計 0 回、12-16 以後に足した作品・話は Google が未認識。閲覧も新しい話はほぼ巡回だけ。
 - 毎日の流れ: 01:00 Worker の Cron が全作品の RSS から直近 2 日の話を登録 → 03:23 `metagmo-comment-collector` が前の朝までの票を本番へ入れ、翌日・8 日目・15 日目の話の感想を いいね上位 50 件まで読む → 06:30 `metagmo-comment-classify`（実際は 06:43）が手元の `labels` へ分類 → 07:30 `metagmo-comment-publish` が本番へ票を入れる。02:30 `metagmo-auto-ship` が夜の列の枝を出す。手順は `collector/README.md`。
 - 次の一手:
-  1. `agent/metagmo/1219-sitemap-lastmod`（sitemap の作品のページと /manga に lastmod）を本番へ。列の採否待ちに載せてあり、02:30 の自動出荷が出す。
+  1. 票の行の図（D-037）は 12-20 に手元の main へ統合済みで、push・deploy は Kira の確認待ち。夜の列の枝が出荷される時は、手元の main ごと本番へ出る。
   2. 〔人〕Search Console で sitemap.xml を送り直し、`https://metagmo.com/manga/feed.xml` も sitemap として足す（手元の鍵は読むだけ）。
   3. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` で、12-16 以後の作品・話に表示が出たかを見る。出ていなければ、話のページの noindex（票が入るまで）を外すかを Kira が決める。
   4. 第七王子 第230話のページが 12-19 時点で noindex のまま（票が未着）。理由は未調査。
 - 12-17 の現在地の全文: `docs/archive/current-2026-12-19.md`（それ以前は `current-2026-12-17.md`・`current-2026-12-14.md`）。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-20・ワードクラウドをやめて票の行を図にする `feat/tag-stage`、未統合）
+## 引継ぎ（2026-12-20・ワードクラウドをやめて票の行を図にする `feat/tag-stage`、main へ統合済み・本番は未反映）
 - 依頼（Kira）: 12-19「構成はミニマルなまま演出でメインを印象付けたい」→「文字の大きさで軽重を出すと長い人気タグで崩れそう。ヒートマップのような見せ方の探索から」→ 12-20 にサンプル v2（`D:/dev/agents/reports/metagmo-tag-viz/samples-v2.html`）から選択: 先頭の行は②（突出した時だけ大きく）・レンズの中にヒートマップを入れる・帯は比のまま。記録は `spec.md` §7 D-037。
 - 実施: `src/tag-rows.ts`（行の帯・並び・主役の条件・沈んだ行・動き）と `src/lens-matrix.ts`（タグ × 期間／本家の行列。列の見出しがレンズの切り替え）を新設し、雲（`renderCloud`・`wordSize`・`certainty`・`cloudScale`）を外した。行列の票は `views.ts` の `listLensCounts` が 1 回の問い合わせで数える。`/about` の読み方も書き換え。12-19 の演出のうち、同じページの中の移動で出だしを止める仕組みと、票の直後に行が光る動き、トップの棒の動きは残した。
 - 自分で決めた点: (1) 合意・論争は絞り込みで列にできないので、行列の下に今までのボタンで残した（サンプルでは省いていた）。(2) 期間と「本家を除く」を両方かける操作は画面から無くなった（URL `?recent=1&nobot=1` は今までどおり効く）。(3) レンズで外れたタグは雲の下の薄い語でなく、行の最後に薄く残す。(4) サンプル④（トップ・作品のページの小さいカード）は未着手。
 - 検証: `npm test` 383 件・typecheck・lint。手元の Worker を Chrome で、サンプルの 4 データ × レンズ 6 通り × 幅 1280・390・320 で横あふれ 0・動きの名前の重複 0。切り替えで帯が変形すること、動きを減らす設定で止まることも確認。画は `D:/dev/agents/reports/metagmo-tag-viz/built-2026-12-20/`。
 - 未解決: 本番のデータでは未確認（deploy していない）。Safari・Firefox は未確認。採否待ちの `agent/metagmo/1219-work-latest-votes` は作品のページの別の部品で、この枝には入れていない。
-- 片付け: この worktree の `node_modules` は `sitemap-lastmod` へのジャンクション。worktree を消す前に必ず外す。確認用の起動設定は `D:/dev/.claude/launch.json` の `metagmo-tag-stage`（8802）。
-- 次の手: Kira が画面を見て採否 → 採るなら main へ統合・deploy。
+- 片付け: 借りていた `node_modules` のジャンクションと確認用の起動設定（8802）は 12-20 に外した。
+- 次の手: push・deploy（Kira の確認後）→ 本番の話のページで見た目を確かめる。
 
 ## 引継ぎ（2026-12-19・新しい話が検索に載っていない `agent/metagmo/1219-sitemap-lastmod`）
 - 実測（Search Console と本番 D1、読むだけ）: 12-07 の週 86 クリック・380 表示 → 12-14 の週 5・35。表示があったのは 12 ページで、話のページは 0。Google が sitemap を最後に読んだのは 12-14（28 件）。URL 検査で 12-17 に足した作品・話は「URL が Google に認識されていません」、第七王子の作品のページへの最後の来訪は 12-08、第229話のページは 12-06 に noindex で除外のまま。Googlebot の名乗りでは sitemap・ページとも 200。
