@@ -1,14 +1,15 @@
 <!-- CURRENT-START -->
-## 現在地（2026-12-17 マガポケで出た話を全部、毎日ページと票に）
+## 現在地（2026-12-19 新しい話が検索に載っていない → まず Google に見つけてもらう）
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。土台は Cloudflare Workers＋D1（`spec.md` §7）。分野は漫画（/manga/）で、D-034（12-16）から作品を選ばずマガポケで出た話を毎日全部ページにする。的の順番と採否は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
-- 本番: main 6b3cb39・Worker c230669d（12-17）、D1 は migration 0001〜0009。トップの「漫画の新しい話」は票の入った話だけ、`/manga` は全部。
-- 中身（12-17 夕方）: 39 作品・50 話、うち票の入った話 33。票は本家の感想 4,176・人 6（試しの票を含む）。
+- 本番: main 31ccaf7・Worker d6aaf572（12-19。M3 の題と `/manga/feed.xml`）、D1 は migration 0001〜0009。sitemap は 12-19 夕方で 92 作品・話 96。
+- 検索の実測（12-19、下の引継ぎ）: 表示が出たのは 12-12 までに出始めた作品のページ 9 つだけ。話のページは累計 0 回、12-16 以後に足した作品・話は Google が未認識。閲覧も新しい話はほぼ巡回だけ。
 - 毎日の流れ: 01:00 Worker の Cron が全作品の RSS から直近 2 日の話を登録 → 03:23 `metagmo-comment-collector` が前の朝までの票を本番へ入れ、翌日・8 日目・15 日目の話の感想を いいね上位 50 件まで読む → 06:30 `metagmo-comment-classify`（実際は 06:43）が手元の `labels` へ分類 → 07:30 `metagmo-comment-publish` が本番へ票を入れる。02:30 `metagmo-auto-ship` が夜の列の枝を出す。手順は `collector/README.md`。
 - 次の一手:
-  1. 12-18 の朝: 12-15 0 時に出た話（十数話）が 01:00 に一度だけ拾われ、03:23 に読まれ、07:30 に票が入るか（下の引継ぎ「12-15 の話を一度だけ拾う」）。
-  2. 閲覧が票に変わるか。12-07〜13 の週は人の閲覧 121 人に人の票 1。見た目を大きく変えた 12-14 夜の後なので、12-15 からの週と比べる。
-  3. `/admin/reports` に許可したメールでコードを受けて入るところだけ未確認（Kira）。本番で本物のトークンで 1 票入ることは 12-17 に確認済み。
-- 12-14 の現在地の全文: `docs/archive/current-2026-12-17.md`（12-13 までは `current-2026-12-14.md`）。
+  1. `agent/metagmo/1219-sitemap-lastmod`（sitemap の作品のページと /manga に lastmod）を本番へ。列の採否待ちに載せてあり、02:30 の自動出荷が出す。
+  2. 〔人〕Search Console で sitemap.xml を送り直し、`https://metagmo.com/manga/feed.xml` も sitemap として足す（手元の鍵は読むだけ）。
+  3. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` で、12-16 以後の作品・話に表示が出たかを見る。出ていなければ、話のページの noindex（票が入るまで）を外すかを Kira が決める。
+  4. 第七王子 第230話のページが 12-19 時点で noindex のまま（票が未着）。理由は未調査。
+- 12-17 の現在地の全文: `docs/archive/current-2026-12-19.md`（それ以前は `current-2026-12-17.md`・`current-2026-12-14.md`）。
 <!-- CURRENT-END -->
 
 ## 引継ぎ（2026-12-19・雲を主役にする演出 `feat/tag-stage`、未統合）
@@ -18,6 +19,13 @@
 - 未解決: 本番のデータでは未確認（deploy していない）。Safari・Firefox の実機は未確認（Firefox は変形に未対応で、出だしの動きだけ出る）。`npm ci` がこの worktree で 2 回固まったので、検証は同じ commit の `m3-titles` の node_modules を一時的に借りて行い、外した（この worktree に node_modules は無い）。
 - 次の手: Kira が画を見て採否 → 採るなら main へ統合・deploy。レンズの入口（右上の小さいボタン）を目立たせるかは別の判断として残した。
 - 追記（12-19 夕方）: Kira「文字の大きさで軽重を出すと長い人気タグで崩れそう。見せ方の探索から」。この枝の雲の倍率（`cloudScale`）は保留。雲をやめて票の行を図にする案のサンプルを `D:/dev/agents/reports/metagmo-tag-viz/`（`samples-v1.html` = 4 案の比較、`samples-v2.html` = 調整版）に置いた。Kira の確認待ち。Codex（`agents/reports/codex/ask-tag-stage-2026-12-19-193234.md`）の指摘は、主役の条件を符号つき z・20 票以上・2 位の 1.5 倍に締める／帯の分母の下限 20 票／行は今のレンズの順・行列は固定順／帯の終端の線／主役は別の箱でなく先頭の行、を採用。行列を既定にする案は初見の 3 秒とミニマルを優先して見送り。
+
+## 引継ぎ（2026-12-19・新しい話が検索に載っていない `agent/metagmo/1219-sitemap-lastmod`）
+- 実測（Search Console と本番 D1、読むだけ）: 12-07 の週 86 クリック・380 表示 → 12-14 の週 5・35。表示があったのは 12 ページで、話のページは 0。Google が sitemap を最後に読んだのは 12-14（28 件）。URL 検査で 12-17 に足した作品・話は「URL が Google に認識されていません」、第七王子の作品のページへの最後の来訪は 12-08、第229話のページは 12-06 に noindex で除外のまま。Googlebot の名乗りでは sitemap・ページとも 200。
+- 閲覧（`page_views`）: 12-15 以後に出た話は 12-17 と 12-19 に 1 接続元 1 ページの巡回と 10 ページ以上の 1 人だけ、12-18 は 0。人の票は 12-14 に 4・12-17 に 1。
+- 実施: sitemap の作品のページと `/manga` に lastmod（新しい話が足された日か本家の票が入った日の新しい方）。話のページの lastmod は作った日 → 票が最後に入った日。`vitest.config.ts` の testTimeout を 20 秒に（PC が混むと流量制限のテスト 2 件が 5 秒を超え、main でも 3 回続けて落ちた）。
+- 検証: `npm test` 367 件・typecheck・lint。新しい確認は古い `site-pages.ts` に戻すと落ちる。
+- 効き目の限界: lastmod もフィードも「来た時に気づかせる」だけで、Google が来る頻度は変えられない。noindex の 30 時間は今回触っていない。
 
 ## 引継ぎ（2026-12-17・トップは票の入った話だけ `feat/home-commented-episodes`）
 - 実施: トップ `/` の「漫画の新しい話」（10 話）は、票が 1 つ以上ある話だけを公開の新しい順に出す（`listRecentEpisodes` の `votedOnly`）。`/manga` の新しい話は今までどおり全部。Kira「トップの表示はコメントが入ったものにしたい」。票は本家の感想の票に限らず、人の票も数える。

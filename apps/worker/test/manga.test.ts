@@ -438,6 +438,14 @@ describe("毎日の流れ: 一週間後に本家の感想を票にする", () =>
     expect(body).not.toContain("本家の感想を除いて見るには");
     const sitemap = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
     expect(sitemap).toContain(`<loc>${BASE}/manga/${work}/920001</loc>`);
+    // 2026-12-19: 作品のページと /manga にも lastmod を書く。話を作った日でなく、票が入った日（今日）になる。
+    const today = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare("UPDATE entities SET created_at = '2026-01-02T00:00:00.000Z' WHERE id = ?").bind(ep.entity_id).run();
+    await env.DB.prepare("UPDATE manga_episodes SET created_at = '2026-01-02T00:00:00.000Z' WHERE work_id = ?").bind(work).run();
+    const dated = await (await SELF.fetch(`${BASE}/sitemap.xml`)).text();
+    expect(dated).toContain(`<loc>${BASE}/manga/${work}</loc><lastmod>${today}</lastmod>`);
+    expect(dated).toContain(`<loc>${BASE}/manga/${work}/920001</loc><lastmod>${today}</lastmod>`);
+    expect(dated).toMatch(new RegExp(`<loc>${BASE}/manga</loc><lastmod>[0-9]{4}-[0-9]{2}-[0-9]{2}</lastmod>`));
 
     // 済んだ話は二度読まない
     const again = await runDaily(env, LATER, { fetch: net.fn, fetchers: { [source]: sampleFetcher }, classifier: fakeClassifier });
