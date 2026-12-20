@@ -1,6 +1,7 @@
 // トップの体験デモ（src/lens-demo.ts）と、狭い画面で列の最小幅があふれないこと。2026-12-20。
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { EPISODE_CARD_CSS } from "../src/episode-card";
 import { HOME_CSS } from "../src/home";
 import { DEMO_TAGS, LENS_DEMO_CSS, demoRows, renderLensDemo, type DemoLens } from "../src/lens-demo";
 import { PAGE_CSS } from "../src/page-css";
@@ -50,7 +51,7 @@ describe("体験デモ", () => {
 
 describe("狭い画面の横あふれ", () => {
   it("並べる数が変わる列の最小幅は、親の幅を超えない形（min(…px, 100%)）で書く", () => {
-    const fixed = [...`${PAGE_CSS}${HOME_CSS}`.matchAll(/repeat\(auto-(?:fit|fill), minmax\((\d+)px/g)].map((m) => m[0]);
+    const fixed = [...`${PAGE_CSS}${HOME_CSS}${EPISODE_CARD_CSS}`.matchAll(/repeat\(auto-(?:fit|fill), minmax\((\d+)px/g)].map((m) => m[0]);
     expect(fixed).toEqual([]);
   });
 });

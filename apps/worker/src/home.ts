@@ -11,8 +11,8 @@ import { InputError } from "./validate";
 import { SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
 import { episodePath, episodeVotes, listRecentEpisodes, mangaTotals, type EpisodeVotes, type MangaTotals, type RecentEpisode } from "./manga";
-import { renderRecentEpisodes, topTags } from "./manga-pages";
-import { OTHER_TAG } from "./first-view";
+import { EPISODE_CARD_CSS, renderMiniRows } from "./episode-card";
+import { renderRecentEpisodes } from "./manga-pages";
 import { LENS_DEMO_CSS, renderLensDemo } from "./lens-demo";
 
 /** トップに出す漫画の新着の話の数（D-021: 当面トップは漫画を前に出す）。 */
@@ -117,45 +117,13 @@ export const HOME_CSS = `
 .hero-top-kicker { color: var(--muted); font-size: 12px; font-weight: 900; }
 .hero-top-work { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-top-title { font-family: var(--serif, serif); font-size: 22px; line-height: 1.35; }
-.hero-top-bars { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
-.hero-top-bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; font-weight: 800; }
-.hero-top-bars li b { font-variant-numeric: tabular-nums; }
-.hero-top-bars li i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--green); transform-origin: left; animation: mg-bar 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.hero-top-bars li:nth-child(2) i { animation-delay: 90ms; }
-.hero-top-bars li:nth-child(3) i { animation-delay: 180ms; }
-.hero-top-bars li:nth-child(n+4) i { animation-delay: 270ms; }
+.hero-top .mini-rows { margin-top: 6px; }
+.hero-top .mini-rows li { min-height: 32px; font-size: 14px; }
+.hero-top .mini-fill { transform-origin: left; animation: mg-bar 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 90ms); }
 @keyframes mg-bar { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .hero-top-bars li i { animation: none; } }
-.hero-top-bars li.is-other { color: var(--muted); }
-.hero-top-bars li.is-other i { background: color-mix(in oklab, var(--muted) 45%, transparent); }
+@media (prefers-reduced-motion: reduce) { .hero-top .mini-fill { animation: none; } }
 .hero-top-cta { margin-top: 4px; color: var(--shu); font-size: 13px; font-weight: 900; }
 
-/* ⑥ 話のカード */
-.episode-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
-.episode-card a {
-  display: grid;
-  gap: 6px;
-  height: 100%;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-}
-.episode-card a:hover { border-color: color-mix(in oklab, var(--shu) 45%, var(--line)); }
-.episode-card-work { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.episode-card-title { font-family: var(--serif, serif); font-size: 17px; line-height: 1.4; }
-.episode-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.episode-card-tags li {
-  padding: 2px 8px;
-  border: 1px solid color-mix(in oklab, var(--green) 40%, var(--line));
-  border-radius: 999px;
-  color: var(--green);
-  font-size: 12px;
-  font-weight: 800;
-}
-.episode-card-meta { margin-top: auto; color: var(--muted); font-size: 12px; }
 `;
 
 function renderSearchForm({ q, sort }: SearchOptions): string {
@@ -236,7 +204,7 @@ export function renderHomePage(
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${SITE_CSS}${HOME_CSS}${top ? "" : LENS_DEMO_CSS}</style>
+<style>${PAGE_CSS}${SITE_CSS}${EPISODE_CARD_CSS}${HOME_CSS}${top ? "" : LENS_DEMO_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -266,22 +234,13 @@ ${SITE_FOOTER}
 </html>`;
 }
 
-/** ヒーローの右: いちばん票の多い話。上位 3 つの感想と「その他」を横棒で（first-view の横棒と同じ考え）。 */
+/** ヒーローの右: いちばん票の多い話。上位 3 つの感想と「その他」を、カードと同じ小さい票の行で。 */
 function renderTopEpisode(top: NonNullable<MangaTotals["top"]>): string {
-  const rows = topTags(top, 3);
-  const other = top.tags.find((t) => t.text === OTHER_TAG);
-  const shown = other ? [...rows, other] : rows;
-  const max = Math.max(1, ...shown.map((t) => t.count));
-  const bars = shown
-    .map(
-      (t) => `<li class="${t.text === OTHER_TAG ? "is-other" : ""}"><span>${escapeHtml(t.text)}</span><b>${t.count}</b><i style="width: ${Math.round((t.count / max) * 100)}%"></i></li>`,
-    )
-    .join("");
   return `<a class="hero-top" href="${episodePath(top.work_id, top.source_episode_id)}">
 <span class="hero-top-kicker">いちばん票の多い話 ・ ${top.total.toLocaleString("ja-JP")} 票</span>
 <span class="hero-top-work">${escapeHtml(top.work_title)}</span>
 <strong class="hero-top-title">${escapeHtml(top.title)}</strong>
-<ol class="hero-top-bars">${bars}</ol>
+${renderMiniRows(top.tags, { other: true })}
 <span class="hero-top-cta">この話の感想を見る →</span>
 </a>`;
 }
@@ -290,7 +249,7 @@ function renderTopEpisode(top: NonNullable<MangaTotals["top"]>): string {
 function renderMangaSection(episodes: RecentEpisode[], votes: Map<string, EpisodeVotes>): string {
   return `<section class="home-list">
 <div class="facts-panel">
-<div class="section-title"><h2>漫画の新しい話</h2><p>感想の票が入った話を、公開の新しい順に。カードの数は票の総数です。<a href="/manga">作品の一覧</a></p></div>
+<div class="section-title"><h2>漫画の新しい話</h2><p>感想の票が入った話を、公開の新しい順に。帯は票の数で、緑が賛成・赤が反対です。<a href="/manga">作品の一覧</a></p></div>
 <div class="facts-list">
 ${renderRecentEpisodes(episodes, votes)}
 </div>

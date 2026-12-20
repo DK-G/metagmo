@@ -341,26 +341,26 @@ export async function listRecentEpisodes(env: Env, limit: number, opts: { votedO
 /** 話ごとの票の総数と、タグごとの票（多い順）。トップのカードと「いちばん票の多い話」に使う（2026-12-13 点検 ⑥）。 */
 export interface EpisodeVotes {
   total: number;
-  tags: { text: string; count: number }[];
+  /** count = up + down。 */
+  tags: { text: string; count: number; up: number; down: number }[];
 }
 
 /** 指定した話のページの票を、通報で隠れていないタグだけ数える。 */
 export async function episodeVotes(env: Env, entityIds: string[]): Promise<Map<string, EpisodeVotes>> {
   const map = new Map<string, EpisodeVotes>();
   if (entityIds.length === 0) return map;
-  const marks = entityIds.map(() => "?").join(", ");
   const { results } = await env.DB.prepare(
-    `SELECT t.entity_id, t.tag_text, COUNT(*) AS n
+    `SELECT t.entity_id, t.tag_text, COUNT(*) AS n, SUM(v.vote_type = 'up') AS up
        FROM tags t JOIN votes v ON v.tag_id = t.id
-      WHERE t.entity_id IN (${marks}) AND ${notHidden("tag", "t.id")}
+      WHERE t.entity_id IN (SELECT value FROM json_each(?)) AND ${notHidden("tag", "t.id")}
       GROUP BY t.id ORDER BY n DESC, t.tag_text`,
   )
-    .bind(...entityIds)
-    .all<{ entity_id: string; tag_text: string; n: number }>();
+    .bind(JSON.stringify(entityIds)) // 1 文に渡せる値は 100 個までなので、配列を 1 つの値で渡す
+    .all<{ entity_id: string; tag_text: string; n: number; up: number }>();
   for (const r of results) {
     const e = map.get(r.entity_id) ?? { total: 0, tags: [] };
     e.total += r.n;
-    e.tags.push({ text: r.tag_text, count: r.n });
+    e.tags.push({ text: r.tag_text, count: r.n, up: r.up, down: r.n - r.up });
     map.set(r.entity_id, e);
   }
   return map;

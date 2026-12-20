@@ -120,7 +120,7 @@ describe("/manga/feed.xml（D-036）", () => {
 
 describe("feedSummary", () => {
   it("その他だけの票は数だけ出す", () => {
-    expect(feedSummary({ total: 2, tags: [{ text: "その他", count: 2 }] })).toBe("2 票。");
+    expect(feedSummary({ total: 2, tags: [{ text: "その他", count: 2, up: 2, down: 0 }] })).toBe("2 票。");
     expect(feedSummary(undefined)).toBe("まだ票がありません。");
   });
 });

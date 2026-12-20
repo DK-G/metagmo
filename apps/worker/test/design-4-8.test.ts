@@ -91,7 +91,7 @@ describe("⑦「その他」は最後", () => {
 });
 
 describe("⑥ トップ", () => {
-  it("話は「漫画の新しい話」にだけ出し、カードに上位の感想 2 つ（その他を除く）と票の総数を載せる", async () => {
+  it("話は「漫画の新しい話」にだけ出し、カードに上位の感想 3 つ（その他を除く）と票の総数を載せる", async () => {
     const ep = await episode("【第6話】カード", "2026-12-11T00:00:00Z", [["その他", 9, 1], ["笑える", 5, 1], ["不穏", 3, 1], ["熱い展開", 1, 1]]);
     await SELF.fetch(`${BASE}/api/entities`, {
       method: "POST",
@@ -101,7 +101,7 @@ describe("⑥ トップ", () => {
     const html = await (await SELF.fetch(`${BASE}/`)).text();
     expect(html.split(ep.path).length - 1).toBe(2); // ヒーローといちばん上のカードの 2 か所だけ（下の一覧には出さない）
     const card = html.slice(html.indexOf('<article class="episode-card">'));
-    expect(card).toContain("<li>笑える <b>5</b></li><li>不穏 <b>3</b></li>");
+    expect([...card.slice(0, card.indexOf("</article>")).matchAll(/"mini-text">([^<]+)<\/span><b>(\d+)</g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["笑える 5", "不穏 3", "熱い展開 1"]);
     expect(card.slice(0, card.indexOf("</article>"))).not.toContain("その他");
     expect(card).toContain("・ 18 票");
     expect(html).toContain("そのほかのページ");
