@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createEpisode, getWork, listSources, type FeedItem } from "../src/manga";
 import { runDaily } from "../src/cron";
 import { authorNames, isBotUserAgent, isCloudNetwork, jstDay, purgeOldViews } from "../src/related";
+import { markWorkImported } from "./listed";
 
 // Q-024 サイト内の周回: (a) 前の話・次の話 (b) 同じ作者の作品 (c) ほかの人はこんなページも見ています。
 
@@ -25,9 +26,11 @@ async function setupWork(author: string | null, title = "作品") {
   ]);
   const src = (await listSources(env)).find((s) => s.id === source)!;
   const w = (await getWork(env, work))!;
-  const add = async (guid: string, epTitle: string, publishedAt: string) => {
+  // imported: 本家の票が入った扱いにする（D-038 でサイトの中に出る）。false なら票の来ていない作りたての話。
+  const add = async (guid: string, epTitle: string, publishedAt: string, { imported = true } = {}) => {
     const item: FeedItem = { title: epTitle, link: `https://pocket.example/episode/${guid}`, guid, publishedAt, author: null };
     await createEpisode(env, src, w, item);
+    if (imported) await markWorkImported(work);
   };
   return { work, title: w.title, add };
 }
@@ -69,6 +72,22 @@ describe("(a) 作品でしばる: 前の話・次の話", () => {
     await w.add("200001", "第1話", "2026-11-01T00:00:00.000Z");
     const body = await (await page(`/manga/${w.work}/200001`)).text();
     expect(body).not.toContain("のほかの話");
+  });
+});
+
+describe("(a) D-038: 本家の票の来ていない話は前後にも出さない", () => {
+  it("票の来ていない次の話は飛ばし、ほかの新しい話にも並べない。同じ作者の作品の「新しい話」も票の入った話", async () => {
+    const w = await setupWork("作者D");
+    const other = await setupWork("作者D", "同じ作者");
+    await w.add("500001", "第1話", "2026-11-01T00:00:00.000Z");
+    await w.add("500002", "第2話", "2026-11-08T00:00:00.000Z", { imported: false });
+    await other.add("500101", "第5話", "2026-11-01T00:00:00.000Z");
+    await other.add("500102", "第6話", "2026-11-08T00:00:00.000Z", { imported: false });
+    const first = await (await page(`/manga/${w.work}/500001`)).text();
+    expect(first).not.toContain("500002");
+    expect(first).not.toContain("次の話");
+    expect(first).toContain(`新しい話: <a href="/manga/${other.work}/500101">第5話</a>`);
+    expect(first).not.toContain("500102");
   });
 });
 

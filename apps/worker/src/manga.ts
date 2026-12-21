@@ -294,6 +294,24 @@ export async function getWork(env: Env, id: string): Promise<MangaWork | null> {
 const EPISODE_COLS =
   "entity_id, work_id, source_episode_id, title, episode_url, published_at, comments_due_at, comments_done_at";
 
+/** 本家の票が来ないまま、話をサイトの中に出すまでの日数（D-038）。 */
+export const UNVOTED_LIST_AFTER_DAYS = 3;
+
+/**
+ * 話をサイトの中（一覧・前後の話・フィード・検索）に出してよいかの SQL の条件。a は manga_episodes の別名（D-038、2026-12-21）。
+ * 出すのは、本家の票が入った話（= 検索に載る話）か、作ってから UNVOTED_LIST_AFTER_DAYS 日たっても票が来ない話だけ。
+ * それまでの話も URL を開けば見られる（noindex のまま）が、サイトの中からはリンクしない。
+ * 理由: 話のページは票が入るまで noindex で、Google が最初に来た時にそれを見ると除外したまま来直さない
+ * （12-05 に作った第229話などは 12-06 に除外されて、票が入った後も 15 日来ていない）。リンクが無ければ、最初に見られるのは票の入った後になる。
+ */
+export function listedEpisodeSql(a: string): string {
+  return `(EXISTS (SELECT 1 FROM vote_imports li WHERE li.entity_id = ${a}.entity_id)
+    OR ${a}.created_at <= ${unvotedListCutoffSql})`;
+}
+
+/** この日時より前に作った話は、票が無くても出す。 */
+export const unvotedListCutoffSql = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${UNVOTED_LIST_AFTER_DAYS} days')`;
+
 export async function getEpisodeByEntity(env: Env, entityId: string): Promise<MangaEpisode | null> {
   return env.DB.prepare(`SELECT ${EPISODE_COLS} FROM manga_episodes WHERE entity_id = ?`)
     .bind(entityId)
@@ -308,7 +326,8 @@ export async function getEpisode(env: Env, workId: string, episodeId: string): P
 
 export async function listEpisodes(env: Env, workId: string): Promise<MangaEpisode[]> {
   const { results } = await env.DB.prepare(
-    `SELECT ${EPISODE_COLS} FROM manga_episodes WHERE work_id = ? ORDER BY published_at DESC, source_episode_id DESC`,
+    `SELECT ${EPISODE_COLS} FROM manga_episodes e WHERE work_id = ? AND ${listedEpisodeSql("e")}
+      ORDER BY published_at DESC, source_episode_id DESC`,
   )
     .bind(workId)
     .all<MangaEpisode>();
@@ -325,12 +344,12 @@ export interface RecentEpisode extends MangaEpisode {
  */
 export async function listRecentEpisodes(env: Env, limit: number, opts: { votedOnly?: boolean } = {}): Promise<RecentEpisode[]> {
   const voted = opts.votedOnly
-    ? "WHERE EXISTS (SELECT 1 FROM tags t JOIN votes v ON v.tag_id = t.id WHERE t.entity_id = e.entity_id)"
+    ? "AND EXISTS (SELECT 1 FROM tags t JOIN votes v ON v.tag_id = t.id WHERE t.entity_id = e.entity_id)"
     : "";
   const { results } = await env.DB.prepare(
     `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, w.title AS work_title
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
-      ${voted}
+      WHERE ${listedEpisodeSql("e")} ${voted}
       ORDER BY e.published_at DESC, e.entity_id LIMIT ?`,
   )
     .bind(limit)

@@ -3,6 +3,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { EPISODE_CARD_CSS, renderEpisodeCard, renderMiniRows } from "../src/episode-card";
 import { episodeVotes } from "../src/manga";
+import { markImported } from "./listed";
 
 const BASE = "https://example.com";
 const tag = (text: string, up: number, down = 0) => ({ text, count: up + down, up, down });
@@ -62,6 +63,7 @@ describe("カードを使うページ", () => {
       env.DB.prepare("INSERT INTO tags (id, entity_id, tag_text) VALUES ('ct', 'ce', '笑える')"),
       ...["up", "up", "down"].map((type, i) => env.DB.prepare("INSERT INTO votes (id, tag_id, vote_type) VALUES (?, 'ct', ?)").bind(`cv${i}`, type)),
     ]);
+    await markImported("ce");
     for (const path of ["/", "/manga", "/manga/cw"]) {
       const html = await (await SELF.fetch(BASE + path)).text();
       const start = html.indexOf('<article class="episode-card"><a href="/manga/cw/1">');

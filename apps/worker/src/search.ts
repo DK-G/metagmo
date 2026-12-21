@@ -1,5 +1,6 @@
 import { InputError, LIMITS } from "./validate";
 import { notHidden } from "./reports";
+import { listedEpisodeSql } from "./manga";
 
 export interface SearchOptions {
   q: string;
@@ -44,6 +45,7 @@ export async function searchEntities(
      WHERE (?1 = '' OR instr(lower(e.title), lower(?1)) > 0
        OR EXISTS (SELECT 1 FROM tags t WHERE t.entity_id = e.id AND instr(lower(t.tag_text), lower(?1)) > 0 AND ${notHidden("tag", "t.id")}))
        ${excludeManga ? "AND NOT EXISTS (SELECT 1 FROM manga_episodes m WHERE m.entity_id = e.id)" : ""}
+       AND NOT EXISTS (SELECT 1 FROM manga_episodes hm WHERE hm.entity_id = e.id AND NOT ${listedEpisodeSql("hm")})
      ORDER BY ${order} LIMIT ?2`,
     )
     .bind(q, limit)

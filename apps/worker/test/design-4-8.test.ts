@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { markImported } from "./listed";
 
 // 2026-12-13 デザイン点検の ④〜⑦: 本家の感想だけのページはレンズを畳む・票の色・「本家の感想」の名前・
 // トップの一覧を 1 本にして票を載せる・「その他」は行の最後。⑧（色の濃さ）は design-tokens.test.ts。
@@ -33,6 +34,7 @@ async function episode(title: string, published: string, tags: [string, number, 
       await env.DB.prepare("INSERT INTO votes (id, tag_id, vote_type, is_bot) VALUES (?, ?, 'up', ?)").bind(crypto.randomUUID(), tagId, bot).run();
     }
   }
+  if (tags.some(([, , bot]) => bot === 1)) await markImported(entity); // BOT の票 = 本家の票が入った話（D-038 でサイトの中に出る）
   return { work, entity, path: `/manga/${work}/${900 + seq}` };
 }
 
@@ -107,7 +109,7 @@ describe("⑥ トップ", () => {
     expect(html).toContain("そのほかのページ");
   });
 
-  it("「漫画の新しい話」は票が入った話だけ。もっと新しくても票の無い話は出さない（/manga には出る）", async () => {
+  it("「漫画の新しい話」は票が入った話だけ。もっと新しくても票の無い話は出さない（D-038 から /manga にも出ない）", async () => {
     const voted = await episode("【第9話】票あり", "2026-12-13T00:00:00Z", [["笑える", 1, 1]]);
     const fresh = await episode("【第10話】票なし", "2026-12-20T00:00:00Z", []);
     const html = await (await SELF.fetch(`${BASE}/`)).text();
@@ -116,7 +118,8 @@ describe("⑥ トップ", () => {
     expect(html).toContain(`href="${voted.path}"`);
     expect(html).not.toContain(`href="${fresh.path}"`);
     const index = await (await SELF.fetch(`${BASE}/manga`)).text();
-    expect(index).toContain(`href="${fresh.path}"`);
+    expect(index).toContain(`href="${voted.path}"`);
+    expect(index).not.toContain(`href="${fresh.path}"`);
   });
 
   it("ヒーローの右は、いちばん票の多い話の実際の数（例のデモでなく）", async () => {

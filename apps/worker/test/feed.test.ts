@@ -1,6 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { FEED_LIMIT, feedSummary } from "../src/feed";
+import { markImported, markWorkImported } from "./listed";
 
 // D-036（Q-030）: 新しい話のフィード /manga/feed.xml（Atom 1.0）。
 
@@ -34,6 +35,7 @@ async function newEpisode(work: string, guid: string, title: string, createdAt: 
        VALUES (?, ?, ?, ?, 'https://pocket.example/e', '2026-12-01T15:00:00.000Z', '2026-12-08T15:00:00.000Z', ?)`,
     ).bind(entity, work, guid, title, createdAt),
   ]);
+  await markImported(entity); // D-038: フィードに出るのは本家の票が入った話
   return entity;
 }
 
@@ -97,6 +99,7 @@ describe("/manga/feed.xml（D-036）", () => {
       );
     }
     await env.DB.batch(stmts);
+    await markWorkImported(work);
     const xml = await (await get("/manga/feed.xml")).text();
     expect(xml.match(/<entry>/g)?.length).toBe(FEED_LIMIT);
     expect(xml).toContain(`/manga/${work}/many${FEED_LIMIT + 4}</id>`);

@@ -5,7 +5,7 @@ import { credit } from "./credit";
 import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
-import { episodePath, workPath } from "./manga";
+import { episodePath, unvotedListCutoffSql, UNVOTED_LIST_AFTER_DAYS, workPath } from "./manga";
 import { siteHeader, type NavKey } from "./site-shell";
 import { AMAZON_DISCLOSURE } from "./manga-lead";
 
@@ -169,7 +169,8 @@ function lastmodTag(...times: (string | null | undefined)[]): string {
  * `/sitemap.xml`。トップ・/about と、全ページの `/p/:id`（新しい順、全体で上限 5 万件）。
  * lastmod は「そのページの中身が最後に変わった日」を書く（2026-12-19。検索エンジンが更新に気づく手がかり）:
  *   - 作品のページと /manga: 新しい話が足された日か、本家の票が入った日の新しい方
- *     （作品のページは題に一番新しい話が入るので、話が足されるたびに変わる）。
+ *     （作品のページは題に一番新しい話が入るので、話が足されるたびに変わる）。話が足されるのは、
+ *     本家の票が入った時か、票が来ないまま 3 日たった時（D-038。作っただけの話は作品のページに出ない）。
  *   - 話のページ: 本家の票が最後に入った日（無ければ作った日）。
  */
 export async function handleSitemap(request: Request, env: Env): Promise<Response> {
@@ -177,10 +178,13 @@ export async function handleSitemap(request: Request, env: Env): Promise<Respons
   const loc = (path: string) => xmlEscape(new URL(path, request.url).toString());
   const fixed: string[] = ["/", "/about"].map((p) => `<url><loc>${loc(p)}</loc></url>`);
   // 漫画の話のページは /manga/<作品>/<話> の形で、本家の感想の票が入った話だけ載せる（それまでは noindex）。
-  // /manga と作品のページも載せる。
+  // /manga と作品のページも載せる。作品のページに話が足されるのは、票が入った時か、票が来ないまま
+  // UNVOTED_LIST_AFTER_DAYS 日たった時（D-038）。前者は voted_at、後者は episode_at（作った日時＋その日数）で表す。
   const { results: works } = await env.DB.prepare(
     `SELECT w.id,
-            (SELECT MAX(m.created_at) FROM manga_episodes m WHERE m.work_id = w.id) AS episode_at,
+            (SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at, '+${UNVOTED_LIST_AFTER_DAYS} days')) FROM manga_episodes m
+              WHERE m.work_id = w.id AND m.created_at <= ${unvotedListCutoffSql}
+                AND NOT EXISTS (SELECT 1 FROM vote_imports i WHERE i.entity_id = m.entity_id)) AS episode_at,
             (SELECT MAX(i.created_at) FROM vote_imports i JOIN manga_episodes m ON m.entity_id = i.entity_id
               WHERE m.work_id = w.id) AS voted_at
        FROM manga_works w ORDER BY w.id`,

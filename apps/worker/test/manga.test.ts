@@ -4,6 +4,7 @@ import { productionDeps, runDaily } from "../src/cron";
 import { TAG_VOCAB, parseFeed, parseMgpkSeries, type MangaEpisode } from "../src/manga";
 import { renderBuyLinks, roughCount } from "../src/manga-lead";
 import { episodeLabel } from "../src/manga-pages";
+import { markImported, markWorkImported } from "./listed";
 import { SITE_FOOTER } from "../src/site-pages";
 import { CLASSIFIER_MODEL, claudeClassifier, type Classifier, type CommentFetcher } from "../src/manga-comments";
 
@@ -335,6 +336,7 @@ describe("話のページ・作品のページ・/manga", () => {
 
   it("作品のページは話の一覧を出す。紹介 ID が空なら単行本のボタンを出さない", async () => {
     const { work } = await oneEpisode();
+    await markWorkImported(work);
     const res = await SELF.fetch(`${BASE}/manga/${work}`);
     expect(res.status).toBe(200);
     const body = await res.text();
@@ -355,12 +357,44 @@ describe("話のページ・作品のページ・/manga", () => {
     expect(episodeLabel("番外編")).toBeNull();
   });
 
-  it("/manga には票の無い新しい話も出る。トップには票が入るまで出さない", async () => {
-    const { work } = await oneEpisode();
-    const index = await (await SELF.fetch(`${BASE}/manga`)).text();
-    expect(index).toContain(`href="/manga/${work}/910001"`);
-    const home = await (await SELF.fetch(`${BASE}/`)).text();
-    expect(home).not.toContain(`href="/manga/${work}/910001"`);
+  it("D-038: 本家の票が入るまで、話はサイトの中のどこにもリンクしない（URL を開けば noindex で見られる）", async () => {
+    const { work, ep } = await oneEpisode();
+    const path = `/manga/${work}/910001`;
+    const linked = async () => {
+      const pages = await Promise.all(["/", "/manga", `/manga/${work}`, "/manga/feed.xml", "/?q=はじまり"].map(async (p) => [p, await (await SELF.fetch(`${BASE}${p}`)).text()] as const));
+      // 検索の結果は /p/<id> でリンクする（開くと /manga/... へ移る）ので、両方の形を見る。
+      return pages.filter(([, body]) => body.includes(path) || body.includes(`/p/${ep.entity_id}`)).map(([p]) => p);
+    };
+    expect(await linked()).toEqual([]);
+    const direct = await SELF.fetch(`${BASE}${path}`);
+    expect(direct.status).toBe(200);
+    expect(await direct.text()).toContain('<meta name="robots" content="noindex">');
+    // 票が入った話の作品のページの題と説明は、出している話のうちの一番新しい話から作る。
+    expect(await (await SELF.fetch(`${BASE}/manga/${work}`)).text()).toMatch(/<title>作品\d+ 感想 \| メタグモ<\/title>/);
+
+    await markImported(ep.entity_id);
+    const after = await linked();
+    expect(after).toEqual(expect.arrayContaining(["/manga", `/manga/${work}`, "/manga/feed.xml", "/?q=はじまり"]));
+    expect(after).not.toContain("/"); // トップは票そのものが入った話だけ（2026-12-17）
+  });
+
+  it("D-038: 作って 3 日たっても票が来ない話は、noindex のままサイトの中に出す", async () => {
+    const { work, ep } = await oneEpisode();
+    const path = `/manga/${work}/910001`;
+    const back = (days: number) =>
+      env.DB.prepare(`UPDATE manga_episodes SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${days} days') WHERE entity_id = ?`).bind(ep.entity_id).run();
+    const workLoc = `<loc>${BASE}/manga/${work}</loc>`;
+    await back(2.9);
+    expect(await (await SELF.fetch(`${BASE}/manga/${work}`)).text()).not.toContain(path);
+    // 作品のページはまだ変わっていないので、sitemap の lastmod も付けない（作った日を書くと、変わっていないのに変わったと言うことになる）。
+    expect(await (await SELF.fetch(`${BASE}/sitemap.xml`)).text()).toContain(`${workLoc}</url>`);
+    await back(3.1);
+    expect(await (await SELF.fetch(`${BASE}/manga/${work}`)).text()).toContain(path);
+    // 出した日（作った日時＋3 日 = 0.1 日前）を lastmod に書く。
+    const shownDay = new Date(Date.now() - 0.1 * 86_400_000).toISOString().slice(0, 10);
+    expect(await (await SELF.fetch(`${BASE}/sitemap.xml`)).text()).toContain(`${workLoc}<lastmod>${shownDay}</lastmod></url>`);
+    expect(await (await SELF.fetch(`${BASE}/manga`)).text()).toContain(path);
+    expect(await (await SELF.fetch(`${BASE}${path}`)).text()).toContain('<meta name="robots" content="noindex">');
   });
 
   it("無い作品・話は 404", async () => {

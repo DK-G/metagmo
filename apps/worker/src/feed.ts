@@ -4,7 +4,7 @@
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { episodePath, episodeVotes, type EpisodeVotes } from "./manga";
+import { episodePath, episodeVotes, listedEpisodeSql, type EpisodeVotes } from "./manga";
 
 /** フィードの置き場所。 */
 export const FEED_PATH = "/manga/feed.xml";
@@ -58,6 +58,7 @@ export async function handleFeed(request: Request, env: Env): Promise<Response> 
   const { results } = await env.DB.prepare(
     `SELECT e.entity_id, e.work_id, e.source_episode_id, e.title, e.published_at, e.created_at, w.title AS work_title
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id
+      WHERE ${listedEpisodeSql("e")}
       ORDER BY e.created_at DESC, e.entity_id LIMIT ?`,
   )
     .bind(FEED_LIMIT)

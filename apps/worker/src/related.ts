@@ -8,7 +8,7 @@
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
 import { hashIp } from "./guard";
-import { episodePath, workPath, type MangaEpisode, type MangaWork } from "./manga";
+import { episodePath, listedEpisodeSql, workPath, type MangaEpisode, type MangaWork } from "./manga";
 
 /** 「ほかの人は」に出すのは、別の人（日ごとに別に数える）が何人以上いっしょに見た組か。 */
 export const CO_VIEW_MIN = 3;
@@ -53,21 +53,21 @@ const EP_COLS = "entity_id, work_id, source_episode_id, title, episode_url, publ
 export async function episodeNeighbors(env: Env, episode: MangaEpisode): Promise<EpisodeNeighbors> {
   const [prev, next, recent] = await Promise.all([
     env.DB.prepare(
-      `SELECT ${EP_COLS} FROM manga_episodes
-        WHERE work_id = ?1 AND (published_at < ?2 OR (published_at = ?2 AND source_episode_id < ?3))
+      `SELECT ${EP_COLS} FROM manga_episodes e
+        WHERE work_id = ?1 AND ${listedEpisodeSql("e")} AND (published_at < ?2 OR (published_at = ?2 AND source_episode_id < ?3))
         ORDER BY published_at DESC, source_episode_id DESC LIMIT 1`,
     )
       .bind(episode.work_id, episode.published_at, episode.source_episode_id)
       .first<MangaEpisode>(),
     env.DB.prepare(
-      `SELECT ${EP_COLS} FROM manga_episodes
-        WHERE work_id = ?1 AND (published_at > ?2 OR (published_at = ?2 AND source_episode_id > ?3))
+      `SELECT ${EP_COLS} FROM manga_episodes e
+        WHERE work_id = ?1 AND ${listedEpisodeSql("e")} AND (published_at > ?2 OR (published_at = ?2 AND source_episode_id > ?3))
         ORDER BY published_at, source_episode_id LIMIT 1`,
     )
       .bind(episode.work_id, episode.published_at, episode.source_episode_id)
       .first<MangaEpisode>(),
     env.DB.prepare(
-      `SELECT ${EP_COLS} FROM manga_episodes WHERE work_id = ? AND entity_id <> ?
+      `SELECT ${EP_COLS} FROM manga_episodes e WHERE work_id = ? AND entity_id <> ? AND ${listedEpisodeSql("e")}
         ORDER BY published_at DESC, source_episode_id DESC LIMIT ?`,
     )
       .bind(episode.work_id, episode.entity_id, RELATED_LIMIT + 2)
@@ -138,7 +138,8 @@ export async function sameAuthorWorks(env: Env, work: MangaWork): Promise<Author
     matched.map(async (m) => ({
       ...m,
       latest: await env.DB.prepare(
-        `SELECT ${EP_COLS} FROM manga_episodes WHERE work_id = ? ORDER BY published_at DESC, source_episode_id DESC LIMIT 1`,
+        `SELECT ${EP_COLS} FROM manga_episodes e WHERE work_id = ? AND ${listedEpisodeSql("e")}
+          ORDER BY published_at DESC, source_episode_id DESC LIMIT 1`,
       )
         .bind(m.work.id)
         .first<MangaEpisode>(),
@@ -242,7 +243,7 @@ export async function coViewed(env: Env, entityId: string, now: Date): Promise<C
        JOIN page_views b ON b.day = a.day AND b.visitor = a.visitor AND b.entity_id <> a.entity_id
        JOIN entities en ON en.id = b.entity_id
        LEFT JOIN manga_episodes me ON me.entity_id = b.entity_id
-      WHERE a.entity_id = ?1 AND a.day >= ?2
+      WHERE a.entity_id = ?1 AND a.day >= ?2 AND (me.entity_id IS NULL OR ${listedEpisodeSql("me")})
       GROUP BY b.entity_id
      HAVING COUNT(*) >= ?3
       ORDER BY viewers DESC, b.entity_id
