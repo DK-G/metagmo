@@ -8,7 +8,7 @@ import { checkWrite } from "./guard";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { siteHeader } from "./site-shell";
-import { SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { FAVICON_LINK, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { InputError, LIMITS, requiredText } from "./validate";
 import { FORM_CSS, rejectionMessage, TURNSTILE_FIELD, TURNSTILE_SCRIPT, turnstileWidget } from "./write-forms";
 
@@ -48,6 +48,7 @@ export function renderNewPage(siteKey: string | undefined, notice: NewPageNotice
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON_LINK}
 <title>ページを作る | メタグモ</title>
 <meta name="description" content="${escapeHtml(lead)}">
 <meta name="robots" content="noindex">

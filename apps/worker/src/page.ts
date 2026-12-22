@@ -41,7 +41,7 @@ import {
   type FormNotice,
 } from "./write-forms";
 import { notHidden } from "./reports";
-import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { FAVICON_LINK, notFoundResponse, PUBLIC_HTML_CACHE, renderBreadcrumbJsonLd, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
 import { FEED_LINK } from "./feed";
@@ -229,6 +229,8 @@ export interface PageExtra {
   lensCounts?: LensCounts[];
   /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
   zeroTags?: (tags: ViewTag[]) => string;
+  /** `<head>` に差し込む JSON-LD（BreadcrumbList 等）。 */
+  jsonLd?: string;
 }
 
 /**
@@ -340,6 +342,7 @@ ${tagForm}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON_LINK}
 <title>${title}${extra.titleSuffix ?? ""} | メタグモ</title>
 <meta name="description" content="${summary}${extra.summarySuffix ?? ""}">
 <link rel="canonical" href="${url}">
@@ -351,6 +354,7 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
+${extra.jsonLd ?? ""}
 <style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}${TAG_ROWS_CSS}${LENS_MATRIX_CSS}</style>
 ${SAME_PAGE_SCRIPT}
 </head>
@@ -390,8 +394,11 @@ ${extra.related ?? ""}${SITE_FOOTER}
 </html>`;
 }
 
-const html = (body: string, status = 200) =>
-  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const html = (body: string, status = 200, cacheControl = "no-store") =>
+  new Response(body, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cacheControl },
+  });
 
 const badViewPage = () =>
   html(
@@ -444,7 +451,7 @@ export async function pageResponse(
     listLensCounts(env.DB, id, now),
   ]);
   const diff = allTags === null ? null : diffTagShares(allTags, tags, { standardize: shouldStandardizeDiff(parsed.view) });
-  const manga = await mangaExtra(env, id);
+  const manga = await mangaExtra(env, id, request.url);
   const path = manga?.path ?? `/p/${encodeURIComponent(id)}`;
   const pageUrl = new URL(path, request.url).toString();
   const isFact = notice?.form === "fact";
@@ -476,6 +483,7 @@ export async function pageResponse(
     renderSameAuthor(authors),
     renderCoViewed(coViews),
   ]);
+  const cacheControl = status === 200 && notice === null && reported === "" && votedId === null ? PUBLIC_HTML_CACHE : "no-store";
   return html(
     renderEntityPage(
       entity, facts, tags, pageUrl, parsed.view, path, diff, allTags, tagForm,
@@ -484,6 +492,7 @@ export async function pageResponse(
       { ...manga?.extra, related, lensCounts, votedId: votedTag?.id, zeroTags: (zero) => renderZeroTags(id, zero, query, (tag) => renderReportButton(id, "tag", tag.id, tag.tag_text)) },
     ),
     status,
+    cacheControl,
   );
 }
 
@@ -491,6 +500,7 @@ export async function pageResponse(
 async function mangaExtra(
   env: Env,
   entityId: string,
+  requestUrl: string,
 ): Promise<{ path: string; extra: PageExtra; episode: MangaEpisode; work: MangaWork } | null> {
   const episode = await getEpisodeByEntity(env, entityId);
   if (!episode) return null;
@@ -503,14 +513,21 @@ async function mangaExtra(
       .first<{ name: string; comments_enabled: number }>(),
   ]);
   const sourceName = source?.name ?? work.source_id;
+  const path = episodePath(work.id, episode.source_episode_id);
   return {
     episode,
     work,
-    path: episodePath(work.id, episode.source_episode_id),
+    path,
     extra: {
       noindex: imports.length === 0,
       titleSuffix: " 感想",
       summarySuffix: "読んだ人の感想をタグの票で見られます。",
+      jsonLd: renderBreadcrumbJsonLd([
+        { name: "メタグモ", url: new URL("/", requestUrl).toString() },
+        { name: "漫画", url: new URL("/manga", requestUrl).toString() },
+        { name: work.title, url: new URL(workPath(work.id), requestUrl).toString() },
+        { name: episode.title, url: new URL(path, requestUrl).toString() },
+      ]),
       side: renderBuySide(work.title, env),
       nav: "manga",
       heading: {

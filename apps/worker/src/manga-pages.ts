@@ -25,7 +25,7 @@ import { EPISODE_CARD_CSS, renderEpisodeCard } from "./episode-card";
 import { pageResponse } from "./page";
 import { RELATED_CSS, renderRelated, renderSameAuthor, sameAuthorWorks } from "./related";
 import { PAGE_CSS } from "./page-css";
-import { notFoundResponse, SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { FAVICON_LINK, notFoundResponse, PUBLIC_HTML_CACHE, renderBreadcrumbJsonLd, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { HERO_ART, KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
 import { latestVoted, renderLatestVotes, votesSentence, WORK_VOTES_CSS } from "./work-votes";
 
@@ -53,6 +53,7 @@ function layout(opts: {
   lead: string;
   canonical: string;
   body: string;
+  jsonLd?: string;
   /** /manga だけ: 絵つきのヒーローと右の列にする。 */
   index?: boolean;
 }): string {
@@ -76,6 +77,7 @@ ${SITE_ASIDE}</div>`
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON_LINK}
 <title>${escapeHtml(opts.title)}</title>
 <meta name="description" content="${escapeHtml(opts.lead)}">
 <link rel="canonical" href="${escapeHtml(opts.canonical)}">
@@ -86,6 +88,7 @@ ${SITE_ASIDE}</div>`
 <meta property="og:url" content="${escapeHtml(opts.canonical)}">
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
+${opts.jsonLd ?? ""}
 <style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${EPISODE_CARD_CSS}${opts.index ? MANGA_INDEX_CSS : WORK_VOTES_CSS}</style>
 </head>
 <body>
@@ -100,7 +103,13 @@ ${SITE_FOOTER}
 }
 
 const html = (body: string, status = 200) =>
-  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": status === 200 ? PUBLIC_HTML_CACHE : "no-store",
+    },
+  });
 
 const methodNotAllowed = () => new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
 
@@ -150,12 +159,17 @@ export async function handleMangaIndex(request: Request, env: Env): Promise<Resp
   if (request.method !== "GET") return methodNotAllowed();
   const [recent, works] = await Promise.all([listRecentEpisodes(env, RECENT_EPISODES), listWorks(env)]);
   const votes = await episodeVotes(env, recent.map((e) => e.entity_id));
+  const canonical = new URL("/manga", request.url).toString();
   return html(
     layout({
       title: "漫画 | メタグモ",
       heading: "漫画",
       lead: "連載の 1 話ごとに、公開日などの事実と、読んだ人の印象（タグの票）を分けて置いています。",
-      canonical: new URL("/manga", request.url).toString(),
+      canonical,
+      jsonLd: renderBreadcrumbJsonLd([
+        { name: "メタグモ", url: new URL("/", request.url).toString() },
+        { name: "漫画", url: canonical },
+      ]),
       index: true,
       body: `<section class="prose-panel"><div class="facts-panel">
 <div class="section-title"><h2>作品</h2><p>${works.length} 作品。題を押すと話の一覧へ。</p></div>
@@ -185,12 +199,18 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
   const latest = episodes[0];
   const label = latest ? episodeLabel(latest.title) : null;
   const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}${votesSentence(latestVoted(episodes, votes), latest)}読んだ人の印象をタグの票で見られます。`;
+  const canonical = new URL(workPath(work.id), request.url).toString();
   return html(
     layout({
       title: `${work.title}${label ? ` ${label}までの感想` : " 感想"} | メタグモ`,
       heading: work.title,
       lead,
-      canonical: new URL(workPath(work.id), request.url).toString(),
+      canonical,
+      jsonLd: renderBreadcrumbJsonLd([
+        { name: "メタグモ", url: new URL("/", request.url).toString() },
+        { name: "漫画", url: new URL("/manga", request.url).toString() },
+        { name: work.title, url: canonical },
+      ]),
       body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
 ${renderLatestVotes(work, episodes, votes)}
 ${renderBuyLinks(work.title, env)}

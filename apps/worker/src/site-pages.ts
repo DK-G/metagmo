@@ -3,6 +3,7 @@ import { credit } from "./credit";
 // 見た目は page-css.ts の部品（トップバー・ヒーロー・パネル）をそのまま使い、足すのはフッターと本文の余白だけ。
 
 import type { Env } from "./index";
+import { FEED_PATH } from "./feed";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { episodePath, unvotedListCutoffSql, UNVOTED_LIST_AFTER_DAYS, workPath } from "./manga";
@@ -11,6 +12,29 @@ import { AMAZON_DISCLOSURE } from "./manga-lead";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
+
+/** 公開 HTML の短いキャッシュ（クローラー集中時の D1 負荷吸収）。 */
+export const PUBLIC_HTML_CACHE = "public, max-age=60, stale-while-revalidate=300";
+
+/** 全ページの `<head>` に置くファビコンのリンク。 */
+export const FAVICON_LINK = `<link rel="icon" type="image/svg+xml" href="/favicon.svg">`;
+
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#181715"/><rect x="6" y="8" width="20" height="4" rx="2" fill="#2e7d52"/><rect x="6" y="14" width="14" height="4" rx="2" fill="#c83e2b"/><rect x="6" y="20" width="17" height="4" rx="2" fill="#f7f4ee"/></svg>`;
+
+/** BreadcrumbList の JSON-LD（`</script>` 混入を防ぐため `<` をエスケープ）。 */
+export function renderBreadcrumbJsonLd(items: { name: string; url: string }[]): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
 
 /** 脇のページとフッターの CSS。`page.ts`・`home.ts` は `<style>` にこれを足す。 */
 export const SITE_CSS = `
@@ -109,6 +133,7 @@ function shell(opts: { title: string; heading: string; lead: string; body: strin
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON_LINK}
 ${head}
 <style>${PAGE_CSS}${SITE_CSS}</style>
 </head>
@@ -129,8 +154,11 @@ ${SITE_FOOTER}
 </html>`;
 }
 
-const htmlResponse = (body: string, status = 200) =>
-  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const htmlResponse = (body: string, status = 200, cacheControl = "no-store") =>
+  new Response(body, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cacheControl },
+  });
 
 /** 見出しつきの 404 の HTML。どの経路にも当たらない URL と、存在しない `/p/:id` に返す。 */
 export function notFoundResponse(): Response {
@@ -149,12 +177,26 @@ export function notFoundResponse(): Response {
 
 const methodNotAllowed = () => new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
 
-/** `/robots.txt`。全体をクロールしてよく、API と管理のページ（/admin/）を外す。sitemap の場所を書く。 */
+/** `/favicon.svg` と `/favicon.ico`。404 を出さずに長期キャッシュを返す。 */
+export function handleFavicon(request: Request, kind: "svg" | "ico"): Response {
+  if (request.method !== "GET") return methodNotAllowed();
+  if (kind === "ico") {
+    return new Response(null, { status: 204, headers: { "Cache-Control": "public, max-age=604800" } });
+  }
+  return new Response(FAVICON_SVG, {
+    headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=604800" },
+  });
+}
+
+/** `/robots.txt`。全体をクロールしてよく、API と管理のページ（/admin/）を外す。sitemap と feed の場所を書く。 */
 export function handleRobots(request: Request): Response {
   if (request.method !== "GET") return methodNotAllowed();
   const sitemap = new URL("/sitemap.xml", request.url).toString();
-  const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: ${sitemap}\n`;
-  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const feed = new URL(FEED_PATH, request.url).toString();
+  const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: ${sitemap}\nSitemap: ${feed}\n`;
+  return new Response(body, {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+  });
 }
 
 const xmlEscape = (s: string) => escapeHtml(s).replace(/&#39;/g, "&apos;");
@@ -176,7 +218,6 @@ function lastmodTag(...times: (string | null | undefined)[]): string {
 export async function handleSitemap(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return methodNotAllowed();
   const loc = (path: string) => xmlEscape(new URL(path, request.url).toString());
-  const fixed: string[] = ["/", "/about"].map((p) => `<url><loc>${loc(p)}</loc></url>`);
   // 漫画の話のページは /manga/<作品>/<話> の形で、本家の感想の票が入った話だけ載せる（それまでは noindex）。
   // /manga と作品のページも載せる。作品のページに話が足されるのは、票が入った時か、票が来ないまま
   // UNVOTED_LIST_AFTER_DAYS 日たった時（D-038）。前者は voted_at、後者は episode_at（作った日時＋その日数）で表す。
@@ -189,12 +230,15 @@ export async function handleSitemap(request: Request, env: Env): Promise<Respons
               WHERE m.work_id = w.id) AS voted_at
        FROM manga_works w ORDER BY w.id`,
   ).all<{ id: string; episode_at: string | null; voted_at: string | null }>();
-  if (works.length > 0) {
-    fixed.push(
-      `<url><loc>${loc("/manga")}</loc>${lastmodTag(...works.flatMap((w) => [w.episode_at, w.voted_at]))}</url>`,
-      ...works.map((w) => `<url><loc>${loc(workPath(w.id))}</loc>${lastmodTag(w.episode_at, w.voted_at)}</url>`),
-    );
-  }
+  const mangaTimes = works.flatMap((w) => [w.episode_at, w.voted_at]);
+  const mangaFixed: string[] =
+    works.length > 0
+      ? [
+          `<url><loc>${loc("/manga")}</loc>${lastmodTag(...mangaTimes)}</url>`,
+          ...works.map((w) => `<url><loc>${loc(workPath(w.id))}</loc>${lastmodTag(w.episode_at, w.voted_at)}</url>`),
+        ]
+      : [];
+  const fixedCount = 2 + mangaFixed.length;
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.created_at, m.work_id, m.source_episode_id,
             (SELECT MAX(i.created_at) FROM vote_imports i WHERE i.entity_id = e.id) AS voted_at
@@ -202,8 +246,14 @@ export async function handleSitemap(request: Request, env: Env): Promise<Respons
       WHERE m.entity_id IS NULL OR EXISTS (SELECT 1 FROM vote_imports i WHERE i.entity_id = e.id)
       ORDER BY e.created_at DESC, e.id LIMIT ?`,
   )
-    .bind(SITEMAP_LIMIT - fixed.length)
+    .bind(SITEMAP_LIMIT - fixedCount)
     .all<{ id: string; created_at: string; work_id: string | null; source_episode_id: string | null; voted_at: string | null }>();
+  const homeLastmod = lastmodTag(...mangaTimes, ...results.flatMap((r) => [r.created_at, r.voted_at]));
+  const fixed: string[] = [
+    `<url><loc>${loc("/")}</loc>${homeLastmod}</url>`,
+    `<url><loc>${loc("/about")}</loc></url>`,
+    ...mangaFixed,
+  ];
   const urls = [
     ...fixed,
     ...results.map((r) => {
@@ -219,7 +269,9 @@ export async function handleSitemap(request: Request, env: Env): Promise<Respons
 ${urls.join("\n")}
 </urlset>
 `;
-  return new Response(body, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+  return new Response(body, {
+    headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" },
+  });
 }
 
 const ABOUT_BODY = `<h2>メタグモとは</h2>
@@ -269,5 +321,7 @@ export function handleAbout(request: Request): Response {
       canonical: new URL("/about", request.url).toString(),
       nav: "about",
     }),
+    200,
+    "public, max-age=3600",
   );
 }

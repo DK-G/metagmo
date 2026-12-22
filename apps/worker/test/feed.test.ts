@@ -117,7 +117,9 @@ describe("/manga/feed.xml（D-036）", () => {
       const html = await (await get(path)).text();
       expect(html.split("</head>")[0]).toContain(LINK);
     }
-    expect(await (await get("/robots.txt")).text()).not.toContain("feed");
+    const robots = await (await get("/robots.txt")).text();
+    expect(robots).not.toContain("Disallow: /manga/feed.xml");
+    expect(robots).toContain(`Sitemap: ${BASE}/manga/feed.xml`);
   });
 });
 

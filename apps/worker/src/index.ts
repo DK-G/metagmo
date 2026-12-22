@@ -8,7 +8,7 @@ import { handleHome } from "./home";
 import { handleFactForm, handleReportForm, handleTagForm, handleVoteForm } from "./form-routes";
 import { handleNewPage } from "./new-page";
 import { handlePage } from "./page";
-import { handleAbout, handleRobots, handleSitemap, notFoundResponse } from "./site-pages";
+import { handleAbout, handleFavicon, handleRobots, handleSitemap, notFoundResponse } from "./site-pages";
 
 export interface Env {
   DB: D1Database;
@@ -36,81 +36,109 @@ const safeDecode = (s: string): string | null => {
   }
 };
 
+/** D1 の一時的な過負荷例外か（Error 1101 の代わりに 503 を返す対象）。 */
+export function isOverloadedError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /overloaded|SQLITE_BUSY/i.test(msg);
+}
+
+function serviceUnavailableResponse(pathname: string): Response {
+  const headers = { "Retry-After": "5", "Cache-Control": "no-store" };
+  if (pathname.startsWith("/api/")) {
+    return Response.json({ error: "service_unavailable" }, { status: 503, headers });
+  }
+  return new Response(
+    `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>混み合っています | メタグモ</title></head><body><h1>アクセスが集中しています</h1><p>数秒おいてから再読み込みしてください。</p><p><a href="/">トップへ戻る</a></p></body></html>`,
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", ...headers } },
+  );
+}
+
+async function route(request: Request, env: Env, url: URL): Promise<Response> {
+  if (url.pathname.startsWith("/dk-count/")) return creditEvent(request, env);
+
+  if (request.method === "GET" && url.pathname === "/health") {
+    const row = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
+    return Response.json({ ok: row?.ok === 1 });
+  }
+
+  if (url.pathname === "/favicon.svg") return handleFavicon(request, "svg");
+  if (url.pathname === "/favicon.ico") return handleFavicon(request, "ico");
+
+  if (url.pathname.startsWith("/api/")) {
+    return handleApi(request, env, url.pathname.slice("/api".length));
+  }
+
+  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+    return handleAdmin(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/") {
+    return handleHome(request, env);
+  }
+  if (url.pathname === "/robots.txt") return handleRobots(request);
+  if (url.pathname === "/sitemap.xml") return handleSitemap(request, env);
+  if (url.pathname === "/about") return handleAbout(request);
+  if (url.pathname === "/new") return handleNewPage(request, env);
+  if (url.pathname === "/manga" || url.pathname === "/manga/") return handleMangaIndex(request, env);
+
+  if (url.pathname === FEED_PATH) return handleFeed(request, env);
+
+  const manga = /^\/manga\/([^/]+)(?:\/([^/]+))?\/?$/.exec(url.pathname);
+  if (manga) {
+    const workId = safeDecode(manga[1]);
+    const episodeId = manga[2] === undefined ? undefined : safeDecode(manga[2]);
+    if (workId === null || episodeId === null) return notFoundResponse();
+    return episodeId === undefined ? handleWorkPage(request, env, workId) : handleEpisodePage(request, env, workId, episodeId);
+  }
+
+  const page = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
+  if (page) {
+    let id: string;
+    try {
+      id = decodeURIComponent(page[1]);
+    } catch {
+      return notFoundResponse();
+    }
+    return handlePage(request, env, id);
+  }
+
+  const tagForm = /^\/p\/([^/]+)\/tags\/?$/.exec(url.pathname);
+  if (tagForm) {
+    const id = safeDecode(tagForm[1]);
+    return id === null ? notFoundResponse() : handleTagForm(request, env, id);
+  }
+
+  const voteForm = /^\/p\/([^/]+)\/tags\/([^/]+)\/vote\/?$/.exec(url.pathname);
+  if (voteForm) {
+    const id = safeDecode(voteForm[1]);
+    const tagId = safeDecode(voteForm[2]);
+    return id === null || tagId === null ? notFoundResponse() : handleVoteForm(request, env, id, tagId);
+  }
+
+  const factForm = /^\/p\/([^/]+)\/facts\/?$/.exec(url.pathname);
+  if (factForm) {
+    const id = safeDecode(factForm[1]);
+    return id === null ? notFoundResponse() : handleFactForm(request, env, id);
+  }
+
+  const reportForm = /^\/p\/([^/]+)\/report\/?$/.exec(url.pathname);
+  if (reportForm) {
+    const id = safeDecode(reportForm[1]);
+    return id === null ? notFoundResponse() : handleReportForm(request, env, id);
+  }
+
+  return notFoundResponse();
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-
-    if (url.pathname.startsWith("/dk-count/")) return creditEvent(request, env);
-
-    if (request.method === "GET" && url.pathname === "/health") {
-      const row = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
-      return Response.json({ ok: row?.ok === 1 });
+    try {
+      return await route(request, env, url);
+    } catch (e) {
+      if (isOverloadedError(e)) return serviceUnavailableResponse(url.pathname);
+      throw e;
     }
-
-    if (url.pathname.startsWith("/api/")) {
-      return handleApi(request, env, url.pathname.slice("/api".length));
-    }
-
-    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
-      return handleAdmin(request, env, url.pathname);
-    }
-
-    if (url.pathname === "/") {
-      return handleHome(request, env);
-    }
-    if (url.pathname === "/robots.txt") return handleRobots(request);
-    if (url.pathname === "/sitemap.xml") return handleSitemap(request, env);
-    if (url.pathname === "/about") return handleAbout(request);
-    if (url.pathname === "/new") return handleNewPage(request, env);
-    if (url.pathname === "/manga" || url.pathname === "/manga/") return handleMangaIndex(request, env);
-
-    if (url.pathname === FEED_PATH) return handleFeed(request, env);
-
-    const manga = /^\/manga\/([^/]+)(?:\/([^/]+))?\/?$/.exec(url.pathname);
-    if (manga) {
-      const workId = safeDecode(manga[1]);
-      const episodeId = manga[2] === undefined ? undefined : safeDecode(manga[2]);
-      if (workId === null || episodeId === null) return notFoundResponse();
-      return episodeId === undefined ? handleWorkPage(request, env, workId) : handleEpisodePage(request, env, workId, episodeId);
-    }
-
-    const page = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
-    if (page) {
-      let id: string;
-      try {
-        id = decodeURIComponent(page[1]);
-      } catch {
-        return notFoundResponse();
-      }
-      return handlePage(request, env, id);
-    }
-
-    const tagForm = /^\/p\/([^/]+)\/tags\/?$/.exec(url.pathname);
-    if (tagForm) {
-      const id = safeDecode(tagForm[1]);
-      return id === null ? notFoundResponse() : handleTagForm(request, env, id);
-    }
-
-    const voteForm = /^\/p\/([^/]+)\/tags\/([^/]+)\/vote\/?$/.exec(url.pathname);
-    if (voteForm) {
-      const id = safeDecode(voteForm[1]);
-      const tagId = safeDecode(voteForm[2]);
-      return id === null || tagId === null ? notFoundResponse() : handleVoteForm(request, env, id, tagId);
-    }
-
-    const factForm = /^\/p\/([^/]+)\/facts\/?$/.exec(url.pathname);
-    if (factForm) {
-      const id = safeDecode(factForm[1]);
-      return id === null ? notFoundResponse() : handleFactForm(request, env, id);
-    }
-
-    const reportForm = /^\/p\/([^/]+)\/report\/?$/.exec(url.pathname);
-    if (reportForm) {
-      const id = safeDecode(reportForm[1]);
-      return id === null ? notFoundResponse() : handleReportForm(request, env, id);
-    }
-
-    return notFoundResponse();
   },
 
   // 毎日の流れ（漫画の話のページを作る・一週間後に本家の感想を票にする）。cron.ts。

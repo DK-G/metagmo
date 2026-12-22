@@ -10,7 +10,6 @@ import type { Env } from "./index";
 import { purgeOldViews } from "./related";
 import {
   DISCOVER_WINDOW_DAYS,
-  backfillDays,
   freshItems,
   ingestFeed,
   listSources,
@@ -143,7 +142,7 @@ export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<Da
         return;
       }
       // まだ登録していない作品は、直近に話が出ていた時だけ入れる（話の無い作品を一覧に並べない）。
-      if (freshItems(xml, now, Math.max(DISCOVER_WINDOW_DAYS, backfillDays(now))).length === 0) return;
+      if (freshItems(xml, now, DISCOVER_WINDOW_DAYS).length === 0) return;
       const work = await registerWork(env, job.source, job.found, now);
       report.worksAdded++;
       report.created += await ingestFeed(env, job.source, work, xml, now, DISCOVER_WINDOW_DAYS);

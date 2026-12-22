@@ -8,7 +8,7 @@ import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
 import { parseSearch, searchEntities, type SearchOptions } from "./search";
 import { InputError } from "./validate";
-import { SITE_CSS, SITE_FOOTER } from "./site-pages";
+import { FAVICON_LINK, PUBLIC_HTML_CACHE, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
 import { episodePath, episodeVotes, listRecentEpisodes, mangaTotals, type EpisodeVotes, type MangaTotals, type RecentEpisode } from "./manga";
 import { EPISODE_CARD_CSS, renderMiniRows } from "./episode-card";
@@ -195,6 +195,7 @@ export function renderHomePage(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON_LINK}
 <title>メタグモ</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${url}">
@@ -259,7 +260,13 @@ ${renderRecentEpisodes(episodes, votes)}
 }
 
 const html = (body: string, status = 200) =>
-  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": status === 200 ? PUBLIC_HTML_CACHE : "no-store",
+    },
+  });
 
 const badSearchPage = (field: string) => {
   const message =

@@ -6,8 +6,9 @@
 - 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。
 - 次の一手:
   1. 〔人〕Search Console で sitemap.xml を送り直し、`/manga/feed.xml` も sitemap に足す。第229話・薫る花 第208話のページは URL 検査から「インデックス登録をリクエスト」を 1 回ずつ。
-  2. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。
-  3. 票の行の図（D-037）の Safari・Firefox の確認。
+  2. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。改善が無ければ「作品ページ中心の SEO 強化」か「collector 済みの他取得元（webry 等）へ展開」を切り分ける。
+  3. 票の行の図（D-037）の Safari・Firefox の確認。D-022（票 5 以上の話 4 話）は 12-22 時点で手元 1 作品到達（D-039 は 33/100 組）。
+  4. 改善枝 `feat/site-improvements`（SEO・キャッシュ・503 保護・favicon・BACKFILL 削除）の統合・本番反映。
 - 12-20 の現在地の全文: `docs/archive/current-2026-12-21.md`（それ以前は `current-2026-12-19.md` ほか）。
 <!-- CURRENT-END -->
 
