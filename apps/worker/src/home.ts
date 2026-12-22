@@ -3,6 +3,7 @@
 // 検索の入力欄と並びの切り替え（Q-017）は試作のタグ一覧の toolbar を写した。JS なしの GET フォーム（?q=・?sort=）。
 // 絞り込みと並びは GET /api/entities と同じ関数（search.ts の searchEntities）を使う。
 
+import { renderSearchForm, SEARCH_CSS, SORT_LABELS } from "./reader-search";
 import type { Env } from "./index";
 import { escapeHtml } from "./page";
 import { PAGE_CSS } from "./page-css";
@@ -10,7 +11,7 @@ import { parseSearch, searchEntities, type SearchOptions } from "./search";
 import { InputError } from "./validate";
 import { FAVICON_LINK, PUBLIC_HTML_CACHE, SITE_CSS, SITE_FOOTER } from "./site-pages";
 import { KINDS_LEGEND, SITE_ASIDE, siteHeader } from "./site-shell";
-import { episodePath, episodeVotes, listRecentEpisodes, mangaTotals, type EpisodeVotes, type MangaTotals, type RecentEpisode } from "./manga";
+import { workPath, episodePath, episodeVotes, listRecentEpisodes, mangaTotals, type EpisodeVotes, type MangaTotals, type RecentEpisode } from "./manga";
 import { EPISODE_CARD_CSS, renderMiniRows } from "./episode-card";
 import { renderRecentEpisodes } from "./manga-pages";
 import { LENS_DEMO_CSS, renderLensDemo } from "./lens-demo";
@@ -23,6 +24,9 @@ export interface HomeEntityRow {
   title: string;
   summary: string;
   created_at: string;
+  work_id?: string | null;
+  source_episode_id?: string | null;
+  work_title?: string | null;
 }
 
 /** 一覧に出す件数の上限。ページ送りは件数が増えてから入れる。 */
@@ -30,11 +34,6 @@ export const HOME_LIMIT = 50;
 
 /** トップの既定。何も指定しなければ新しい順の全件。 */
 const DEFAULT_SEARCH: SearchOptions = { q: "", sort: "newest" };
-
-const SORT_LABELS: Record<SearchOptions["sort"], string> = {
-  newest: "新しい順",
-  score_desc: "スコア順",
-};
 
 // ページの部品はそのまま使い、一覧の置き場所の余白と検索欄の並びだけ足す。
 export const HOME_CSS = `
@@ -68,39 +67,6 @@ export const HOME_CSS = `
   color: var(--muted);
 }
 
-.home-search {
-  margin: 0 0 18px;
-}
-
-.home-search .toolbar-controls {
-  grid-template-columns: minmax(160px, 1fr) 132px auto;
-  min-width: 0;
-}
-
-.home-search button {
-  min-height: 42px;
-  padding: 0 18px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: white;
-  font-weight: 900;
-}
-
-.home-search label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-  .home-search .toolbar-controls {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ⑥ ヒーローの右: いちばん票の多い話（2026-12-13） */
 .hero-top {
   display: grid;
@@ -126,21 +92,6 @@ export const HOME_CSS = `
 
 `;
 
-function renderSearchForm({ q, sort }: SearchOptions): string {
-  const options = (Object.keys(SORT_LABELS) as SearchOptions["sort"][])
-    .map((value) => `<option value="${value}"${value === sort ? " selected" : ""}>${SORT_LABELS[value]}</option>`)
-    .join("");
-  return `<form class="home-search" method="get" action="/" role="search">
-<div class="toolbar-controls">
-<label for="home-q">ページを探す</label>
-<input id="home-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="タイトルかタグで探す">
-<label for="home-sort">並び</label>
-<select id="home-sort" name="sort">${options}</select>
-<button type="submit">探す</button>
-</div>
-</form>`;
-}
-
 function renderList(entities: HomeEntityRow[], { q }: SearchOptions): string {
   if (entities.length === 0) {
     const message = q === "" ? "ページはまだありません。" : `「${escapeHtml(q)}」に当たるページはありません。`;
@@ -148,16 +99,18 @@ function renderList(entities: HomeEntityRow[], { q }: SearchOptions): string {
   }
   return entities
     .map((e) => {
-      const href = `/p/${encodeURIComponent(e.id)}`;
+      const href = e.work_id && e.source_episode_id ? episodePath(e.work_id, e.source_episode_id) : `/p/${encodeURIComponent(e.id)}`;
+      const work = e.work_id && e.work_title
+        ? `<a href="${workPath(e.work_id)}">${escapeHtml(e.work_title)}の話一覧 →</a>` : "";
       return `<article class="fact-item"><h2><a href="${escapeHtml(href)}">${escapeHtml(e.title)}</a></h2>
-<p>${escapeHtml(e.summary)}</p></article>`;
+<p>${escapeHtml(e.summary)}</p>${work}</article>`;
     })
     .join("\n");
 }
 
 function listHeading({ q, sort }: SearchOptions, hasManga = false): { title: string; note: string } {
   if (q !== "") {
-    return { title: `「${escapeHtml(q)}」の検索結果`, note: `タイトルかタグに含むページを${SORT_LABELS[sort]}に並べています。` };
+    return { title: `「${escapeHtml(q)}」の検索結果`, note: `タイトル・タグに検索語をすべて含むページを${SORT_LABELS[sort]}に並べています。` };
   }
   if (sort === "score_desc") return { title: "スコアの高いページ", note: "タグの票（賛成 − 反対）の合計が多い順に並べています。" };
   if (hasManga) return { title: "そのほかのページ", note: "漫画の話のほかに作られたページを、新しい順に並べています。" };
@@ -188,7 +141,7 @@ export function renderHomePage(
   // ⑥ 票のある話があれば、ヒーローの右は「例」のデモでなく、いちばん票の多い話の実際の数。
   const lead =
     hasManga && manga.totals.votes > 0
-      ? `連載漫画の 1 話ごとに、読んだ人の感想を票で数えます。いまは ${manga.totals.episodes.toLocaleString("ja-JP")} 話・${manga.totals.votes.toLocaleString("ja-JP")} 票。`
+      ? `漫画 ${manga.totals.works.toLocaleString("ja-JP")} 作品の感想を話ごとにタグで集計。いまは ${manga.totals.episodes.toLocaleString("ja-JP")} 話・${manga.totals.votes.toLocaleString("ja-JP")} 票。`
       : description;
   return `<!doctype html>
 <html lang="ja">
@@ -205,20 +158,20 @@ ${FAVICON_LINK}
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary">
-<style>${PAGE_CSS}${SITE_CSS}${EPISODE_CARD_CSS}${HOME_CSS}${top ? "" : LENS_DEMO_CSS}</style>
+<style>${PAGE_CSS}${SITE_CSS}${EPISODE_CARD_CSS}${HOME_CSS}${SEARCH_CSS}${top ? "" : LENS_DEMO_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
 ${siteHeader("home")}
 <section class="site-hero" id="top">
-<div><p class="eyebrow">メタグモ</p><h1>同じタグを、<br><span class="keep"><em>違う視界</em>で覗く。</span></h1><p class="hero-lead">${lead}</p></div>
-${top ? renderTopEpisode(top) : renderLensDemo()}
+<div><p class="eyebrow">メタグモ</p><h1>${hasManga ? 'あの話、<br>みんなは<em>どう思った？</em>' : search.q ? "ページを探す" : '同じタグを、<br><span class="keep"><em>違う視界</em>で覗く。</span>'}</h1>
+${search.q ? "" : `<p class="hero-lead">${lead}</p>`}
+${renderSearchForm(search)}</div>
+${search.q ? "" : top ? renderTopEpisode(top) : renderLensDemo()}
 </section>
-<div class="hero-kinds">${KINDS_LEGEND}</div>
 <div class="page-columns">
 <div class="page-main">
 ${hasManga ? renderMangaSection(manga.recent, manga.votes) : ""}<section class="home-list">
-${renderSearchForm(search)}
 <div class="facts-panel">
 <div class="section-title"><h2>${heading.title}</h2><p>${heading.note}</p></div>
 <div class="facts-list">
@@ -229,6 +182,7 @@ ${renderList(entities, search)}
 </div>
 ${SITE_ASIDE}
 </div>
+${search.q ? "" : `<div class="hero-kinds">${KINDS_LEGEND}</div>`}
 ${SITE_FOOTER}
 </main>
 </body>
@@ -279,7 +233,7 @@ const badSearchPage = (field: string) => {
   );
 };
 
-/** `/` を受ける。?q= はタイトルかタグの部分一致、?sort= は newest（既定）か score_desc。それ以外の sort は 400。 */
+/** `/` を受ける。?q= はタイトル・タグの空白区切り検索、?sort= は newest（既定）か score_desc。それ以外の sort は 400。 */
 export async function handleHome(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") {
     return new Response("method not allowed", { status: 405, headers: { Allow: "GET" } });
@@ -293,7 +247,7 @@ export async function handleHome(request: Request, env: Env): Promise<Response> 
   }
   const isDefault = search.q === "" && search.sort === DEFAULT_SEARCH.sort;
   const [entities, manga] = await Promise.all([
-    searchEntities(env.DB, search, HOME_LIMIT, { excludeManga: isDefault }),
+    searchEntities(env.DB, search, HOME_LIMIT, { excludeManga: isDefault, workLinks: !isDefault }),
     isDefault ? loadHomeManga(env) : Promise.resolve(null),
   ]);
   const pageUrl = new URL("/", request.url).toString();

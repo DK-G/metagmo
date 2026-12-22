@@ -94,7 +94,7 @@ export const FIRST_VIEW_CSS = `
 /**
  * ページ（/p/:id と漫画の話）の組み（2026-12-14 ミニマル案、Kira「言い訳的な説明は省き、変なすき間を空けない」）。
  * 箱・影をやめ、見出しの下の線（ファクトは墨、感想は朱）と行の間の細い線で区切る。
- * PC（981px〜）は左に題・ファクト・PR、右に感想。スマホは .entity-side を解いて 題 → 感想 → ファクト → PR の順に並べる。
+ * 漫画は題の下に感想を置く。一般ページの PC（981px〜）は左に題・ファクト・PR、右に感想。スマホは .entity-side を解いて 題 → 感想 → ファクト → PR の順に並べる。
  * page-css.ts の後に読み込み、.entity-layout の中だけを上書きする（トップや作品のページの箱はそのまま）。
  */
 export const LAYOUT_CSS = `
@@ -248,7 +248,16 @@ export const LAYOUT_CSS = `
 @media (min-width: 900px) {
   .entity-layout { padding-top: 44px; }
 }
+.episode-details { order: 3; display: grid; min-width: 0; gap: 24px; }
+.episode-details .buy-side, .episode-details .facts-panel { order: initial; }
 @media (min-width: 981px) {
+  .episode-layout.entity-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    row-gap: 28px;
+  }
+  .episode-layout .entity-head { grid-column: 1 / -1; }
+  .entity-layout.episode-layout .tag-experience { grid-column: 1; grid-row: 2; }
+  .episode-details { grid-column: 2; grid-row: 2; }
   .entity-layout {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);

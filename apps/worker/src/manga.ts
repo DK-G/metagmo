@@ -371,6 +371,7 @@ export async function episodeVotes(env: Env, entityIds: string[]): Promise<Map<s
 }
 
 export interface MangaTotals {
+  works: number;
   episodes: number;
   votes: number;
   /** 票のいちばん多い話（票が 1 つも無ければ null）。 */
@@ -380,10 +381,10 @@ export interface MangaTotals {
 /** 話の数・話のページの票の総数・いちばん票の多い話。 */
 export async function mangaTotals(env: Env): Promise<MangaTotals> {
   const counts = await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM manga_episodes) AS episodes,
+    `SELECT (SELECT COUNT(*) FROM manga_works) AS works, (SELECT COUNT(*) FROM manga_episodes) AS episodes,
             (SELECT COUNT(*) FROM votes v JOIN tags t ON t.id = v.tag_id JOIN manga_episodes m ON m.entity_id = t.entity_id
               WHERE ${notHidden("tag", "t.id")}) AS votes`,
-  ).first<{ episodes: number; votes: number }>();
+  ).first<{ works: number; episodes: number; votes: number }>();
   const topRow = await env.DB.prepare(
     `SELECT t.entity_id FROM tags t JOIN votes v ON v.tag_id = t.id JOIN manga_episodes m ON m.entity_id = t.entity_id
       WHERE ${notHidden("tag", "t.id")}
@@ -400,7 +401,7 @@ export async function mangaTotals(env: Env): Promise<MangaTotals> {
     const votes = (await episodeVotes(env, [topRow.entity_id])).get(topRow.entity_id);
     if (episode && votes) top = { ...episode, ...votes };
   }
-  return { episodes: counts?.episodes ?? 0, votes: counts?.votes ?? 0, top };
+  return { works: counts?.works ?? 0, episodes: counts?.episodes ?? 0, votes: counts?.votes ?? 0, top };
 }
 
 export interface VoteImport {

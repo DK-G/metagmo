@@ -217,7 +217,7 @@ export interface PageExtra {
   related?: string;
   /** ナビで今の場所として示す項目（漫画の話のページは "manga"）。 */
   nav?: NavKey;
-  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名、links は話名の下のリンク。 */
+  /** 大見出しを分ける（漫画の話のページ）。kicker は作品名のリンク、title は話名、links は感想の後のリンク。 */
   heading?: { kicker: string; kickerHref: string; title: string; links?: { href: string; label: string; external?: boolean }[] };
   /** 表のファクトの前に置く、ページの情報から作ったファクト（漫画の話の題・作者・公開媒体・公開日）。 */
   facts?: FactRow[];
@@ -282,7 +282,7 @@ ${analysisBlocks.join("\n")}
     .map((l) => `<a href="${escapeHtml(l.href)}"${l.external ? ' rel="noopener" target="_blank"' : ""}>${escapeHtml(l.label)}</a>`)
     .join("");
   const heading = extra.heading
-    ? `<a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1>${links ? `<p class="entity-links">${links}</p>` : ""}`
+    ? `<a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1>`
     : `<h1>${title}</h1><p class="entity-summary">${summary}</p>`;
   // レンズと詳しい図は、レンズを押していない時は畳む。押して来た時（視界の値つき）は開いたまま。
   const openAttr = isDefault ? "" : " open";
@@ -337,6 +337,42 @@ ${factForm}
 <summary>＋ タグを足す</summary>
 ${tagForm}
 </details>`;
+  const head = `<header class="entity-head">
+${heading}
+</header>`;
+  const factsPanel = `<section class="facts-panel kind-fact" aria-label="ファクト">
+<div class="panel-head"><h2>ファクト</h2></div>
+<div class="facts-list is-fold">
+${renderFacts(shownFacts, factReportButton)}
+</div>
+${wrappedFactForm}
+</section>`;
+  const reactions = `<section id="tag-experience" class="tag-experience kind-impression" aria-label="感想">
+<div class="panel-head"><h2>感想</h2><div class="panel-count">${countLine}</div></div>
+${lensControls}
+<div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
+${isDefault ? "" : renderActiveLensBar(view, path, tags.length, totalTagCount)}
+<div class="tag-list">
+${voteNote}${tagRows}
+</div>
+</div>
+${wrappedTagForm}
+${analysisBlock}
+</section>`;
+  const panels = extra.heading
+    ? `${head}
+${reactions}
+<div class="episode-details">
+${links ? `<p class="entity-links">${links}</p>` : ""}
+${extra.side ?? ""}
+${factsPanel}
+</div>`
+    : `<div class="entity-side">
+${head}
+${factsPanel}
+${extra.side ?? ""}
+</div>
+${reactions}`;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -361,32 +397,8 @@ ${SAME_PAGE_SCRIPT}
 <body>
 <main class="app-shell">
 ${siteHeader(extra.nav ?? null)}
-${statusNote ? `<div class="entity-notes">${statusNote}</div>` : ""}<div class="entity-layout" id="top">
-<div class="entity-side">
-<header class="entity-head">
-${heading}
-</header>
-<section class="facts-panel kind-fact" aria-label="ファクト">
-<div class="panel-head"><h2>ファクト</h2></div>
-<div class="facts-list is-fold">
-${renderFacts(shownFacts, factReportButton)}
-</div>
-${wrappedFactForm}
-</section>
-${extra.side ?? ""}
-</div>
-<section id="tag-experience" class="tag-experience kind-impression" aria-label="感想">
-<div class="panel-head"><h2>感想</h2><div class="panel-count">${countLine}</div></div>
-${lensControls}
-<div class="lens-stage ${stageTone}" data-lens="${isDefault ? "default" : "active"}">
-${isDefault ? "" : renderActiveLensBar(view, path, tags.length, totalTagCount)}
-<div class="tag-list">
-${voteNote}${tagRows}
-</div>
-</div>
-${wrappedTagForm}
-${analysisBlock}
-</section>
+${statusNote ? `<div class="entity-notes">${statusNote}</div>` : ""}<div class="entity-layout${extra.heading ? " episode-layout" : ""}" id="top">
+${panels}
 </div>
 ${extra.related ?? ""}${SITE_FOOTER}
 </main>
