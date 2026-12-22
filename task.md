@@ -5,9 +5,8 @@
 - 検索の実測（12-21、下の引継ぎ）: 表示は 12-17〜12-20 が 0。12-07 週の山は作品のページへの「作品名＋話数」の検索で、Google の作品のページへの来訪は 12-08 が最後。12-17 以後の話は「検出 - インデックス未登録」か未認識。12-20 に sitemap を読み直した（248 件）。
 - 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。
 - 次の一手:
-  1. 〔人〕Search Console で sitemap.xml を送り直し、`/manga/feed.xml` も sitemap に足す。第229話・薫る花 第208話のページは URL 検査から「インデックス登録をリクエスト」を 1 回ずつ。
-  2. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。改善が無ければ「作品ページ中心の SEO 強化」か「collector 済みの他取得元（webry 等）へ展開」を切り分ける。
-  3. 票の行の図（D-037）の Safari・Firefox の確認。D-039 は 12-22 時点で手元 33/100 組。
+  1. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。改善が無ければ「作品ページ中心の SEO 強化」か「collector 済みの他取得元（webry 等）へ展開」を切り分ける（Search Console の再送信・`/manga/feed.xml` 追加・URL 検査リクエストは 12-22 実施済み）。
+  2. 票の行の図（D-037）の Safari 確認（Firefox は 12-22 本番 PC/SP で D-037・D-022 比較表とも崩れなし確認済み）。D-039 は 12-22 時点で手元 33/100 組。
 - 12-22 公開済み: SEO・キャッシュ・503 対応・favicon・期限切れ BACKFILL 削除、複数語と話数の検索、トップと漫画の話ページの変更、D-022。main でテスト 422 件・型・lint・dry-run 通過。Worker の配信 100% と主要ページの 200、検索「第七王子 230」「薫る花 208」、/manga/mgpk-03351 の比較表 4 話を本番で確認。継続投票はサイト内の接続元ベースで、取り込み票を除く。
 - 12-20 の現在地の全文: `docs/archive/current-2026-12-21.md`（それ以前は `current-2026-12-19.md` ほか）。
 <!-- CURRENT-END -->
