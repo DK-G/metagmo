@@ -61,6 +61,20 @@ describe("/robots.txt（Q-018 ②）", () => {
     expect(res.headers.get("Cache-Control")).toContain("max-age=");
   });
 
+  it("視界の切り替えの付いた URL は読ませず、素のページ・検索・外から付く値は止めない", async () => {
+    const body = await (await get("/robots.txt")).text();
+    const rules = [...body.matchAll(/^Disallow: (.+)$/gm)].map(
+      (m) => new RegExp("^" + m[1].replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")),
+    );
+    const blocked = (path: string) => rules.some((r) => r.test(path));
+    for (const q of ["?nobot=1", "?recent=2&consensus=2&controversy=2", "?consensus=1&nobot=1", "?utm_source=x&controversy=1"]) {
+      expect(blocked(`/manga/mgpk-01153/447453${q}`), q).toBe(true);
+    }
+    for (const path of ["/", "/about", "/manga", "/manga/mgpk-01153", "/manga/mgpk-01153/447453", "/manga/mgpk-01153/447453?utm_source=x", "/manga/feed.xml", "/sitemap.xml"]) {
+      expect(blocked(path), path).toBe(false);
+    }
+  });
+
   it("GET 以外は 405", async () => {
     expect((await get("/robots.txt", { method: "POST" })).status).toBe(405);
   });

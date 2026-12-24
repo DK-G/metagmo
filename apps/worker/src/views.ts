@@ -25,7 +25,7 @@ export const MIN_VOTES = 3;
 /** 「直近一週間」の幅。 */
 export const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-const VIEW_KEYS = ["recent", "consensus", "controversy", "nobot"] as const;
+export const VIEW_KEYS = ["recent", "consensus", "controversy", "nobot"] as const;
 /** 項目ごとに受ける値。nobot は 0・1 だけ。 */
 const ALLOWED: Record<(typeof VIEW_KEYS)[number], readonly string[]> = {
   recent: ["0", "1", "2"],

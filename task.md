@@ -11,6 +11,13 @@
 - 12-20 の現在地の全文: `docs/archive/current-2026-12-21.md`（それ以前は `current-2026-12-19.md` ほか）。
 <!-- CURRENT-END -->
 
+## 引継ぎ（2026-12-24・Search Console の通知への対応 `fix/crawl-trap`、本番は未反映）
+- 依頼（Kira）: Search Console から来たメールに対応する。
+- 実測: noindex の除外 535 件のうち 512 件が視界の切り替えの URL（`?recent=…&consensus=…&nobot=1`。1 ページ 54 通り）で、読まれたのは 12-10 まで。作品のページへの来訪が 12-08 で止まったことと時期が重なる（原因と証明したわけではない）。残り 23 件は話のページと `/p/…`。サイトマップの 434 件は全部 200・noindex なし・canonical 一致。
+- 直し: robots.txt で `recent`・`consensus`・`controversy`・`nobot` の付いた URL を外した（`utm_source` など外から付く値は止めない）。テスト 427 件・型・lint・dry-run 通過。
+- 直していないもの: `http://metagmo.com` が https へ転送されず 200 を返す（「重複」5 件は全部 http）。Cloudflare の「常に HTTPS を使用」で直る。コードでは直さない（手元の wrangler dev が本番の名前で動き、転送が回るおそれ）。
+- 見方: 反映後、「robots.txt によりブロックされました」が増えるのは予定どおり。作品のページの来訪が戻るかを CURRENT の次の一手 1 で見る。
+
 ## 引継ぎ（2026-12-24・単行本のリンクのクリックを数える `feat/buy-clicks`、本番へ反映済み）
 - 依頼（Kira）: アフィリエイトのクリックを自動で見たい → 本番に出す手前まで。
 - 実施: 表 `buy_clicks`（migration 0011。日・店・置き場所・作品・動作確認かの合計だけ）、`src/buy-links.ts`（リンクの組み立てと `POST /buy-count/…`）。リンクは店への直リンクのまま。同じサイト以外・bot・クラウドの接続・無い作品は数えない。`/about` に 1 文。

@@ -9,6 +9,7 @@ import { PAGE_CSS } from "./page-css";
 import { episodePath, unvotedListCutoffSql, UNVOTED_LIST_AFTER_DAYS, workPath } from "./manga";
 import { siteHeader, type NavKey } from "./site-shell";
 import { AMAZON_DISCLOSURE } from "./manga-lead";
+import { VIEW_KEYS } from "./views";
 
 /** sitemap 1 枚に入れられる URL の上限（sitemaps.org の規約）。 */
 export const SITEMAP_LIMIT = 50000;
@@ -188,12 +189,18 @@ export function handleFavicon(request: Request, kind: "svg" | "ico"): Response {
   });
 }
 
-/** `/robots.txt`。全体をクロールしてよく、API と管理のページ（/admin/）を外す。sitemap と feed の場所を書く。 */
+/**
+ * 視界の切り替え（views.ts の VIEW_KEYS）の付いた URL。1 ページに 54 通りあり、Google がこれを総当たりした
+ * （2026-12-24 の Search Console で、noindex の除外 535 件のうち 512 件）。素の URL と同じページの見方違いなので読ませない。
+ */
+const VIEW_DISALLOW = VIEW_KEYS.map((key) => `Disallow: /*?*${key}=\n`).join("");
+
+/** `/robots.txt`。全体をクロールしてよく、API・管理のページ（/admin/）・視界の切り替えの URL を外す。sitemap と feed の場所を書く。 */
 export function handleRobots(request: Request): Response {
   if (request.method !== "GET") return methodNotAllowed();
   const sitemap = new URL("/sitemap.xml", request.url).toString();
   const feed = new URL(FEED_PATH, request.url).toString();
-  const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: ${sitemap}\nSitemap: ${feed}\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n${VIEW_DISALLOW}\nSitemap: ${sitemap}\nSitemap: ${feed}\n`;
   return new Response(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
   });
