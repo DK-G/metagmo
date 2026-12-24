@@ -166,7 +166,7 @@ export async function handleMangaIndex(request: Request, env: Env): Promise<Resp
     layout({
       title: "漫画 | メタグモ",
       heading: "漫画",
-      lead: "連載の 1 話ごとに、公開日などの事実と、読んだ人の印象（タグの票）を分けて置いています。",
+      lead: "連載の 1 話ごとに、公開日などの事実と、読んだ人の感想（タグの票）を分けて置いています。",
       canonical,
       jsonLd: renderBreadcrumbJsonLd([
         { name: "メタグモ", url: new URL("/", request.url).toString() },
@@ -200,7 +200,7 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
   // 検索で当たるのは「作品名＋話数」で、着くのはこのページ（M3、2026-12-19）。題と説明に一番新しい話を入れる。
   const latest = episodes[0];
   const label = latest ? episodeLabel(latest.title) : null;
-  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}${votesSentence(latestVoted(episodes, votes), latest)}読んだ人の印象をタグの票で見られます。`;
+  const lead = `${work.title}${work.author ? `（${work.author}）` : ""}の話ごとの感想のページ。${latest ? `一番新しい話は${latest.title}。` : ""}${votesSentence(latestVoted(episodes, votes), latest)}読んだ人の感想をタグの票で見られます。`;
   const canonical = new URL(workPath(work.id), request.url).toString();
   return html(
     layout({

@@ -46,7 +46,7 @@ describe("④ レンズと詳しい図は畳む（2026-12-14 ミニマル案で�
     ] as const) {
       const ep = await episode(title, "2026-12-10T00:00:00Z", rows.map((r) => [...r]) as [string, number, 0 | 1][]);
       const html = await (await SELF.fetch(`${BASE}${ep.path}`)).text();
-      expect(html, title).toContain('<details class="lens-fold"><summary>レンズ</summary>');
+      expect(html, title).toContain('<details class="lens-fold"><summary>視界を変える</summary>');
       expect(html, title).toContain('<details class="analysis-fold"><summary>詳しい図</summary>');
       expect(html, title).not.toContain('class="lens-fold-note"');
       expect(html, title).not.toContain('class="lens-hint"');
@@ -56,7 +56,7 @@ describe("④ レンズと詳しい図は畳む（2026-12-14 ミニマル案で�
   it("レンズを押して来た時（視界の値つき）は開いたまま", async () => {
     const ep = await episode("【第2話】開く", "2026-12-10T00:00:00Z", [["笑える", 3, 1], ["不穏", 1, 0]]);
     const lensed = await (await SELF.fetch(`${BASE}${ep.path}?nobot=1`)).text();
-    expect(lensed).toContain('<details class="lens-fold" open><summary>レンズ</summary>');
+    expect(lensed).toContain('<details class="lens-fold" open><summary>視界を変える</summary>');
     expect(lensed).toContain('<details class="analysis-fold" open><summary>詳しい図</summary>');
     expect(lensed).toContain('data-lens-state="active"');
   });

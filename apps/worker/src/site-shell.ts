@@ -27,7 +27,7 @@ export function siteHeader(active: NavKey): string {
 <div class="nav-panel">
 <a class="brand" href="/" aria-label="メタグモ ホーム"><span class="brand-mark" aria-hidden="true">メ</span><span class="brand-name">メタグモ</span></a>
 <nav class="nav-links" aria-label="サイト内">${links}${newLink}</nav>
-<p class="nav-legend" aria-hidden="true"><span class="kind-dot kind-fact">事実</span><span class="kind-dot kind-impression">印象</span></p>
+<p class="nav-legend" aria-hidden="true"><span class="kind-dot kind-fact">事実</span><span class="kind-dot kind-impression">感想</span></p>
 </div>
 </details>
 </header>`;
@@ -36,7 +36,7 @@ export function siteHeader(active: NavKey): string {
 /** 事実と印象の分け方の説明（トップ・/manga の右の列と、ヒーローの下で使う）。 */
 export const KINDS_LEGEND = `<dl class="kinds">
 <div class="kind kind-fact"><dt>事実</dt><dd>出典のリンクで確かめられること。公開日・作者など。</dd></div>
-<div class="kind kind-impression"><dt>印象</dt><dd>読んだ人がタグに入れる賛成・反対の票。人によって違ってよいもの。</dd></div>
+<div class="kind kind-impression"><dt>感想</dt><dd>読んだ人がタグに入れる賛成・反対の票。人によって違ってよいもの。</dd></div>
 </dl>`;
 
 /** トップ・/manga の右の列（狭い画面では本文の下）。事実と印象の説明はヒーローの下に置くので、ここは視界と票の読み方。 */

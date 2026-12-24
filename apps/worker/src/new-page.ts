@@ -42,7 +42,7 @@ export function renderNewPage(siteKey: string | undefined, notice: NewPageNotice
   const error = notice ? `<p class="form-error" role="alert">${escapeHtml(notice.message)}</p>` : "";
   const title = notice?.fields.title ? ` value="${escapeHtml(notice.fields.title)}"` : "";
   const summary = escapeHtml(notice?.fields.summary ?? "");
-  const lead = "調べたい物事のページを 1 つ作ります。作った後に、ファクトとタグを足していきます。";
+  const lead = "調べたい物事のページを 1 つ作ります。作った後に、事実とタグを足していきます。";
   return `<!doctype html>
 <html lang="ja">
 <head>

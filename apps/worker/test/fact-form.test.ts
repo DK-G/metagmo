@@ -84,7 +84,7 @@ describe("ファクトを足すフォーム（POST /p/:id/facts）", () => {
     const id = await newEntity("本文なし");
     const res = await submit(`/p/${id}/facts`, { content: "  ", source_url: "https://example.com/", ...PASS });
     expect(res.status).toBe(400);
-    expect(await res.text()).toContain("ファクトの本文を入力してください。");
+    expect(await res.text()).toContain("事実の本文を入力してください。");
     expect(await factCount(id)).toBe(0);
   });
 

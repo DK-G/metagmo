@@ -69,7 +69,7 @@ export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: st
       return `<tr><th scope="row"><span>${escapeHtml(t.tag_text)}</span></th>${cells}</tr>`;
     })
     .join("\n");
-  return `<table class="lens-matrix" aria-label="レンズごとの票の数">
+  return `<table class="lens-matrix" aria-label="視界ごとの票の数">
 <thead><tr><td>見出しを押すと切り替え</td>${head}</tr></thead>
 <tbody>
 ${body}

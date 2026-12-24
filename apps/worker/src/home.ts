@@ -134,7 +134,7 @@ export function renderHomePage(
   manga: HomeManga | null = null,
 ): string {
   const url = escapeHtml(pageUrl);
-  const description = "事実と印象を分けて、タグの賛否で見え方を比べるページの一覧。";
+  const description = "事実と感想を分けて、タグの賛否で見え方を比べるページの一覧。";
   const hasManga = manga !== null && manga.recent.length > 0;
   const heading = listHeading(search, hasManga);
   const top = manga?.totals.top ?? null;

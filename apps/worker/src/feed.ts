@@ -85,7 +85,7 @@ export async function handleFeed(request: Request, env: Env): Promise<Response> 
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ja">
 <title>メタグモ 漫画の新しい話</title>
-<subtitle>話ごとのページの新着。読んだ人の印象をタグの票で見られます。</subtitle>
+<subtitle>話ごとのページの新着。読んだ人の感想をタグの票で見られます。</subtitle>
 <link rel="self" type="application/atom+xml" href="${abs(FEED_PATH)}"/>
 <link rel="alternate" type="text/html" href="${abs("/manga")}"/>
 <id>${abs(FEED_PATH)}</id>

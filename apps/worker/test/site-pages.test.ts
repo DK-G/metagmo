@@ -104,14 +104,14 @@ describe("/sitemap.xml（Q-018 ②）", () => {
 });
 
 describe("/about（Q-018 ③）", () => {
-  it("メタグモとは・ファクトとタグの違い・視界の読み方・接続元の記録を書く", async () => {
+  it("メタグモとは・事実と感想の違い・視界の読み方・接続元の記録を書く", async () => {
     const res = await get("/about");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe(HTML);
     const html = await res.text();
     expect(html).toContain("<h1>メタグモについて</h1>");
     expect(html).toContain("<h2>メタグモとは</h2>");
-    expect(html).toContain("<h2>ファクトとタグの違い</h2>");
+    expect(html).toContain("<h2>事実と感想の違い</h2>");
     expect(html).toContain("<h2>視界の読み方</h2>");
     expect(html).toContain("直近一週間");
     expect(html).toContain("合意");

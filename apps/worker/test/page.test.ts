@@ -130,7 +130,7 @@ describe("ページ表示（/p/:id）", () => {
   it("タグもファクトも無いページは空の案内を出す", async () => {
     const id = await newEntity("空", "まだ何も無い");
     const html = await (await get(`/p/${id}`)).text();
-    expect(html).toContain("ファクトはまだありません。");
+    expect(html).toContain("事実はまだありません。");
     expect(html).toContain("この視界に一致するタグはまだありません。");
   });
 
@@ -203,7 +203,7 @@ describe("ページの視界ボタン（/p/:id?consensus= など）", () => {
     expect(html).toContain('data-lens="active"');
     expect(html).toContain('data-remove-view="consensus"');
     expect(listedTags(html, true).sort()).toEqual(["割れる語", "拒否される語"].sort());
-    expect(html.match(/<p class="row-sunk">このレンズでは外れる・全体 4 票<\/p>/g)).toHaveLength(2);
+    expect(html.match(/<p class="row-sunk">この視界では外れる・全体 4 票<\/p>/g)).toHaveLength(2);
     // canonical は視界の値を付けない。
     expect(html).toContain(`<link rel="canonical" href="${BASE}/p/${id}">`);
   });

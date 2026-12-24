@@ -72,13 +72,13 @@ export function renderLensDemo(): string {
   return `<div class="hero-demo" role="region" aria-label="視界の切り替え体験デモ">
 ${LENSES.map((l) => `<input type="radio" name="hero-lens" id="hl-${l.key}"${l.key === "all" ? " checked" : ""}>`).join("\n")}
 <p class="hero-demo-kicker">視界を切り替えてみる（例）</p>
-<div class="hero-demo-tabs" role="group" aria-label="体験用レンズ">
+<div class="hero-demo-tabs" role="group" aria-label="体験用の視界">
 ${LENSES.map((l) => `<label for="hl-${l.key}">${l.label}</label>`).join("\n")}
 </div>
 <div class="hero-demo-stage" aria-hidden="true" style="--rows: ${DEMO_TAGS.length}">
 ${rows}
 </div>
-<p class="hero-demo-caption">帯の緑は賛成、赤は反対。レンズを変えると、同じタグの並びと長さが変わります。</p>
+<p class="hero-demo-caption">帯の緑は賛成、赤は反対。視界を変えると、同じタグの並びと長さが変わります。</p>
 </div>`;
 }
 

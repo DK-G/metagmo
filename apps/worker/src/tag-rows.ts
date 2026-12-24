@@ -118,7 +118,7 @@ export function renderTagRows(tags: ViewTag[], options: TagRowOptions = {}): str
       `<h3>${escapeHtml(t.tag_text)}</h3>${
         sunkIsZero
           ? right({ ...t, up: 0, down: 0, score: 0 })
-          : `<p class="row-sunk">このレンズでは外れる・全体 ${total(t).toLocaleString("en-US")} 票</p>`
+          : `<p class="row-sunk">この視界では外れる・全体 ${total(t).toLocaleString("en-US")} 票</p>`
       }`,
     ),
   );

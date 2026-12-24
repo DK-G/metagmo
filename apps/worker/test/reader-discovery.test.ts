@@ -53,7 +53,7 @@ describe("漫画を探して感想を比べる", () => {
     expect(home).toContain("あの話、");
     expect(home.indexOf('role="search"')).toBeLessThan(home.indexOf("漫画の新しい話"));
     const ep = await read("/manga/rw/1");
-    expect(ep).toMatch(/<h1>【第２３０話】試験<\/h1>[\s\S]*?id="tag-experience"[\s\S]*?class="vote-up"[\s\S]*?aria-label="ファクト"/);
+    expect(ep).toMatch(/<h1>【第２３０話】試験<\/h1>[\s\S]*?id="tag-experience"[\s\S]*?class="vote-up"[\s\S]*?aria-label="事実"/);
     const html = await read("/manga/rw");
     expect(html).toContain('class="work-raster"');
     const table = html.split('class="work-raster"')[1].split("</table>")[0];

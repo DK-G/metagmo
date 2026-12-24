@@ -66,7 +66,7 @@ export function renderVoteButtons(
 }
 
 /** 通報の対象の値が読めなかった時の 1 行（Q-021）。 */
-export const REPORT_INPUT_MESSAGE = "通報する対象が分かりませんでした。タグかファクトの「通報」ボタンから送ってください。";
+export const REPORT_INPUT_MESSAGE = "通報する対象が分かりませんでした。通報したいタグや事実の「通報」ボタンから送ってください。";
 
 /** 通報を受けた後、`/p/:id?reported=1` の上に出す 1 行（Q-021）。 */
 export const REPORT_DONE_NOTE = `<p class="form-done" role="status">通報を受け付けました。別々の接続元から 3 件集まると、確かめるまで隠れます。</p>`;
@@ -78,7 +78,7 @@ export const REPORT_DONE_NOTE = `<p class="form-done" role="status">通報を受
 export function renderReportButton(entityId: string, type: "tag" | "fact", id: string, label: string): string {
   const action = esc(`/p/${encodeURIComponent(entityId)}/report`);
   const form = type === "tag" ? "tag-form" : "fact-form";
-  const what = type === "tag" ? "タグ" : "ファクト";
+  const what = type === "tag" ? "タグ" : "事実";
   return `<button type="submit" class="report-button" form="${form}" formaction="${action}" formnovalidate name="target" value="${esc(`${type}:${id}`)}" aria-label="${what}「${esc(label)}」を通報する" title="不適切な${what}を通報する（3 件で隠れます）">通報</button>`;
 }
 
@@ -160,12 +160,12 @@ export const SOURCE_TYPES = ["公式", "一次", "二次"] as const;
 /** ファクトの入力の誤りを、画面に出す 1 行にする（Q-015）。field は InputError の項目名。 */
 export function factInputMessage(field: string, reason: string): string {
   if (field === "content") {
-    return reason === "too_long" ? `ファクトは ${LIMITS.factContent} 字までです。` : "ファクトの本文を入力してください。";
+    return reason === "too_long" ? `事実は ${LIMITS.factContent} 字までです。` : "事実の本文を入力してください。";
   }
   if (field === "source_url") {
     if (reason === "too_long") return `出典 URL は ${LIMITS.sourceUrl} 字までです。`;
     if (reason === "invalid_url") return "出典 URL は http:// か https:// で始まる URL にしてください。";
-    return "出典 URL を入力してください（出典の無いファクトは載せません）。";
+    return "出典 URL を入力してください。";
   }
   return "出典の種別の指定が正しくありません。";
 }
@@ -184,7 +184,7 @@ export function renderFactForm(entityId: string, siteKey: string | undefined, no
     .map((t) => `<option value="${esc(t)}"${t === chosen ? " selected" : ""}>${t === "" ? "種別を選ばない" : esc(t)}</option>`)
     .join("");
   return `<form class="fact-form" id="fact-form" method="post" action="${esc(action)}">
-<label for="fact-content">ファクトを追加</label>
+<label for="fact-content">事実を追加</label>
 <p class="form-note">確かめられる事実だけを書き、良い・悪いの判断や推測は書かないでください（それはタグで表します）。</p>
 ${error}<textarea id="fact-content" name="content" rows="3" maxlength="${LIMITS.factContent}" required placeholder="検証可能な事実を短く入力">${esc(fields.content ?? "")}</textarea>
 <input id="fact-source-url" name="source_url" type="url" maxlength="${LIMITS.sourceUrl}" required placeholder="出典 URL（必須）" aria-label="出典 URL"${url}>

@@ -117,7 +117,7 @@ export function factLabel(content: string): string {
 const knownLabel = (f: FactRow) => (f.id.startsWith("mf-") ? "本家のコメントの件数" : undefined);
 
 function renderFacts(facts: FactRow[], reportButton: ((fact: FactRow) => string) | null = null): string {
-  if (facts.length === 0) return `<div class="empty-state">ファクトはまだありません。</div>`;
+  if (facts.length === 0) return `<div class="empty-state">事実はまだありません。</div>`;
   return facts
     .map((f) => {
       const kind = f.source_type ? `${escapeHtml(f.source_type)}` : "";
@@ -287,7 +287,7 @@ ${analysisBlocks.join("\n")}
   // レンズと詳しい図は、レンズを押していない時は畳む。押して来た時（視界の値つき）は開いたまま。
   const openAttr = isDefault ? "" : " open";
   const matrix = extra.lensCounts ? renderLensMatrix(extra.lensCounts, view, path) : "";
-  const lensControls = `<details class="lens-fold"${openAttr}><summary>レンズ</summary>
+  const lensControls = `<details class="lens-fold"${openAttr}><summary>視界を変える</summary>
 ${matrix}${renderViewButtons(view, path, extra.lensCounts ? ["consensus", "controversy"] : null)}
 </details>`;
   const analysisBlock = `<details class="analysis-fold"${openAttr}><summary>詳しい図</summary>
@@ -327,7 +327,7 @@ ${renderViewDiff(diff, shouldStandardizeDiff(view))}
     factForm === ""
       ? ""
       : `<details class="fact-form-wrap"${factForm.includes('class="form-error"') ? " open" : ""}>
-<summary>＋ ファクトを追加</summary>
+<summary>＋ 事実を追加</summary>
 ${factForm}
 </details>`;
   const wrappedTagForm =
@@ -340,8 +340,8 @@ ${tagForm}
   const head = `<header class="entity-head">
 ${heading}
 </header>`;
-  const factsPanel = `<section class="facts-panel kind-fact" aria-label="ファクト">
-<div class="panel-head"><h2>ファクト</h2></div>
+  const factsPanel = `<section class="facts-panel kind-fact" aria-label="事実">
+<div class="panel-head"><h2>事実</h2></div>
 <div class="facts-list is-fold">
 ${renderFacts(shownFacts, factReportButton)}
 </div>

@@ -131,7 +131,7 @@ export const LAYOUT_CSS = `
 }
 .entity-layout .facts-panel { align-self: stretch; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 0 84px 10px 0; border-bottom: 2px solid var(--ink); }
-.tag-experience .panel-head { border-bottom-color: var(--shu); }
+.tag-experience .panel-head { padding-right: 132px; border-bottom-color: var(--shu); }
 .panel-head h2 { margin: 0; font-family: var(--serif); font-size: 22px; line-height: 1.3; }
 .panel-count { flex: 1 1 200px; color: var(--muted); font-size: 13px; font-weight: 700; }
 .count-about { display: inline; }

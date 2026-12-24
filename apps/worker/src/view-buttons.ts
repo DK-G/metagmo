@@ -180,7 +180,7 @@ export function renderActiveLensBar(
   if (isDefaultView(view)) {
     return `<div class="lens-bar is-default" data-lens-state="default">
 <div class="lens-bar-main"><span class="lens-kicker">現在の視界</span><strong class="lens-status">素の視界（すべて）</strong><span class="lens-count">全 ${totalCount} タグを表示中</span></div>
-<p class="lens-hint">上のレンズを選ぶと、当てはまるタグが浮き上がり、他が背景に沈みます。</p>
+<p class="lens-hint">視界を変えると、当てはまるタグが浮き上がり、他が背景に沈みます。</p>
 </div>`;
   }
   const chips = activeLensChips(view, path)
