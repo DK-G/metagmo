@@ -1,6 +1,6 @@
 <!-- CURRENT-START -->
-## 現在地（2026-12-22 サイト改善と漫画の検索・感想表示・話ごとの比較を本番反映）
-- 本番: 2aeed62（a430901 を含む）・Worker 8f10d006-ed73-43b5-8774-5bf0781cc318（前の版 3bf1fa51）、D1 0001〜0010 変更なし。初回14日間は2026-12-20〜2027-01-02 JST。
+## 現在地（2026-12-24 単行本のリンクのクリック計測を本番反映）
+- 本番: 3bdac8f・Worker 24114311（前の版 8f10d006）、D1 0001〜0011。クリックの読み方は `docs/RELEASE.md` 10。初回14日間は2026-12-20〜2027-01-02 JST。
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。分野は漫画（/manga/）で、D-034（12-16）から マガポケで出た話を毎日全部ページにする。的の順番と採否は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
 - 検索の実測（12-21、下の引継ぎ）: 表示は 12-17〜12-20 が 0。12-07 週の山は作品のページへの「作品名＋話数」の検索で、Google の作品のページへの来訪は 12-08 が最後。12-17 以後の話は「検出 - インデックス未登録」か未認識。12-20 に sitemap を読み直した（248 件）。
 - 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。
@@ -11,10 +11,11 @@
 - 12-20 の現在地の全文: `docs/archive/current-2026-12-21.md`（それ以前は `current-2026-12-19.md` ほか）。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-24・単行本のリンクのクリックを数える `feat/buy-clicks`、未統合・本番未反映）
+## 引継ぎ（2026-12-24・単行本のリンクのクリックを数える `feat/buy-clicks`、本番へ反映済み）
 - 依頼（Kira）: アフィリエイトのクリックを自動で見たい → 本番に出す手前まで。
 - 実施: 表 `buy_clicks`（migration 0011。日・店・置き場所・作品・動作確認かの合計だけ）、`src/buy-links.ts`（リンクの組み立てと `POST /buy-count/…`）。リンクは店への直リンクのまま。同じサイト以外・bot・クラウドの接続・無い作品は数えない。`/about` に 1 文。
 - 検証: `npm test` 426 件・typecheck・lint・deploy の dry-run。手元の Worker と Edge で左クリック・中クリック・`?buy_test=1` が各 1 回入るのを確認。
+- 本番（12-24）: main 3bdac8f・push 済み・0011 適用・Worker 24114311。主なページ 200、作品と話のページで Amazon を `?buy_test=1` で 1 回ずつ押し、`testing = 1` に入った。楽天のリンクは 12-17 夜から本番で外してある（鍵なし）ので、今は Amazon だけが数えられる。
 - 限界: 数えるのは押した回数で人数ではない。スマホの長押しから新しいタブで開いた分は入らない。成果（購入）は楽天・Amazon の画面だけ。
 - 出す手順と読み方: `docs/RELEASE.md` 10（migration → deploy）。表の変更なので `metagmo-auto-ship` では出ない。試作の `feat/rakuten-cover-link` とは `manga-lead.ts` で衝突する。
 
