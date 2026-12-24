@@ -216,7 +216,7 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
       body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
 ${renderLatestVotes(work, episodes, votes)}
 ${await workRaster(env, episodes, votes)}
-${renderBuyLinks(work.title, env)}
+${renderBuyLinks(work, env)}
 ${panel("話", "新しい順。", renderEpisodeList(episodes, votes))}
 ${renderRelated([renderSameAuthor(authors)])}
 ${credit(work.id === "mgpk-01153" ? "work_01153" : "work_other")}`,

@@ -182,6 +182,23 @@ npx wrangler deploy
 
 公開後に見る: `/about#contact` に宛先が出る、どのページのフッターにも「連絡先・取り下げ」がある、`/admin/manga` に「作品ごとの取り下げ」が並ぶ。hello@omotesite.com へ試しに 1 通送り、届くことも確かめる。
 
+## 10. 単行本のリンクのクリックを数え始める（2026-12-24 追加）
+
+**先に migration（0011）、次に deploy**（逆にすると、表ができるまでのクリックが数えられない。ページとリンクは動く）。apps/worker で打つ。
+
+```powershell
+npx wrangler d1 migrations apply metagmo --remote
+npx wrangler deploy
+```
+
+公開後に見る: 話のページと作品のページを `?buy_test=1` を付けて開き、Amazon と楽天を 1 回ずつ押す。`testing = 1` の行だけが増えればよい。
+
+クリックの読み方（`testing = 0` が本物。自分で押す時は必ず `?buy_test=1` を付ける）:
+
+```powershell
+npx wrangler d1 execute metagmo --remote --command "SELECT day, store, place, work_id, n FROM buy_clicks WHERE testing = 0 ORDER BY day DESC, n DESC LIMIT 50"
+```
+
 ## 公開の前に決めること（この手順の外）
 
 - 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。

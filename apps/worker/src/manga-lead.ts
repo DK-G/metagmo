@@ -1,7 +1,7 @@
 // 話のページ（/manga/<作品>/<話>）の部品: 本家の感想の票の出どころ、単行本の PR のリンク。
 // ページの本体は /p/:id と同じ renderEntityPage（page.ts）。
 
-import type { Env } from "./index";
+import { buyAnchors, type BuyEnv } from "./buy-links";
 import { escapeHtml } from "./escape";
 import { jstDate, type MangaEpisode, type VoteImport } from "./manga";
 
@@ -65,40 +65,17 @@ ${imports.map((imp) => describeImport(imp, episode.episode_url)).join("\n")}
  */
 export const AMAZON_DISCLOSURE = "Amazonのアソシエイトとして、メタグモは適格販売により収入を得ています。";
 
-/** 単行本を探すリンク（広告）。紹介の ID が無い取得先のボタンは出さない（ID の無い素のリンクも置かない）。 */
-export function renderBuyLinks(title: string, env: Pick<Env, "AMAZON_ASSOCIATE_TAG" | "RAKUTEN_AFFILIATE_ID">): string {
-  const links: string[] = [];
-  const amazonTag = env.AMAZON_ASSOCIATE_TAG?.trim();
-  const rakutenId = env.RAKUTEN_AFFILIATE_ID?.trim();
-  if (amazonTag) {
-    const url = `https://www.amazon.co.jp/s?k=${encodeURIComponent(title)}&i=stripbooks&tag=${encodeURIComponent(amazonTag)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">Amazon で単行本を探す</a>`);
-  }
-  if (rakutenId) {
-    const search = `https://books.rakuten.co.jp/search?sitem=${encodeURIComponent(title)}`;
-    const url = `https://hb.afl.rakuten.co.jp/hgc/${encodeURIComponent(rakutenId)}/?pc=${encodeURIComponent(search)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">楽天ブックスで単行本を探す</a>`);
-  }
-  if (links.length === 0) return "";
+/** 作品のページに置く、単行本を探すリンク（広告）。出す店が無ければ何も出さない。 */
+export function renderBuyLinks(work: { id: string; title: string }, env: BuyEnv): string {
+  const links = buyAnchors(work, "work", env);
+  if (!links) return "";
   return `<div class="manga-lead" aria-label="単行本">
-<div class="manga-buy"><span class="manga-pr">PR</span>${links.join("")}</div>
+<div class="manga-buy"><span class="manga-pr">PR</span>${links}</div>
 </div>`;
 }
 
-/** 話のページの左の列に置く、単行本を探すリンク（広告。2026-12-14 ミニマル案: 箱でなく PR の印とリンクだけ）。ID の無い取得先は出さない。 */
-export function renderBuySide(title: string, env: Pick<Env, "AMAZON_ASSOCIATE_TAG" | "RAKUTEN_AFFILIATE_ID">): string {
-  const links: string[] = [];
-  const amazonTag = env.AMAZON_ASSOCIATE_TAG?.trim();
-  const rakutenId = env.RAKUTEN_AFFILIATE_ID?.trim();
-  if (amazonTag) {
-    const url = `https://www.amazon.co.jp/s?k=${encodeURIComponent(title)}&i=stripbooks&tag=${encodeURIComponent(amazonTag)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">Amazon で単行本を探す</a>`);
-  }
-  if (rakutenId) {
-    const search = `https://books.rakuten.co.jp/search?sitem=${encodeURIComponent(title)}`;
-    const url = `https://hb.afl.rakuten.co.jp/hgc/${encodeURIComponent(rakutenId)}/?pc=${encodeURIComponent(search)}`;
-    links.push(`<a href="${escapeHtml(url)}" rel="sponsored noopener" target="_blank">楽天ブックスで単行本を探す</a>`);
-  }
-  if (links.length === 0) return "";
-  return `<section class="buy-side" aria-label="単行本"><span class="manga-pr">PR</span>${links.join("")}</section>`;
+/** 話のページの左の列に置く、単行本を探すリンク（広告。2026-12-14 ミニマル案: 箱でなく PR の印とリンクだけ）。 */
+export function renderBuySide(work: { id: string; title: string }, env: BuyEnv): string {
+  const links = buyAnchors(work, "episode", env);
+  return links ? `<section class="buy-side" aria-label="単行本"><span class="manga-pr">PR</span>${links}</section>` : "";
 }

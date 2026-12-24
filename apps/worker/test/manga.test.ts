@@ -370,7 +370,7 @@ describe("話のページ・作品のページ・/manga", () => {
 
 describe("単行本のリンク", () => {
   it("ID があれば PR の印と紹介 ID 付きのリンクだけを出す（Amazon の決まった表記は全ページの足元）", () => {
-    const html = renderBuyLinks("薫る花は凛と咲く", { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
+    const html = renderBuyLinks({ id: "w", title: "薫る花は凛と咲く" }, { AMAZON_ASSOCIATE_TAG: "abc-22", RAKUTEN_AFFILIATE_ID: "1.2.3.4" });
     expect(html).toContain('<span class="manga-pr">PR</span>');
     expect(html).toContain("tag=abc-22");
     expect(html).toContain('rel="sponsored noopener"');
@@ -381,7 +381,7 @@ describe("単行本のリンク", () => {
   });
 
   it("どちらも空なら何も出さない", () => {
-    expect(renderBuyLinks("作品", { AMAZON_ASSOCIATE_TAG: "", RAKUTEN_AFFILIATE_ID: undefined })).toBe("");
+    expect(renderBuyLinks({ id: "w", title: "作品" }, { AMAZON_ASSOCIATE_TAG: "", RAKUTEN_AFFILIATE_ID: undefined })).toBe("");
   });
 });
 

@@ -540,7 +540,7 @@ async function mangaExtra(
         { name: work.title, url: new URL(workPath(work.id), requestUrl).toString() },
         { name: episode.title, url: new URL(path, requestUrl).toString() },
       ]),
-      side: renderBuySide(work.title, env),
+      side: renderBuySide(work, env),
       nav: "manga",
       heading: {
         kicker: work.title,
