@@ -1,10 +1,9 @@
 <!-- CURRENT-START -->
-## 現在地（2026-12-24 単行本のリンクのクリック計測を本番反映）
-- 本番: 53ebdda・Worker a47db2d0（前の版 75f439c5）、D1 0001〜0011。クリックの読み方は `docs/RELEASE.md` 10。初回14日間は2026-12-20〜2027-01-02 JST。
+## 現在地（2026-12-26 ネタバレの折りたたみと 2 つの計測を本番反映）
+- 本番: b2675a8・Worker e1d48bee（前の版 a47db2d0）、D1 0001〜0012。読み方は `docs/RELEASE.md` 10（単行本。初回14日間は2026-12-20〜2027-01-02 JST）と 11（折りたたみ・公式リンク、12-26〜）。
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。分野は漫画（/manga/）で、D-034（12-16）から マガポケで出た話を毎日全部ページにする。的の順番と採否は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
 - 検索の実測（12-21、下の引継ぎ）: 表示は 12-17〜12-20 が 0。12-07 週の山は作品のページへの「作品名＋話数」の検索で、Google の作品のページへの来訪は 12-08 が最後。12-17 以後の話は「検出 - インデックス未登録」か未認識。12-20 に sitemap を読み直した（248 件）。
 - 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。
-- 公開待ち: `feat/fold-episode-tags`（D-040、migration 0012 あり。下の引継ぎ）。
 - 次の一手:
   1. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。改善が無ければ「作品ページ中心の SEO 強化」か「collector 済みの他取得元（webry 等）へ展開」を切り分ける（Search Console の再送信・`/manga/feed.xml` 追加・URL 検査リクエストは 12-22 実施済み）。
   2. 票の行の図（D-037）の Safari 確認（Firefox は 12-22 本番 PC/SP で D-037・D-022 比較表とも崩れなし確認済み）。D-039 は 12-22 時点で手元 33/100 組。
@@ -12,12 +11,13 @@
 - 12-20 の現在地の全文: `docs/archive/current-2026-12-21.md`（それ以前は `current-2026-12-19.md` ほか）。
 <!-- CURRENT-END -->
 
-## 引継ぎ（2026-12-26・仮想客の見直しと、ネタバレの折りたたみ・2 つの計測 `feat/fold-episode-tags`、未統合・未公開）
+## 引継ぎ（2026-12-26・仮想客の見直しと、ネタバレの折りたたみ・2 つの計測 `feat/fold-episode-tags`、本番へ反映済み: main b2675a8・Worker e1d48bee・前の版 a47db2d0）
 - 依頼（Kira）: プロジェクトごとに仮想客を詰める。メタグモは「最新話を追っていて、ほかの人の受け取り方を知りたい人。読むだけ」に決めた。判断と形は `spec.md` §7 D-040、調べた記録は `D:/dev/agents/reports/research/imozuru/manga-latest-episode-motives/map.md`。
 - 実施: `src/reader-events.ts`（折りたたみと `POST /event-count/…`）、migration 0012、話・作品・トップ・フィード・説明文の表示、`/about` に 1 段落。投票した直後は折りたたみを開いて返す。
 - 検証: `npm test` 440 件・typecheck・lint・deploy の dry-run。手元の Worker と Chromium（390px・1280px）で、開く前に名前が見えない・横あふれなし・4 種の計測が 204・開閉を繰り返しても 1 回だけ数えるのを確認。
 - 未解決: スマホの話のページでは「マガポケで読む」が最初の画面のすぐ下（y=845、画面の高さ 844）にある。位置は変えていない。
-- 出す手順と読み方: `docs/RELEASE.md` 11（migration → deploy）。表の変更なので `metagmo-auto-ship` では出ない。
+- 本番（12-26・Kira「公開を進めて」）: push・0012 適用・deploy。主なページ 200。話（mgpk-01653/447940）と作品のページをスマホ幅で開き、折りたたみが閉じて出る・開く、`?count_test=1` で 4 種が 1 回ずつ `testing = 1` に入るのを確認。
+- 次: 2 週間ほどためてから（2027-01-09 ごろ）`docs/RELEASE.md` 11 の SQL で読む。
 
 ## 引継ぎ（2026-12-24・読者向けの表記をそろえる `fix/reader-terms`、本番へ反映済み: main 53ebdda・Worker a47db2d0・前の版 75f439c5）
 - 12-14 に書いて未コミットのまま残っていた変更を、今の main に載せ直した。画面の構造は main 側をそのまま使い、言葉だけを当てた。
