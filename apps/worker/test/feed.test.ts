@@ -74,13 +74,13 @@ describe("/manga/feed.xml（D-036）", () => {
     const voted = await newEpisode(work, "voted", "第10話", "2030-02-02T00:00:00.000Z");
     await newEpisode(work, "empty", "第11話", "2030-02-01T00:00:00.000Z");
     await addVotes(voted, "その他", 5);
-    await addVotes(voted, "熱い", 4);
+    await addVotes(voted, "熱い展開", 4);
     await addVotes(voted, "泣ける", 3);
     await addVotes(voted, "笑える", 2);
     await addVotes(voted, "絵がいい", 1);
     const xml = await (await get("/manga/feed.xml")).text();
     const entry = (guid: string) => xml.split("<entry>").find((e) => e.includes(`/manga/${work}/${guid}</id>`)) ?? "";
-    expect(entry("voted")).toContain("<summary>15 票。多い感想: 熱い 4・泣ける 3・笑える 2</summary>");
+    expect(entry("voted")).toContain("<summary>15 票。多い感想: 熱い展開 4・泣ける 3・笑える 2</summary>");
     expect(entry("empty")).toContain("<summary>まだ票がありません。</summary>");
   });
 

@@ -249,7 +249,7 @@ describe("話のページ・作品のページ・/manga", () => {
     // 2026-12-14 ミニマル案: 票の出どころの説明は、本家の感想の票が入るまで出さない（一週間後の約束も出さない）。
     expect(body).not.toContain("一週間後");
     expect(body).not.toContain("このサイトで入った分");
-    expect(body).toMatch(new RegExp(`<p class="entity-links"><a href="https://[^"]+" rel="noopener" target="_blank">マガポケで読む ↗</a><a href="/manga/${work}">話の一覧</a></p>`));
+    expect(body).toMatch(new RegExp(`<p class="entity-links"><a href="https://[^"]+" data-count="read" rel="noopener" target="_blank">マガポケで読む ↗</a><a href="/manga/${work}">話の一覧</a></p>`));
     expect(body).toContain("神回");
     // 2026-12-13 点検 ②: 大見出しは話名だけ、作品名は上の小さいリンク。<title> は全部の名前のまま。
     expect(body).toContain("<h1>【第1話】はじまり</h1>");

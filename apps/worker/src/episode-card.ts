@@ -4,7 +4,7 @@
 
 import { escapeHtml } from "./escape";
 import { OTHER_TAG } from "./first-view";
-import { episodePath, jstDate, type EpisodeVotes, type MangaEpisode } from "./manga";
+import { episodePath, isSpoilerTag, jstDate, type EpisodeVotes, type MangaEpisode } from "./manga";
 import { barMax } from "./tag-rows";
 
 /** カードに出すタグの数（「その他」を除く）。 */
@@ -13,12 +13,13 @@ export const CARD_TAGS = 3;
 /**
  * 小さい票の行。tags は票の多い順（episodeVotes の並び）で、「その他」を除く上位 limit 個。
  * other を渡すと「その他」を最後に足す。出す行が無ければ空文字。
+ * その話だけの感想（isSpoilerTag）は出さず、spoilers を渡した時はそれだけを出す。帯の物差しはどちらも全部のタグで決める。
  */
-export function renderMiniRows(tags: EpisodeVotes["tags"], options: { limit?: number; other?: boolean } = {}): string {
-  const { limit = CARD_TAGS, other = false } = options;
+export function renderMiniRows(tags: EpisodeVotes["tags"], options: { limit?: number; other?: boolean; spoilers?: boolean } = {}): string {
+  const { limit = CARD_TAGS, other = false, spoilers = false } = options;
   const max = barMax(tags.map((t) => ({ tag_text: t.text, up: t.up, down: t.down })));
   const shown = [
-    ...tags.filter((t) => t.text !== OTHER_TAG).slice(0, limit),
+    ...tags.filter((t) => t.text !== OTHER_TAG && isSpoilerTag(t.text) === spoilers).slice(0, limit),
     ...(other ? tags.filter((t) => t.text === OTHER_TAG) : []),
   ];
   if (shown.length === 0) return "";
@@ -26,7 +27,7 @@ export function renderMiniRows(tags: EpisodeVotes["tags"], options: { limit?: nu
     const width = Math.min(1, Math.round((t.count / max) * 1000) / 1000);
     return `<li${t.text === OTHER_TAG ? ' class="is-other"' : ""} style="--w: ${width}; --up: ${t.up}; --down: ${t.down}; --i: ${i}"><span class="mini-fill" aria-hidden="true"><i class="u"></i><i class="d"></i></span><span class="mini-text">${escapeHtml(t.text)}</span><b>${t.count.toLocaleString("en-US")}</b></li>`;
   });
-  return `<ol class="mini-rows" aria-label="多い感想">${rows.join("")}</ol>`;
+  return `<ol class="mini-rows" aria-label="${spoilers ? "この話だけの感想" : "多い感想"}">${rows.join("")}</ol>`;
 }
 
 /** 話のカード。work を省くと作品名を出さない（作品のページ）。 */

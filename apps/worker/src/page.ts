@@ -45,6 +45,8 @@ import { FAVICON_LINK, notFoundResponse, PUBLIC_HTML_CACHE, renderBreadcrumbJson
 import { siteHeader, type NavKey } from "./site-shell";
 import { escapeHtml } from "./escape";
 import { FEED_LINK } from "./feed";
+import { readerEventScript, renderSpoilerFold, SPOILER_FOLD_CSS } from "./reader-events";
+import { isSpoilerTag } from "./manga";
 import { renderShareNote, VOTED_PARAM } from "./share";
 import { getEpisodeByEntity, getWork, listImports, episodePath, jstDate, workPath, type MangaEpisode, type MangaWork } from "./manga";
 import {
@@ -229,6 +231,10 @@ export interface PageExtra {
   lensCounts?: LensCounts[];
   /** 0 票のタグのボタン群（first-view.ts）。無ければ 0 票のタグも行で出す。 */
   zeroTags?: (tags: ViewTag[]) => string;
+  /** 折りたたみの中にだけ名前を出すタグ（漫画の話のページの、固定の語彙に無いタグ）。 */
+  foldTag?: (tagText: string) => boolean;
+  /** ページの最後に置く script。 */
+  footScript?: string;
   /** `<head>` に差し込む JSON-LD（BreadcrumbList 等）。 */
   jsonLd?: string;
 }
@@ -279,18 +285,20 @@ ${analysisBlocks.join("\n")}
 </section>`;
   // ② 漫画の話のページは作品名を小さいリンクに、大見出しを話名だけに（2026-12-13 点検）。<title> と og は今のまま全部の名前。
   const links = (extra.heading?.links ?? [])
-    .map((l) => `<a href="${escapeHtml(l.href)}"${l.external ? ' rel="noopener" target="_blank"' : ""}>${escapeHtml(l.label)}</a>`)
+    .map((l) => `<a href="${escapeHtml(l.href)}"${l.external ? ' data-count="read" rel="noopener" target="_blank"' : ""}>${escapeHtml(l.label)}</a>`)
     .join("");
   const heading = extra.heading
     ? `<a class="entity-kicker" href="${escapeHtml(extra.heading.kickerHref)}">${escapeHtml(extra.heading.kicker)}</a><h1>${escapeHtml(extra.heading.title)}</h1>`
     : `<h1>${title}</h1><p class="entity-summary">${summary}</p>`;
   // レンズと詳しい図は、レンズを押していない時は畳む。押して来た時（視界の値つき）は開いたまま。
   const openAttr = isDefault ? "" : " open";
-  const matrix = extra.lensCounts ? renderLensMatrix(extra.lensCounts, view, path) : "";
+  const matrix = extra.lensCounts ? renderLensMatrix(extra.lensCounts, view, path, extra.foldTag) : "";
   const lensControls = `<details class="lens-fold"${openAttr}><summary>視界を変える</summary>
 ${matrix}${renderViewButtons(view, path, extra.lensCounts ? ["consensus", "controversy"] : null)}
 </details>`;
-  const analysisBlock = `<details class="analysis-fold"${openAttr}><summary>詳しい図</summary>
+  // 図にはその話だけの感想の名前も出るので、ある時は視界を押して来ても閉じておき、見出しで断る。
+  const hasSpoiler = extra.foldTag !== undefined && (allTags ?? tags).some((t) => t.up + t.down > 0 && extra.foldTag!(t.tag_text));
+  const analysisBlock = `<details class="analysis-fold"${hasSpoiler ? "" : openAttr}><summary>詳しい図${hasSpoiler ? "（ネタバレを含むことがあります）" : ""}</summary>
 <p class="rows-legend">行の帯の長さは票の総数（賛成 + 反対）、帯の緑は賛成・赤は反対の割合です。行は票の多い順に並びます。</p>
 ${analysisDeck}
 ${renderViewDiff(diff, shouldStandardizeDiff(view))}
@@ -317,9 +325,19 @@ ${renderViewDiff(diff, shouldStandardizeDiff(view))}
     voted.length > 0
       ? ""
       : `<div class="empty-state">${allTags === null && tags.length > 0 ? "まだ票が入っていません。" : "この視界に一致するタグはまだありません。"}</div>`;
+  // その話だけの感想は、票の行と同じ形のまま折りたたみに入れる。票を入れた直後のタグが中にあれば開いて返す。
+  const isFolded = (t: ViewTag) => extra.foldTag?.(t.tag_text) ?? false;
+  const isShown = (t: ViewTag) => !isFolded(t);
+  const foldedRows = [...voted, ...neverVoted].filter(isFolded);
+  const foldedSunk = sunk.filter(isFolded);
+  const fold = renderSpoilerFold(
+    foldedRows.length + foldedSunk.length,
+    renderTagRows(foldedRows, { ...rowOptions, sunk: foldedSunk, scale: voted, plain: true }),
+    [...foldedRows, ...foldedSunk].some((t) => t.id === extra.votedId),
+  );
   const tagRows = `${emptyNote}${
     extra.zeroTags
-      ? `${renderTagRows(voted, rowOptions)}${extra.zeroTags(neverVoted)}`
+      ? `${renderTagRows(voted.filter(isShown), { ...rowOptions, sunk: sunk.filter(isShown), scale: voted })}${fold}${extra.zeroTags(neverVoted.filter(isShown))}`
       : renderTagRows([...voted, ...neverVoted], rowOptions)
   }`;
   const shownFacts = [...(extra.facts ?? []), ...(extra.hideFact ? facts.filter((f) => !extra.hideFact!(f)) : facts)];
@@ -391,7 +409,7 @@ ${extra.noindex ? `<meta name="robots" content="noindex">` : ""}
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
 ${extra.jsonLd ?? ""}
-<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}${TAG_ROWS_CSS}${LENS_MATRIX_CSS}</style>
+<style>${PAGE_CSS}${FORM_CSS}${SITE_CSS}${RELATED_CSS}${FIRST_VIEW_CSS}${extra.css ?? ""}${LAYOUT_CSS}${TAG_ROWS_CSS}${LENS_MATRIX_CSS}${extra.foldTag ? SPOILER_FOLD_CSS : ""}</style>
 ${SAME_PAGE_SCRIPT}
 </head>
 <body>
@@ -400,7 +418,7 @@ ${siteHeader(extra.nav ?? null)}
 ${statusNote ? `<div class="entity-notes">${statusNote}</div>` : ""}<div class="entity-layout${extra.heading ? " episode-layout" : ""}" id="top">
 ${panels}
 </div>
-${extra.related ?? ""}${SITE_FOOTER}
+${extra.related ?? ""}${SITE_FOOTER}${extra.footScript ?? ""}
 </main>
 </body>
 </html>`;
@@ -542,6 +560,8 @@ async function mangaExtra(
       ]),
       side: renderBuySide(work, env),
       nav: "manga",
+      foldTag: isSpoilerTag,
+      footScript: readerEventScript("episode", work.id),
       heading: {
         kicker: work.title,
         kickerHref: workPath(work.id),

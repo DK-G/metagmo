@@ -6,7 +6,8 @@
 import { escapeHtml } from "./escape";
 import { renderMiniRows } from "./episode-card";
 import { OTHER_TAG } from "./first-view";
-import { episodePath, jstDate, type EpisodeVotes, type MangaEpisode, type MangaWork } from "./manga";
+import { renderSpoilerFold } from "./reader-events";
+import { episodePath, isSpoilerTag, jstDate, type EpisodeVotes, type MangaEpisode, type MangaWork } from "./manga";
 
 /** 一番新しい話の感想に並べるタグの数（「その他」を除く）。 */
 export const LATEST_TAGS = 8;
@@ -42,7 +43,7 @@ export function votesSentence(shown: { episode: MangaEpisode; votes: EpisodeVote
   if (!shown) return "";
   const subject = shown.episode.entity_id === newest?.entity_id ? "感想" : `${shown.episode.title}の感想`;
   const n = (count: number) => `${count.toLocaleString("en-US")} 票`;
-  const top = shown.votes.tags.filter((t) => t.text !== OTHER_TAG).slice(0, 2);
+  const top = shown.votes.tags.filter((t) => t.text !== OTHER_TAG && !isSpoilerTag(t.text)).slice(0, 2);
   if (top.length === 0) return `${subject}は ${n(shown.votes.total)}。`;
   const all = top.reduce((sum, t) => sum + t.count, 0) === shown.votes.total;
   return `${subject}は${top.map((t) => `「${t.text}」${n(t.count)}`).join("・")}${all ? "" : `など ${n(shown.votes.total)}`}。`;
@@ -61,12 +62,14 @@ export function renderLatestVotes(work: MangaWork, episodes: MangaEpisode[], vot
     newest.entity_id !== episode.entity_id
       ? `<p class="work-votes-note">${escapeHtml(newest.title)}（${jstDate(newest.published_at)}公開）の感想は、まだ集まっていません。下は、票の入っている一番新しい話です。</p>`
       : "";
-  const rest = v.tags.filter((t) => t.text !== OTHER_TAG).length - LATEST_TAGS;
+  const rest = v.tags.filter((t) => t.text !== OTHER_TAG && !isSpoilerTag(t.text)).length - LATEST_TAGS;
+  const spoilers = v.tags.filter((t) => isSpoilerTag(t.text)).length;
   const href = episodePath(work.id, episode.source_episode_id);
   return `<section class="prose-panel work-votes"><div class="facts-panel">
 <div class="section-title"><h2>${escapeHtml(episode.title)} の感想</h2><p>${jstDate(episode.published_at)}公開・${v.total.toLocaleString("en-US")} 票。帯は票の数で、緑が賛成・赤が反対です。</p></div>
 ${waiting}${renderMiniRows(v.tags, { limit: LATEST_TAGS, other: true })}
 ${rest > 0 ? `<p class="work-votes-note">ほかに ${rest} 種類の感想があります。</p>` : ""}
+${renderSpoilerFold(spoilers, renderMiniRows(v.tags, { limit: spoilers, spoilers: true }))}
 <p class="work-votes-more"><a href="${href}">この話のページで票を入れる・内訳を見る</a></p>
 </div></section>`;
 }

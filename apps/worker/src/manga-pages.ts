@@ -1,6 +1,7 @@
 import { RASTER_CSS, workRaster } from "./work-raster";
 import { renderSearchForm, SEARCH_CSS } from "./reader-search";
 import { credit } from "./credit";
+import { readerEventScript, SPOILER_FOLD_CSS } from "./reader-events";
 // 漫画の区画の画面（D-021）: /manga（作品と新着の話）・/manga/<作品>（話の一覧と単行本のリンク）・/manga/<作品>/<話>。
 // 話のページの本体は /p/:id と同じ（page.ts の pageResponse）。正の URL がこちらになる。
 
@@ -91,7 +92,7 @@ ${FAVICON_LINK}
 <meta name="twitter:card" content="summary">
 ${FEED_LINK}
 ${opts.jsonLd ?? ""}
-<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${EPISODE_CARD_CSS}${opts.index ? MANGA_INDEX_CSS + SEARCH_CSS : WORK_VOTES_CSS + RASTER_CSS}</style>
+<style>${PAGE_CSS}${SITE_CSS}${MANGA_CSS}${RELATED_CSS}${EPISODE_CARD_CSS}${opts.index ? MANGA_INDEX_CSS + SEARCH_CSS : WORK_VOTES_CSS + RASTER_CSS + SPOILER_FOLD_CSS}</style>
 </head>
 <body>
 <main class="app-shell">
@@ -213,13 +214,14 @@ export async function handleWorkPage(request: Request, env: Env, workId: string)
         { name: "漫画", url: new URL("/manga", request.url).toString() },
         { name: work.title, url: canonical },
       ]),
-      body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
+      body: `<section class="manga-lead"><p class="manga-links"><a href="${escapeHtml(work.title_url)}" data-count="read" rel="noopener" target="_blank">公式の作品ページ</a><a href="/manga">漫画の一覧</a></p></section>
 ${renderLatestVotes(work, episodes, votes)}
 ${await workRaster(env, episodes, votes)}
 ${renderBuyLinks(work, env)}
 ${panel("話", "新しい順。", renderEpisodeList(episodes, votes))}
 ${renderRelated([renderSameAuthor(authors)])}
-${credit(work.id === "mgpk-01153" ? "work_01153" : "work_other")}`,
+${credit(work.id === "mgpk-01153" ? "work_01153" : "work_other")}
+${readerEventScript("work", work.id)}`,
     }),
   );
 }

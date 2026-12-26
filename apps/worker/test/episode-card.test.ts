@@ -34,7 +34,9 @@ describe("小さい票の行", () => {
   it("出すタグが無ければ空で、記号はエスケープする", () => {
     expect(renderMiniRows([])).toBe("");
     expect(renderMiniRows([tag("その他", 5)])).toBe("");
-    expect(renderMiniRows([tag("<b>", 5)])).toContain("&lt;b&gt;");
+    // その話だけの感想は、頼んだ時だけ出す（2026-12-26）。
+    expect(renderMiniRows([tag("<b>", 5)])).toBe("");
+    expect(renderMiniRows([tag("<b>", 5)], { spoilers: true })).toContain("&lt;b&gt;");
   });
 });
 

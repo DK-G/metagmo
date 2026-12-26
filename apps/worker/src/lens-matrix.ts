@@ -29,7 +29,13 @@ export function currentColumn(view: ViewState): LensKey | null {
 }
 
 /** 合意・論争は保ったまま、期間と本家だけを切り替えるリンクの行列。票が 1 つも無いページと、比べる列が無いページでは空。 */
-export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: string): string {
+export function renderLensMatrix(
+  counts: LensCounts[],
+  view: ViewState,
+  path: string,
+  /** 名前を出さないタグ。列の合計と濃さには数えたまま、行だけ省く。 */
+  hide: (tagText: string) => boolean = () => false,
+): string {
   const votes = (t: LensCounts, key: LensKey) => t.counts[key].up + t.counts[key].down;
   const rows = orderByVotes(
     counts.filter((t) => votes(t, "all") > 0).map((t) => ({ ...t, up: t.counts.all.up, down: t.counts.all.down })),
@@ -50,6 +56,7 @@ export function renderLensMatrix(counts: LensCounts[], view: ViewState, path: st
     })
     .join("");
   const body = rows
+    .filter((t) => !hide(t.tag_text))
     .map((t) => {
       const cells = columns
         .map((c) => {

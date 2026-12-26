@@ -1,6 +1,7 @@
 import { creditEvent } from "./credit";
 import { handleAdmin } from "./admin";
 import { buyClickEvent } from "./buy-links";
+import { readerEvent } from "./reader-events";
 import { productionDeps, runDaily } from "./cron";
 import { handleEpisodePage, handleMangaIndex, handleWorkPage } from "./manga-pages";
 import { handleApi } from "./api";
@@ -57,6 +58,7 @@ function serviceUnavailableResponse(pathname: string): Response {
 async function route(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname.startsWith("/dk-count/")) return creditEvent(request, env);
   if (url.pathname.startsWith("/buy-count/")) return buyClickEvent(request, env);
+  if (url.pathname.startsWith("/event-count/")) return readerEvent(request, env);
 
   if (request.method === "GET" && url.pathname === "/health") {
     const row = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();

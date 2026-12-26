@@ -26,6 +26,12 @@ export const TAG_VOCAB = [
 ] as const;
 export type VocabTag = (typeof TAG_VOCAB)[number];
 
+/**
+ * 漫画の話のタグのうち、固定の語彙に無い物（その話だけのタグ・D-029 と、読者が足したタグ）。話の中身が分かることがあるので、
+ * 票は同じに数えたまま、名前は折りたたみの中にだけ出す（2026-12-26）。
+ */
+export const isSpoilerTag = (text: string): boolean => !(TAG_VOCAB as readonly string[]).includes(text);
+
 /** 公開から何日の間に RSS で見つけた話をページにするか。毎日回すので、取りこぼしの分だけ少し長めにする。 */
 export const NEW_EPISODE_WINDOW_DAYS = 8;
 /** 公開から何日後に本家の感想を読むか（Kira 決定 12-05: 一週間後）。 */

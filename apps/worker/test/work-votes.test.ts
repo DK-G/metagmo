@@ -1,6 +1,6 @@
 // 作品のページに出す感想の票の部品（src/work-votes.ts）。DB を使わない形の確認だけ。
 import { describe, expect, it } from "vitest";
-import type { EpisodeVotes, MangaEpisode, MangaWork } from "../src/manga";
+import { TAG_VOCAB, type EpisodeVotes, type MangaEpisode, type MangaWork } from "../src/manga";
 import { LATEST_TAGS, latestVoted, renderLatestVotes, votesSentence } from "../src/work-votes";
 
 const work = { id: "w1", title: "作品" } as MangaWork;
@@ -44,16 +44,16 @@ describe("作品のページの感想の票", () => {
   });
 
   it("タグが多い時は上位だけ並べ、残りの種類の数を書く", () => {
-    const many = votes(Array.from({ length: LATEST_TAGS + 3 }, (_, i): [string, number] => [`タグ${i}`, 20 - i]));
+    const many = votes(TAG_VOCAB.slice(0, LATEST_TAGS + 3).map((t, i): [string, number] => [t, 20 - i]));
     const html = renderLatestVotes(work, [newer], new Map([[newer.entity_id, many]]));
-    expect(rows(html).map((r) => r.split(" ")[0])).toEqual(Array.from({ length: LATEST_TAGS }, (_, i) => `タグ${i}`));
+    expect(rows(html).map((r) => r.split(" ")[0])).toEqual(TAG_VOCAB.slice(0, LATEST_TAGS));
     expect(html).toContain("ほかに 3 種類の感想があります。");
   });
 
-  it("説明文の 1 文は「その他」を除いた上位 2 つと票の総数。タグの文字は HTML として出さない", () => {
+  it("説明文の 1 文は「その他」とその話だけの感想を除いた上位 2 つと、票の総数", () => {
     const v = votes([["その他", 9], ["神回", 6], ["<b>", 2], ["泣ける", 1]]);
-    expect(votesSentence({ episode: newer, votes: v })).toBe("【第2話】題2の感想は「神回」6 票・「<b>」2 票など 18 票。");
-    expect(votesSentence({ episode: newer, votes: v }, newer)).toBe("感想は「神回」6 票・「<b>」2 票など 18 票。");
+    expect(votesSentence({ episode: newer, votes: v })).toBe("【第2話】題2の感想は「神回」6 票・「泣ける」1 票など 18 票。");
+    expect(votesSentence({ episode: newer, votes: v }, newer)).toBe("感想は「神回」6 票・「泣ける」1 票など 18 票。");
     expect(votesSentence({ episode: older, votes: votes([["神回", 1200], ["その他", 34]]) }, newer)).toBe("【第1話】題1の感想は「神回」1,200 票など 1,234 票。");
     // 名前を出したタグで票が全部なら「など N 票」は付けない。
     expect(votesSentence({ episode: newer, votes: votes([["不穏", 1]]) }, newer)).toBe("感想は「不穏」1 票。");

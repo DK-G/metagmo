@@ -199,6 +199,23 @@ npx wrangler deploy
 npx wrangler d1 execute metagmo --remote --command "SELECT day, store, place, work_id, n FROM buy_clicks WHERE testing = 0 ORDER BY day DESC, n DESC LIMIT 50"
 ```
 
+## 11. 読者の動きを数え始める（D-040・2026-12-26 追加）
+
+**先に migration（0012）、次に deploy**（逆にすると、表ができるまでの分が数えられない。ページは動く）。apps/worker で打つ。
+
+```powershell
+npx wrangler d1 migrations apply metagmo --remote
+npx wrangler deploy
+```
+
+公開後に見る: 話のページと作品のページを `?count_test=1` を付けて開き、「この話だけの感想」と公式へのリンクを 1 回ずつ押す。`testing = 1` の行だけが増えればよい。自動操作のブラウザ（HeadlessChrome）は bot として 403 になり、数えない。
+
+読み方（`testing = 0` が本物。`spoiler` = 折りたたみを開いた、`read` = 公式へのリンクを押した）:
+
+```powershell
+npx wrangler d1 execute metagmo --remote --command "SELECT day, event, place, work_id, n FROM reader_events WHERE testing = 0 ORDER BY day DESC, n DESC LIMIT 50"
+```
+
 ## 公開の前に決めること（この手順の外）
 
 - 投票と流量の記録は IP をそのまま持たず鍵つきハッシュにした（D-010）。それでも公開時にはプライバシーの説明（`/about` にある 1 段落で足りるか）を決める。

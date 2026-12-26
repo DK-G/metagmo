@@ -64,15 +64,19 @@ export interface TagRowOptions {
    * 合意・論争のレンズは票があっても外れるので、0 とは書かずに全体の票数だけを出す。
    */
   sunkIsZero?: boolean;
+  /** 帯の長さ・割合・主役を決める全部のタグ（省くと tags）。一部だけを並べる時に、残りを数え落とさないため。 */
+  scale?: ViewTag[];
+  /** 先頭の行を強くしない（折りたたみの中）。 */
+  plain?: boolean;
 }
 
 /** 票の行。tags は今のレンズで数えた票（0 票を含んでよい）。 */
 export function renderTagRows(tags: ViewTag[], options: TagRowOptions = {}): string {
-  const { actions = null, votedId = null, sunk = [], sunkIsZero = false } = options;
+  const { actions = null, votedId = null, sunk = [], sunkIsZero = false, scale = tags, plain = false } = options;
   const rows = orderByVotes(tags);
-  const max = barMax(tags);
-  const all = sumVotes(tags);
-  const hero = isDominant(tags);
+  const max = barMax(scale);
+  const all = sumVotes(scale);
+  const hero = isDominant(scale) && orderByVotes(scale)[0]?.id === rows[0]?.id;
   const right = (t: ViewTag) =>
     actions
       ? actions(t)
@@ -85,7 +89,7 @@ export function renderTagRows(tags: ViewTag[], options: TagRowOptions = {}): str
 
   const shown = rows.map((t, i) => {
     const n = total(t);
-    const lead = i === 0 && n > 0 && !isOther(t);
+    const lead = !plain && i === 0 && n > 0 && !isOther(t);
     const isHero = lead && hero;
     const cls = [
       isOther(t) ? "is-other" : t.down > t.up ? "is-neg" : "",

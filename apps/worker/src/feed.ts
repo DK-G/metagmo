@@ -4,7 +4,7 @@
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { episodePath, episodeVotes, listedEpisodeSql, type EpisodeVotes } from "./manga";
+import { episodePath, episodeVotes, isSpoilerTag, listedEpisodeSql, type EpisodeVotes } from "./manga";
 
 /** フィードの置き場所。 */
 export const FEED_PATH = "/manga/feed.xml";
@@ -29,11 +29,11 @@ function atomDate(value: string, fallback: string): string {
   return Number.isNaN(ms) ? fallback : new Date(ms).toISOString();
 }
 
-/** 1 話の本文: 票の数と、多い感想の上位 3 つ（「その他」を除く）。 */
+/** 1 話の本文: 票の数と、多い感想の上位 3 つ（「その他」と、その話だけの感想を除く）。 */
 export function feedSummary(v: EpisodeVotes | undefined): string {
   if (!v || v.total === 0) return "まだ票がありません。";
   const top = v.tags
-    .filter((t) => t.text !== OTHER)
+    .filter((t) => t.text !== OTHER && !isSpoilerTag(t.text))
     .slice(0, 3)
     .map((t) => `${t.text} ${t.count}`)
     .join("・");
