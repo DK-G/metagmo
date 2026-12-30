@@ -39,7 +39,7 @@ function d1(args) {
 
 async function main() {
   const db = openDb(dir);
-  // published_at は 1 話 50 件の上限を当てるかの判断（labels.mjs の capped）、URL と題は収集（collect.mjs --site）が使う。
+  // published_at は 1 話の上限を当てるかの判断（labels.mjs の capped）、URL と題は収集（collect.mjs --site）が使う。
   const site = d1(
     `--command "SELECT w.source_id AS source, e.source_episode_id AS episode_id, e.published_at, e.episode_url, e.title, w.title AS work_title, w.source_title_id AS series_id FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.comments_blocked_at IS NULL ORDER BY e.published_at DESC"`,
   )[0].results;

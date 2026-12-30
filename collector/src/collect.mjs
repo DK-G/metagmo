@@ -1,7 +1,7 @@
 // コメントの収集（Kira の PC で夜に回す。register-task.ps1）。
 // 使い方: node src/collect.mjs [--site] [--targets targets.json] [--source mgpk] [--max-pages N] [--max-comments N] [--reread] [--dry-run]
 // --site: targets.json の作品ではなく、本番にある話（site-episodes.json。publish.mjs が書く）を読む（D-034・2026-12-16）。
-//   最初に出た日の翌日・8 日目・15 日目に、いいね順で 1 話 50 件まで読む（policy.mjs の siteReadDue）。毎晩の nightly.mjs はこれ。
+//   最初に出た日の翌日・8 日目・15 日目に、投稿順で全部読む（policy.mjs の siteReadDue。1 話 50 件の上限は D-042・2026-12-30 で外した）。毎晩の nightly.mjs はこれ。
 // --max-comments: 1 話で読む上限を取得元の既定（マガポケは 200）より優先する。--reread: 範囲内の話を、最近読んだ話も読み直す
 // （2026-12-13 Kira「全件読んで」。読む速さ・間隔の決まりは変えない）。
 //
@@ -20,7 +20,7 @@ import { dataDir, getEpisode, openDb, seriesEnds, seriesEpisodes, upsertComments
 import { SOURCES } from "./sources.mjs";
 import { applyTakedowns, isTakenDown, loadTakedowns } from "./takedowns.mjs";
 import { DEFAULT_LIMITS, needsFetch, shouldStopOnStatus, siteReadDue, withinBackfill } from "./policy.mjs";
-import { CAP_FROM, LABELS_PER_EPISODE } from "./labels.mjs";
+import { CAP_FROM } from "./labels.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CHROME = process.env.METAGMO_CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -108,10 +108,7 @@ async function main() {
     let fetchedAt = null;
     let commentTotal = meta.commentTotal ?? null;
     if (read && !dryRun) {
-      // --site は いいね順で 1 話 50 件まで（D-034。票にするのは いいねの上位 50 件なので、それより先は読まない）。
-      const readLimits = siteMode
-        ? { ...limits, maxComments: maxCommentsArg ?? LABELS_PER_EPISODE, order: "likes" }
-        : { ...limits, maxComments: maxCommentsArg ?? source.maxComments ?? limits.maxComments };
+      const readLimits = { ...limits, maxComments: maxCommentsArg ?? source.maxComments ?? limits.maxComments };
       const r = await source.readComments(page, readLimits);
       commentTotal = r.commentTotal ?? commentTotal;
       // 件数の表示はあるのに 1 件も読めないのは、画面の作りが変わった合図。「読んだ」と記録しない。

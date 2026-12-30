@@ -1,9 +1,9 @@
 <!-- CURRENT-START -->
-## 現在地（2026-12-26 ネタバレの折りたたみと 2 つの計測を本番反映）
+## 現在地（2026-12-30 1 話 50 件の上限を外した・D-042）
 - 本番: b2675a8・Worker e1d48bee（前の版 a47db2d0）、D1 0001〜0012。読み方は `docs/RELEASE.md` 10（単行本。初回14日間は2026-12-20〜2027-01-02 JST）と 11（折りたたみ・公式リンク、12-26〜）。
 - フェーズ: R1 MVP を https://metagmo.com で公開中（12-02〜）。分野は漫画（/manga/）で、D-034（12-16）から マガポケで出た話を毎日全部ページにする。的の順番と採否は `D:/dev/agents/queue/metagmo.md`、公開の手順は `docs/RELEASE.md`。
 - 検索の実測（12-21、下の引継ぎ）: 表示は 12-17〜12-20 が 0。12-07 週の山は作品のページへの「作品名＋話数」の検索で、Google の作品のページへの来訪は 12-08 が最後。12-17 以後の話は「検出 - インデックス未登録」か未認識。12-20 に sitemap を読み直した（248 件）。
-- 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。
+- 毎日の流れ: 01:00 Worker の Cron が話を登録 → 03:23 `metagmo-comment-collector` → 06:30 `metagmo-comment-classify` → 07:30 `metagmo-comment-publish` が本番へ票。02:30 `metagmo-auto-ship`。手順は `collector/README.md`。 12-30 の晩から全件を読む（D-042）。12-31 朝に `collect.log` の件数・所要時間・未分類の残りを見る。
 - 次の一手:
   1. 12-25 以後: `node D:/dev/agents/temp/metagmo-gsc-by-page.mjs` と `metagmo-gsc-inspect.mjs` で、作品のページに Google が来直したか・「第七王子 230」に表示が出たかを見る。改善が無ければ「作品ページ中心の SEO 強化」か「collector 済みの他取得元（webry 等）へ展開」を切り分ける（Search Console の再送信・`/manga/feed.xml` 追加・URL 検査リクエストは 12-22 実施済み）。
   2. 票の行の図（D-037）の Safari 確認（Firefox は 12-22 本番 PC/SP で D-037・D-022 比較表とも崩れなし確認済み）。D-039 は 12-22 時点で手元 33/100 組。

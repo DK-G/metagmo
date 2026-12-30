@@ -41,7 +41,7 @@ node src/takedown.mjs comment mgpk <id>       # コメント 1 件
 
 | id | サイト | 話のたどり方 | コメント |
 |---|---|---|---|
-| `mgpk` | マガポケ | 公式の RSS（`--site` は本番の話の一覧） | 投稿順で全部（2,000 件まで。12-13 から）。`--site` はいいね順で 1 話 50 件まで、足りなければ投稿順で埋める（D-034・12-16 から） |
+| `mgpk` | マガポケ | 公式の RSS（`--site` は本番の話の一覧） | 投稿順で全部（2,000 件まで。12-13 から）。`--site` も同じ（D-042・12-30 から。12-16〜12-29 はいいね順で 1 話 50 件まで） |
 | `webry` | サンデーうぇぶり | `#episode-json` の前の話・次の話 | 全部 |
 | `mangaone` | マンガワン | 「前話」「次話」のボタン | 全部 |
 | `mangapark` | マンガPark | 作品ページの一覧のうち、無料の話だけ | 「コメントを全部見る」を押して全部 |
@@ -85,7 +85,7 @@ powershell -ExecutionPolicy Bypass -File D:\dev\repos\metagmo\collector\register
 | 06:30 | Claude の定期実行（scheduled task `metagmo-comment-classify`） | `node src/pending.mjs` で未分類のコメントを書き出し、読んで 13 タグに分け、`node src/label.mjs <ファイル>` で手元の `labels` 表に記録する |
 | 07:30 | Windows のタスク `metagmo-comment-publish`（`nightly.mjs --publish-only`） | `publish.mjs` で朝に分けた分を本番へ入れる |
 
-- 1 話 50 件まで（D-034）: 2026-12-15 以後に最初に出た話は（12-17 に 12-16 から 1 日早めた）、いいねの多い上位 50 件だけを書き出して票にする（`labels.mjs` の `LABELS_PER_EPISODE`・`CAP_FROM`）。読み直しで上位から落ちたコメントの票は `publish.mjs` が外し（分類は残す）、上位に戻れば分け直さずに入れ直す。それより前の 15 話は今の票のまま選び直さない。ファクトの「M 件を読み」は上位 50 件のうち分けた数。
+- 1 話の全部を票にする（D-042・2026-12-30。それまでは D-034 で いいねの上位 50 件）: 2026-12-15 以後に最初に出た話は、読んだコメントを全部書き出す。1 話 2,000 件（`labels.mjs` の `LABELS_PER_EPISODE`・`mgpk.mjs` の `maxComments`）は暴走を防ぐ安全弁で、超えた時だけいいねの多い順に絞り、落ちた票は `publish.mjs` が外す。50 件のころに外した票は、分け直さずに戻る。それより前の 15 話（`CAP_FROM`）は今の票のまま。
 
 - 分け方は D-028（`spec.md` §7）: 1 コメント = 1 票。批判も選り分けずに数え、ほかに当たらない感想は「その他」。`none` は作品と関係のない宣伝と意味の取れないものだけで、票にしないが読んだ件数には入る。
 - 本番に書くのは node（`publish.mjs` → `wrangler d1 execute --remote`）で、Claude は本番に触れない。書くのは漫画の話の本家の票（BOT の印つきの票・`vote_imports`・`comments_done_at`）だけ。無人で書いてよい根拠は `D:\dev\AGENTS.md`「統合（merge / push）の権限」の例外（2026-12-13）。

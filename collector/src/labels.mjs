@@ -100,10 +100,13 @@ export function addEpisodeTag(dir, source, episodeId, name) {
   return true;
 }
 
-/** 1 話で票にするコメントの数（D-034・2026-12-16 Kira「全部の話・1 話 50 件まで」）。いいねの多い順。 */
-export const LABELS_PER_EPISODE = 50;
 /**
- * この日時より後に最初に出た話から、1 話 50 件の上限を当てる（2026-12-15 日本時間 0 時）。
+ * 1 話で票にするコメントの上限。暴走を防ぐ安全弁で、ふだんは全部が票になる（D-042・2026-12-30。それまでは D-034 の 50 件）。
+ * 超えた時はいいねの多い順。取得元ごとの読む上限（mgpk.mjs の maxComments）とそろえる。
+ */
+export const LABELS_PER_EPISODE = 2000;
+/**
+ * この日時より後に最初に出た話から、1 話の上限（LABELS_PER_EPISODE）を当てる（2026-12-15 日本時間 0 時）。
  * それより前の話（D-028 で集めた分を全部分けた 15 話。いちばん新しいのが 12-12 に出た話）は今の票のまま残し、選び直さない。
  * 2026-12-17 に 12-16 から 1 日早めた（Kira「12-15 に出た話にも感想を入れて」。Worker の BACKFILL_FROM と同じ時刻）。
  */
@@ -111,7 +114,7 @@ export const CAP_FROM = "2026-12-14T15:00:00.000Z";
 /** 上限を当てる話か。siteEpisode: { source, episode_id, published_at? }（published_at が無ければ当てない）。 */
 export const capped = (e) => typeof e.published_at === "string" && e.published_at >= CAP_FROM;
 
-/** 上限を当てる話の、今いいねの多い上位 50 件のコメントの id。当てない話は null。 */
+/** 上限を当てる話の、いいねの多い順に上限までのコメントの id。当てない話は null。 */
 export function keptComments(db, e) {
   if (!capped(e)) return null;
   const rows = db
@@ -123,7 +126,7 @@ export function keptComments(db, e) {
 /**
  * 本番にある話（site-episodes.json の中身）のうち、まだ分類していないコメント。いいねの多い順。
  * siteEpisodes: [{ source, episode_id, published_at? }]。取り下げたコメントは手元から消えているので出てこない。
- * 上限を当てる話（capped）は、いいねの上位 50 件のうちの未分類だけ（読み直しで上位に入った分もここで出る）。
+ * 上限を当てる話（capped）は、上限までのうちの未分類だけ（読み直しで上位に入った分もここで出る）。
  */
 export function pendingComments(db, siteEpisodes, limit = Infinity) {
   ensureLabels(db);
@@ -236,7 +239,7 @@ export function buildPublishSql(db, siteEpisodes, now = new Date().toISOString()
   let unremovable = 0;
   const site = new Map(siteEpisodes.map((e) => [`${e.source}\t${e.episode_id}`, e]));
   const onSite = (l) => site.has(`${l.source}\t${l.episode_id}`);
-  // 1 話 50 件の上限（D-034）。上限を当てない話は null。
+  // 1 話の上限（LABELS_PER_EPISODE）。上限を当てない話は null。
   const keptCache = new Map();
   const keptOf = (source, ep) => {
     const key = `${source}\t${ep}`;
@@ -275,7 +278,7 @@ WHERE w.source_id = ${q(source)} AND e.source_episode_id = ${q(ep)} AND w.commen
     pre.push(`DELETE FROM votes WHERE import_id = ${importOf(r.source, r.episode_id)};`);
   }
 
-  // 入れる分: まだ入れていない分類と、入れ直す話の分類。上限を当てる話は上位 50 件の分だけ。
+  // 入れる分: まだ入れていない分類と、入れ直す話の分類。上限を当てる話は上限までの分だけ。
   // 読み直しで上位から落ちて外した分類（removed_at があり、コメントは手元にある）が、また上位に戻ったら入れ直す。
   const todo = db
     .prepare("SELECT source, comment_id, episode_id, tag, imported_at, removed_at FROM labels ORDER BY source, episode_id")
@@ -325,7 +328,7 @@ WHERE w.source_id = ${q(l.source)} AND e.source_episode_id = ${q(l.episode_id)} 
     if (onSite(l)) touched.add(`${l.source}\t${l.episode_id}`);
   }
 
-  // 読み直しでいいねの上位 50 件から落ちたコメントの票は外す（D-034）。分類は残し、上位に戻れば上の todo で入れ直す。
+  // 読み直しで上限から落ちたコメントの票は外す（D-034）。分類は残し、上位に戻れば上の todo で入れ直す。
   const dropped = db
     .prepare(
       `SELECT l.source, l.comment_id, l.episode_id, l.tag FROM labels l
@@ -341,7 +344,7 @@ WHERE w.source_id = ${q(l.source)} AND e.source_episode_id = ${q(l.episode_id)} 
   }
 
   // 読んだ件数と票の数: 手元にあるコメントの分類＋件数だけで入れた分のうち手元から消えたもの（本番の票は残っている）。
-  // 上限を当てる話は、いいねの上位 50 件のうち分類した分だけを数える。
+  // 上限を当てる話は、上限までのうち分類した分だけを数える。
   const labelsOf = db.prepare("SELECT comment_id, tag FROM labels WHERE source = ? AND episode_id = ?");
   const counts = db.prepare(
     `SELECT COUNT(*) AS read, SUM(tag <> ?) AS votes FROM labels l
