@@ -1,5 +1,6 @@
 // 記録した分類を本番の「本家の票」に入れる（毎晩 03:23 と朝、nightly.mjs から。D:\dev\AGENTS.md の例外 2026-12-13）。
-// 使い方: node src/publish.mjs [--dry-run]
+// 使い方: node src/publish.mjs [--dry-run] [--local]
+//   --local: 本番でなく手元の D1（wrangler dev と同じ置き場所）で試す。本番に入れた印と混ざらないよう、METAGMO_COMMENTS_DIR で別の置き場所を指すのが必須。
 //   1. 本番にある話の一覧を読む（wrangler で SELECT）→ site-episodes.json（pending.mjs が使う）
 //   2. 入れる SQL を作る（labels.mjs の buildPublishSql）。無ければ終わる
 //   3. --dry-run でなければ本番 D1 に流し、手元に「入れた」印を付け、取り込みの票の数が数え直した値と合うか確かめる
@@ -17,6 +18,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const WORKER_DIR = process.env.METAGMO_WORKER_DIR || join(here, "..", "..", "apps", "worker");
 const DB_NAME = "metagmo";
 const dryRun = process.argv.includes("--dry-run");
+const local = process.argv.includes("--local");
+if (local && !process.env.METAGMO_COMMENTS_DIR) {
+  console.error("--local は METAGMO_COMMENTS_DIR で試し用の置き場所を指してから使う（本番用の DB に「入れた」印を付けないため）");
+  process.exit(2);
+}
 const dir = dataDir();
 const log = (msg) => {
   const line = `${new Date().toISOString()} publish: ${msg}`;
@@ -27,7 +33,7 @@ const log = (msg) => {
 /** wrangler d1 execute を本番に向けて流し、JSON の結果を返す。 */
 function d1(args) {
   const npx = join(dirname(process.execPath), process.platform === "win32" ? "npx.cmd" : "npx");
-  const out = execSync(`"${npx}" --no-install wrangler d1 execute ${DB_NAME} --remote --json ${args}`, {
+  const out = execSync(`"${npx}" --no-install wrangler d1 execute ${DB_NAME} ${local ? "--local" : "--remote"} --json ${args}`, {
     cwd: WORKER_DIR,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
     encoding: "utf8",

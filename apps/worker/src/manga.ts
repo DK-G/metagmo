@@ -47,6 +47,8 @@ export interface MangaSource {
   terms_marker: string;
   comments_enabled: number;
   stopped_reason: string | null;
+  /** 入っていれば、毎日の流れで話のページを作らない（/admin/manga の「話のページ作りを止める」「全部消す」）。 */
+  pages_stopped_at: string | null;
 }
 
 export interface MangaWork {
@@ -82,7 +84,7 @@ export interface FeedItem {
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-function decodeXml(s: string): string {
+export function decodeXml(s: string): string {
   const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(s);
   if (cdata) return cdata[1].trim();
   return s
@@ -92,7 +94,7 @@ function decodeXml(s: string): string {
     .trim();
 }
 
-const field = (block: string, name: string): string | null => {
+export const field = (block: string, name: string): string | null => {
   const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(block);
   return m ? decodeXml(m[1]) : null;
 };
@@ -130,6 +132,17 @@ export const episodePath = (workId: string, episodeId: string) =>
   `/manga/${encodeURIComponent(workId)}/${encodeURIComponent(episodeId)}`;
 export const workPath = (workId: string) => `/manga/${encodeURIComponent(workId)}`;
 
+/** 作品の題＋話の題。読切は 2 つが同じなので 1 度だけ書く。 */
+export const episodeFullTitle = (workTitle: string, episodeTitle: string): string =>
+  workTitle === episodeTitle ? workTitle : `${workTitle} ${episodeTitle}`;
+
+/** 【】の無い題の頭の「第N話」「第N章」（サンデーうぇぶり。「379. 第369話 …」のように通し番号が先に付く作品もある）。無ければ null。 */
+export const leadingEpisodeNumber = (title: string): string | null =>
+  /^(?:\d{1,4}\.\s*)?(第[\d０-９]{1,4}[話章])/.exec(title.trim())?.[1] ?? null;
+
+/** 話のページの中の、コメント欄の位置（票の出どころのリンク）。collector/src/labels.mjs と同じ。 */
+export const commentAnchor = (sourceId: string): string => (sourceId === "webry" ? "#episode-comment" : "#comment");
+
 /** 話のページの entities.id。取得元と話の番号から決める（同じ話を二度作らない）。 */
 export const episodeEntityId = (work: MangaWork, item: FeedItem) => `${work.source_id}-${item.guid}`;
 
@@ -145,8 +158,9 @@ export async function createEpisode(env: Env, source: MangaSource, work: MangaWo
   if (exists) return false;
   const author = work.author ?? item.author;
   const day = jstDate(item.publishedAt);
-  const title = `${work.title} ${item.title}`;
-  const summary = `${work.title}${author ? `（${author}）` : ""}の${item.title}。${source.name}で${day}に公開。`;
+  const title = episodeFullTitle(work.title, item.title);
+  const by = `${work.title}${author ? `（${author}）` : ""}`;
+  const summary = `${item.title === work.title ? by : `${by}の${item.title}`}。${source.name}で${day}に公開。`;
   const due = new Date(Date.parse(item.publishedAt) + COMMENTS_DELAY_DAYS * DAY_MS).toISOString();
   const stmts = [
     env.DB.prepare("INSERT INTO entities (id, title, summary) VALUES (?, ?, ?)").bind(entityId, title, summary),
@@ -172,23 +186,23 @@ export async function createEpisode(env: Env, source: MangaSource, work: MangaWo
 }
 
 /** RSS の item のうち、ページにする話（窓の中・未来でない・宣伝でない）。 */
-export function freshItems(xml: string, now: Date, windowDays: number): FeedItem[] {
+export function freshItems(items: FeedItem[], now: Date, windowDays: number): FeedItem[] {
   const since = now.getTime() - windowDays * DAY_MS;
-  return parseFeed(xml).filter((item) => {
+  return items.filter((item) => {
     const t = Date.parse(item.publishedAt);
     return t >= since && t <= now.getTime() && !isPromoItem(item);
   });
 }
 
 /**
- * RSS の中身から、公開して間もない話のページを作る。作った数を返す。
+ * RSS から読んだ話（parseFeed）から、公開して間もない話のページを作る。作った数を返す。
  * 古い話は作らない（初回に過去の全話を作らないため）。宣伝の item も作らない。
  */
 export async function ingestFeed(
   env: Env,
   source: MangaSource,
   work: MangaWork,
-  xml: string,
+  items: FeedItem[],
   now: Date,
   windowDays = NEW_EPISODE_WINDOW_DAYS,
 ): Promise<number> {
@@ -200,7 +214,7 @@ export async function ingestFeed(
       : Math.min(windowDays, (now.getTime() - createdMs) / DAY_MS + DISCOVER_WINDOW_DAYS);
   const days = floored;
   let created = 0;
-  for (const item of freshItems(xml, now, days)) {
+  for (const item of freshItems(items, now, days)) {
     if (await createEpisode(env, source, work, item)) created++;
   }
   return created;
@@ -262,7 +276,7 @@ export async function registerWork(env: Env, source: MangaSource, d: DiscoveredW
 
 export async function listSources(env: Env): Promise<MangaSource[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, site_url, terms_url, terms_marker, comments_enabled, stopped_reason FROM manga_sources ORDER BY id",
+    "SELECT id, name, site_url, terms_url, terms_marker, comments_enabled, stopped_reason, pages_stopped_at FROM manga_sources ORDER BY id",
   ).all<MangaSource>();
   return results;
 }

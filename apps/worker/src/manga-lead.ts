@@ -3,7 +3,7 @@
 
 import { buyAnchors, type BuyEnv } from "./buy-links";
 import { escapeHtml } from "./escape";
-import { jstDate, type MangaEpisode, type VoteImport } from "./manga";
+import { commentAnchor, jstDate, type MangaEpisode, type VoteImport } from "./manga";
 
 export const MANGA_CSS = `
 .manga-lead {
@@ -44,7 +44,7 @@ export function describeImport(imp: VoteImport, episodeUrl: string): string {
   const how = manual
     ? `${escapeHtml(imp.source_name)}の画面に出ていた${method}${total}を${escapeHtml(imp.model)}が読み、このページのタグに荒く分け`
     : `${escapeHtml(imp.source_name)}の${method}${total}を、AI（${escapeHtml(imp.model)}）がこのページのタグに分け`;
-  return `<p class="manga-source">${how}、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}${manual ? "に読んだ分" : "取得"}）。1 コメント = 最大 1 票で、批判も選り分けずに数え、ほかに当たらない感想は「その他」に入れています。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}#comment" rel="noopener" target="_blank">元のコメント欄</a></p>`;
+  return `<p class="manga-source">${how}、${imp.votes} 票として入れました（${jstDate(imp.fetched_at)}${manual ? "に読んだ分" : "取得"}）。1 コメント = 最大 1 票で、批判も選り分けずに数え、ほかに当たらない感想は「その他」に入れています。コメントの本文は載せていません。<a href="${safeHref(episodeUrl)}${commentAnchor(imp.source_id)}" rel="noopener" target="_blank">元のコメント欄</a></p>`;
 }
 
 /**

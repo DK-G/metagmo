@@ -13,9 +13,11 @@ import {
   getEpisode,
   getWork,
   jstDate,
+  leadingEpisodeNumber,
   listEpisodes,
   listRecentEpisodes,
   listWorks,
+  episodeFullTitle,
   episodePath,
   workPath,
   type MangaEpisode,
@@ -122,7 +124,7 @@ export function renderRecentEpisodes(episodes: RecentEpisode[], votes?: Map<stri
   if (votes) return `<div class="episode-cards">${episodes.map((e) => renderEpisodeCard(e, votes.get(e.entity_id), e.work_title)).join("\n")}</div>`;
   return episodes
     .map(
-      (e) => `<article class="fact-item"><h2><a href="${episodePath(e.work_id, e.source_episode_id)}">${escapeHtml(e.work_title)} ${escapeHtml(e.title)}</a></h2>
+      (e) => `<article class="fact-item"><h2><a href="${episodePath(e.work_id, e.source_episode_id)}">${escapeHtml(episodeFullTitle(e.work_title, e.title))}</a></h2>
 <p>${jstDate(e.published_at)}公開</p></article>`,
     )
     .join("\n");
@@ -183,10 +185,13 @@ ${panel("新しい話", "公式の更新から毎日作っています。帯は�
   );
 }
 
-/** 話の題から話数の呼び名を取る（「【第229話】ゲラ」→「第229話」、「【＃12】…」→「＃12」）。【】が無ければ null。 */
+/**
+ * 話の題から話数の呼び名を取る（「【第229話】ゲラ」→「第229話」、「【＃12】…」→「＃12」）。
+ * 【】が無ければ頭の「第N話」「第N章」。どちらも無ければ null。
+ */
 export function episodeLabel(title: string): string | null {
   const m = /^【([^】]{1,20})】/.exec(title.trim());
-  if (!m) return null;
+  if (!m) return leadingEpisodeNumber(title);
   return m[1].replace(/[(（][^)）]*[)）]$/, "").trim() || null;
 }
 

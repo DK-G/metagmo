@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseFeed } from "../src/mgpk.mjs";
+import { toComments } from "../src/gigaviewer.mjs";
 import { listedCount } from "../src/mangapark.mjs";
 import { jstMidnight, relativeDate } from "../src/policy.mjs";
 import { SOURCES } from "../src/sources.mjs";
@@ -52,4 +53,13 @@ test("マンガPark の一覧からコメント数を取る", () => {
   assert.equal(listedCount("第1話 私の人生①\n\n672\n14\n2026/10/17"), 14);
   assert.equal(listedCount("1杯目\n\n134684\n1,113\n2018/4/5"), 1113);
   assert.equal(listedCount("題だけ"), null);
+});
+
+test("サンデーうぇぶりのコメント: id は話・時刻・本文から作り、番号がずれても変わらない", () => {
+  const row = (no, text, date = "2026/12/18 07:27:51") => ({ no: `(\u00a0${no}\u00a0)`, text, likes: "92", date });
+  const [a, b] = toComments("1", [row(10, "一つ目"), row(11, "二つ目"), row(12, "二つ目"), row(13, " ")]);
+  assert.deepEqual({ ...a, id: a.id.length }, { id: 24, seq: 10, body: "一つ目", likes: 92, postedOn: "2026-12-18" });
+  assert.equal(toComments("1", [row(9, "二つ目")])[0].id, b.id);
+  assert.notEqual(toComments("2", [row(9, "二つ目")])[0].id, b.id);
+  assert.equal(toComments("1", [row(1, "同じ"), row(2, "同じ", "2026/12/18 07:27:52")]).length, 2);
 });

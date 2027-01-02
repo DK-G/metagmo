@@ -1,6 +1,6 @@
 import { escapeHtml } from "./escape";
 import type { Env } from "./index";
-import { episodePath, TAG_VOCAB, type EpisodeVotes, type MangaEpisode } from "./manga";
+import { episodePath, leadingEpisodeNumber, TAG_VOCAB, type EpisodeVotes, type MangaEpisode } from "./manga";
 import { notHidden } from "./reports";
 
 export const RASTER_CSS = `
@@ -90,7 +90,7 @@ export async function workRaster(env: Env, episodes: MangaEpisode[], votes: Map<
   if (!rows.length) return "";
   const header = columns.map((c) => {
     const { ep } = c;
-    const label = /^【([^】]+)】/.exec(ep.title)?.[1] ?? ep.title;
+    const label = /^【([^】]+)】/.exec(ep.title)?.[1] ?? leadingEpisodeNumber(ep.title) ?? ep.title;
     return `<th scope="col" class="${cuts.has(c) ? "cut" : ""}"><a href="${episodePath(ep.work_id, ep.source_episode_id)}" title="${escapeHtml(ep.title)}">${escapeHtml(label)}</a><small>${c.total} 票</small></th>`;
   }).join("");
   const body = rows.map(({ tag, i, baseline }) => {

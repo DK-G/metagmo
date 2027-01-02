@@ -43,6 +43,12 @@ export const EPISODE_TAGS_PER_EPISODE = 2;
 /** ファクトの文に出す取得元の名前。 */
 const SOURCE_NAMES = { mgpk: "マガポケ", webry: "サンデーうぇぶり", mangaone: "マンガワン", mangapark: "マンガPark" };
 
+/** 画面に出るコメントの上限がある取得元（いいねの多い順。2027-01-02 に 8 話で確認: 100 件を超える話はどれも 100 件で終わる）。 */
+const SHOWN_MAX = { webry: 100 };
+
+/** 話のページの中の、コメント欄の位置（Worker の commentAnchor と同じ。test/labels.test.mjs で突き合わせる）。 */
+export const commentAnchor = (source) => (source === "webry" ? "#episode-comment" : "#comment");
+
 export function ensureLabels(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS labels (
@@ -219,7 +225,9 @@ export function factText({ source, total, read, votes, fetchedAt }) {
   const name = SOURCE_NAMES[source] ?? source;
   const when = fetchedAt ? `${jstHour(fetchedAt)}の時点で` : "";
   const shown = total === null || total === undefined ? "" : `${when}${total.toLocaleString("en-US")} 件。`;
-  return `${name}のコメント欄は${shown || `${when}読んだ分で`}そのうち ${read.toLocaleString("en-US")} 件を読み、${votes.toLocaleString("en-US")} 件を本家の感想の票にした（1 コメント = 1 票。宣伝と意味の取れないものは数えない）。`;
+  const max = SHOWN_MAX[source];
+  const limit = max && total > max ? `ブラウザ版に出るのは、いいねの多い順に ${max} 件まで。` : "";
+  return `${name}のコメント欄は${shown || `${when}読んだ分で`}${limit}そのうち ${read.toLocaleString("en-US")} 件を読み、${votes.toLocaleString("en-US")} 件を本家の感想の票にした（1 コメント = 1 票。宣伝と意味の取れないものは数えない）。`;
 }
 
 /**
@@ -372,7 +380,7 @@ WHERE w.source_id = ${q(l.source)} AND e.source_episode_id = ${q(l.episode_id)} 
     const total = info.comment_total ?? null;
     blocks.push(
       `INSERT INTO vote_imports (id, source_id, entity_id, source_url, method, model, sample_size, total_comments, votes, fetched_at)
-SELECT ${q(importId(source, ep))}, w.source_id, e.entity_id, ${q((info.url ?? "") + "#comment")}, 'manual_read', ${q(READER)}, ${read}, ${total ?? "NULL"}, 0, ${q(now)}
+SELECT ${q(importId(source, ep))}, w.source_id, e.entity_id, ${q((info.url ?? "") + commentAnchor(source))}, 'manual_read', ${q(READER)}, ${read}, ${total ?? "NULL"}, 0, ${q(now)}
 ${episodeWhere(source, ep)} AND NOT EXISTS (SELECT 1 FROM vote_imports x WHERE x.entity_id = e.entity_id AND x.source_id = w.source_id);`,
     );
     statements.push(
@@ -382,7 +390,7 @@ WHERE id = ${importOf(source, ep)};`,
       `UPDATE manga_episodes SET comments_done_at = COALESCE(comments_done_at, ${q(now)})
 WHERE source_episode_id = ${q(ep)} AND work_id IN (SELECT id FROM manga_works WHERE source_id = ${q(source)} AND comments_blocked_at IS NULL);`,
       `INSERT INTO facts (id, entity_id, content, source_url, source_type, status)
-SELECT ${q(factId(source, ep))}, e.entity_id, ${q(factText({ source, total, read, votes: voted, fetchedAt: info.fetched_at ?? now }))}, ${q((info.url ?? "") + "#comment")}, '一次', 'approved'
+SELECT ${q(factId(source, ep))}, e.entity_id, ${q(factText({ source, total, read, votes: voted, fetchedAt: info.fetched_at ?? now }))}, ${q((info.url ?? "") + commentAnchor(source))}, '一次', 'approved'
 ${episodeWhere(source, ep)}
 ON CONFLICT (id) DO UPDATE SET content = excluded.content, source_url = excluded.source_url, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');`,
     );

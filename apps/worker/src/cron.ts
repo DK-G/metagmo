@@ -14,10 +14,12 @@ import {
   ingestFeed,
   listSources,
   listWorks,
+  parseFeed,
   MGPK_SERIES_URL,
   parseMgpkSeries,
   registerWork,
   type DiscoveredWork,
+  type FeedItem,
   type MangaEpisode,
   type MangaSource,
   type MangaWork,
@@ -30,6 +32,7 @@ import {
   type Classifier,
   type CommentFetcher,
 } from "./manga-comments";
+import { webrySiteFeed, type SiteFeedResult } from "./webry";
 
 /**
  * 取得元ごとのコメントの取り方。マガポケは空（2026-12-05）: コメントは画面の JS が要求ごとにハッシュを計算して付ける
@@ -52,6 +55,10 @@ export const SERIES_LISTERS: Record<string, SeriesLister | undefined> = {
   },
 };
 
+/** サイト全体の新しい話を一度に返す取得元（作品ごとの RSS は読まない）。 */
+export type SiteFeed = (fetchFn: typeof fetch) => Promise<SiteFeedResult>;
+export const SITE_FEEDS: Record<string, SiteFeed | undefined> = { webry: webrySiteFeed };
+
 /** RSS を同時に読む数（取得元の CDN への負荷を抑える。1 日 約 650 件を 3 本ずつ）。 */
 export const FEED_CONCURRENCY = 3;
 
@@ -62,6 +69,8 @@ export interface DailyDeps {
   classifier?: Classifier;
   /** 無ければ連載一覧は読まず、登録済みの作品だけを見る（テストの既定）。 */
   listers?: Record<string, SeriesLister | undefined>;
+  /** サイト全体の RSS で見る取得元。載っている取得元の作品は、作品ごとの RSS を読まない。 */
+  siteFeeds?: Record<string, SiteFeed | undefined>;
 }
 
 /**
@@ -72,6 +81,7 @@ export const productionDeps = (): DailyDeps => ({
   fetch: (input, init) => fetch(input, init),
   fetchers: FETCHERS,
   listers: SERIES_LISTERS,
+  siteFeeds: SITE_FEEDS,
 });
 
 export interface DailyReport {
@@ -109,13 +119,13 @@ export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<Da
   const known = new Set<string>();
   for (const work of await listWorks(env)) {
     const source = sources.get(work.source_id);
-    if (!source) continue;
+    if (!source || source.pages_stopped_at || deps.siteFeeds?.[source.id]) continue;
     known.add(`${work.source_id}:${work.source_title_id}`);
     jobs.push({ source, work });
   }
   for (const source of sources.values()) {
     const lister = deps.listers?.[source.id];
-    if (!lister) continue;
+    if (!lister || source.pages_stopped_at) continue;
     try {
       for (const found of await lister(deps.fetch)) {
         if (known.has(`${source.id}:${found.source_title_id}`)) continue;
@@ -136,23 +146,61 @@ export async function runDaily(env: Env, now: Date, deps: DailyDeps): Promise<Da
         report.feedErrors.push(`${label}: ${res.status}`);
         return;
       }
-      const xml = await res.text();
+      const items = parseFeed(await res.text());
       if (job.work) {
-        report.created += await ingestFeed(env, job.source, job.work, xml, now);
+        report.created += await ingestFeed(env, job.source, job.work, items, now);
         return;
       }
-      // まだ登録していない作品は、直近に話が出ていた時だけ入れる（話の無い作品を一覧に並べない）。
-      if (freshItems(xml, now, DISCOVER_WINDOW_DAYS).length === 0) return;
-      const work = await registerWork(env, job.source, job.found, now);
-      report.worksAdded++;
-      report.created += await ingestFeed(env, job.source, work, xml, now, DISCOVER_WINDOW_DAYS);
+      await ingestNewWork(env, job.source, job.found, items, now, report);
     } catch (e) {
       report.feedErrors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
 
+  for (const source of sources.values()) {
+    const siteFeed = deps.siteFeeds?.[source.id];
+    if (siteFeed && !source.pages_stopped_at) await ingestSiteFeed(env, source, siteFeed, now, deps, report);
+  }
+
   await importDueComments(env, now, deps, sources, report);
   return report;
+}
+
+/** まだ登録していない作品は、直近に話が出ていた時だけ入れる（話の無い作品を一覧に並べない）。 */
+async function ingestNewWork(
+  env: Env,
+  source: MangaSource,
+  found: DiscoveredWork,
+  items: FeedItem[],
+  now: Date,
+  report: DailyReport,
+): Promise<void> {
+  if (freshItems(items, now, DISCOVER_WINDOW_DAYS).length === 0) return;
+  const work = await registerWork(env, source, found, now);
+  report.worksAdded++;
+  report.created += await ingestFeed(env, source, work, items, now, DISCOVER_WINDOW_DAYS);
+}
+
+/** サイト全体の RSS で見る取得元の 1 日分。登録済みの作品か新しい作品かで窓が違うのは、作品ごとの RSS の時と同じ。 */
+async function ingestSiteFeed(env: Env, source: MangaSource, siteFeed: SiteFeed, now: Date, deps: DailyDeps, report: DailyReport): Promise<void> {
+  let result: SiteFeedResult;
+  try {
+    result = await siteFeed(deps.fetch);
+  } catch (e) {
+    report.feedErrors.push(`${source.id} の新しい話: ${e instanceof Error ? e.message : String(e)}`);
+    return;
+  }
+  for (const title of result.unknown) report.feedErrors.push(`${source.id}: 「${title}」の作品の番号が一覧に無い`);
+  const works = new Map((await listWorks(env)).filter((w) => w.source_id === source.id).map((w) => [w.source_title_id, w]));
+  for (const { work: found, items } of result.entries) {
+    try {
+      const work = works.get(found.source_title_id);
+      if (work) report.created += await ingestFeed(env, source, work, items, now);
+      else await ingestNewWork(env, source, found, items, now, report);
+    } catch (e) {
+      report.feedErrors.push(`${source.id}-${found.source_title_id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 async function importDueComments(

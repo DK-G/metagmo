@@ -4,7 +4,7 @@
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { episodePath, episodeVotes, isSpoilerTag, listedEpisodeSql, type EpisodeVotes } from "./manga";
+import { episodeFullTitle, episodePath, episodeVotes, isSpoilerTag, listedEpisodeSql, type EpisodeVotes } from "./manga";
 
 /** フィードの置き場所。 */
 export const FEED_PATH = "/manga/feed.xml";
@@ -74,7 +74,7 @@ export async function handleFeed(request: Request, env: Env): Promise<Response> 
     const url = abs(episodePath(r.work_id, r.source_episode_id));
     const made = atomDate(r.created_at, epoch);
     return `<entry>
-<title>${xml(`${r.work_title} ${r.title}`)}</title>
+<title>${xml(episodeFullTitle(r.work_title, r.title))}</title>
 <link rel="alternate" type="text/html" href="${url}"/>
 <id>${url}</id>
 <updated>${made}</updated>

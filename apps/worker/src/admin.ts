@@ -22,6 +22,7 @@ import {
   recordManualImport,
   renderMangaAdmin,
   setCommentsEnabled,
+  setPagesStopped,
 } from "./manga-admin";
 
 export interface HiddenItem {
@@ -210,7 +211,7 @@ export async function handleAdmin(request: Request, env: Env, pathname: string):
     return new Response(null, { status: 303, headers: { Location: `/admin/manga?done=${workOp[1]}` } });
   }
 
-  const manga = /^\/admin\/manga\/(enable|disable|purge-votes|purge-all)$/.exec(path);
+  const manga = /^\/admin\/manga\/(enable|disable|stop-pages|start-pages|purge-votes|purge-all)$/.exec(path);
   if (manga) {
     if (request.method !== "POST") return text("method not allowed", 405, { Allow: "POST" });
     if (!sameOrigin(request)) return text("forbidden", 403);
@@ -221,6 +222,7 @@ export async function handleAdmin(request: Request, env: Env, pathname: string):
     if (!exists) return text("bad request", 400);
     const op = manga[1];
     if (op === "enable" || op === "disable") await setCommentsEnabled(env, sourceId, op === "enable");
+    else if (op === "stop-pages" || op === "start-pages") await setPagesStopped(env, sourceId, op === "stop-pages");
     else if (op === "purge-votes") await purgeSourceVotes(env, sourceId);
     else await purgeSourceAll(env, sourceId);
     const done = op === "enable" ? "enabled" : op === "disable" ? "disabled" : op;

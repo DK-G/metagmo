@@ -22,6 +22,8 @@ import {
   parseLabelLines,
   requestRebuild,
   saveLabels,
+  commentAnchor,
+  factText,
 } from "../src/labels.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +33,13 @@ test("タグは Worker の TAG_VOCAB と同じ 13 個", () => {
   const src = readFileSync(join(workerDir, "src", "manga.ts"), "utf8");
   const block = /export const TAG_VOCAB = \[([\s\S]*?)\] as const/.exec(src)[1];
   assert.deepEqual([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]), TAGS);
+});
+
+test("コメント欄の位置は Worker の commentAnchor と同じ", () => {
+  const src = readFileSync(join(workerDir, "src", "manga.ts"), "utf8");
+  const [, source, its, other] = /commentAnchor = [^\n]*sourceId === "(\w+)" \? "(#[\w-]+)" : "(#[\w-]+)"/.exec(src);
+  assert.equal(commentAnchor(source), its);
+  assert.equal(commentAnchor("mgpk"), other);
 });
 
 test("分類の行を読む: 知らないタグ・知らない id・重複・形の崩れを理由つきで返す", () => {
@@ -266,4 +275,11 @@ test("1 話の上限（安全弁）: いいねの上位だけ書き出して票�
   assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-14T14:59:59.000Z" }), false);
   assert.equal(capped({ source: "mgpk", episode_id: "1", published_at: "2026-12-14T15:00:00.000Z" }), true);
   assert.equal(keptComments(local, capSite[0]), null);
+});
+
+test("ファクトの文: 画面に出る上限のある取得元は、上限を超えた話にだけそう書く", () => {
+  const at = "2027-01-02T03:14:00Z";
+  assert.match(factText({ source: "webry", total: 294, read: 100, votes: 100, fetchedAt: at }), /294 件。ブラウザ版に出るのは、いいねの多い順に 100 件まで。そのうち 100 件を読み/);
+  assert.doesNotMatch(factText({ source: "webry", total: 43, read: 41, votes: 39, fetchedAt: at }), /まで。/);
+  assert.doesNotMatch(factText({ source: "mgpk", total: 294, read: 294, votes: 294, fetchedAt: at }), /まで。/);
 });

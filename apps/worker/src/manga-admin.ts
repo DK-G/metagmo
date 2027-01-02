@@ -1,16 +1,17 @@
 // 漫画の取得元を止める・消すページ（/admin/manga。D-021・12-05 Kira 決定「問題になったらその取得元の分を全部消す」）。
 // 守りは /admin/reports と同じ（Cloudflare Access。admin.ts の handleAdmin が入口で確かめる）。
 //   - 止める / 再開する: 本家の感想の取り込み（comments_enabled）を切り替える。話のページ作りは続く。
+//   - 話のページ作りを止める / 再開する: 毎日の新しい話のページ作り（pages_stopped_at）を切り替える。今あるページは残る。
 //   - 本家の票を消す: その取得元の vote_imports と、そこから来た票を全部消す。話のページは残す。
 //   - 作品 1 つの本家の票を消して止める: 作品の単位の取り下げ（12-12 Kira「問い合わせがあれば対応する」）。以後その作品には入らない。
-//   - 全部消す: 本家の票に加えて、その取得元の作品・話のページ（ファクト・タグ・人の票ごと）を消し、取り込みも止める。
+//   - 全部消す: 本家の票に加えて、その取得元の作品・話のページ（ファクト・タグ・人の票ごと）を消し、取り込みとページ作りも止める。
 //   - 画面で読んだ感想の傾向を入れる（12-06 Kira 決定「画面で読み管理画面で入れる」）: 本家のコメント欄は署名つきの
 //     内部 API からしか読めず、真似て自動で取らない。運営か手元のブラウザの Claude が画面に出たコメントを読み、
 //     タグごとの件数だけをここで入れる。本文はどこにも入れない。1 コメント = 最大 1 票（件数の合計は読んだ件数以下）。
 
 import type { Env } from "./index";
 import { escapeHtml } from "./escape";
-import { TAG_VOCAB, jstDate, type MangaEpisode, type MangaSource, type VocabTag } from "./manga";
+import { TAG_VOCAB, commentAnchor, jstDate, type MangaEpisode, type MangaSource, type VocabTag } from "./manga";
 import { importClassified } from "./manga-comments";
 import { PAGE_CSS } from "./page-css";
 import { siteHeader } from "./site-shell";
@@ -21,6 +22,7 @@ export interface SourceStats {
   name: string;
   comments_enabled: number;
   stopped_reason: string | null;
+  pages_stopped_at: string | null;
   works: number;
   episodes: number;
   imports: number;
@@ -29,7 +31,7 @@ export interface SourceStats {
 
 export async function listSourceStats(env: Env): Promise<SourceStats[]> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.comments_enabled, s.stopped_reason,
+    `SELECT s.id, s.name, s.comments_enabled, s.stopped_reason, s.pages_stopped_at,
             (SELECT COUNT(*) FROM manga_works w WHERE w.source_id = s.id) AS works,
             (SELECT COUNT(*) FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id WHERE w.source_id = s.id) AS episodes,
             (SELECT COUNT(*) FROM vote_imports i WHERE i.source_id = s.id) AS imports,
@@ -42,6 +44,13 @@ export async function listSourceStats(env: Env): Promise<SourceStats[]> {
 export async function setCommentsEnabled(env: Env, sourceId: string, enabled: boolean): Promise<void> {
   await env.DB.prepare("UPDATE manga_sources SET comments_enabled = ?, stopped_reason = ? WHERE id = ?")
     .bind(enabled ? 1 : 0, enabled ? null : `${new Date().toISOString()} 管理のページで止めた`, sourceId)
+    .run();
+}
+
+/** 毎日の話のページ作りを止める・再開する（src/cron.ts が見る）。今あるページはそのまま。 */
+export async function setPagesStopped(env: Env, sourceId: string, stopped: boolean): Promise<void> {
+  await env.DB.prepare("UPDATE manga_sources SET pages_stopped_at = ? WHERE id = ?")
+    .bind(stopped ? new Date().toISOString() : null, sourceId)
     .run();
 }
 
@@ -113,8 +122,9 @@ export async function purgeSourceAll(env: Env, sourceId: string): Promise<void> 
     env.DB.prepare(`DELETE FROM entities WHERE id IN (${episodes})`).bind(sourceId),
     env.DB.prepare("DELETE FROM manga_episodes WHERE work_id IN (SELECT id FROM manga_works WHERE source_id = ?)").bind(sourceId),
     env.DB.prepare("DELETE FROM manga_works WHERE source_id = ?").bind(sourceId),
-    env.DB.prepare("UPDATE manga_sources SET comments_enabled = 0, stopped_reason = ? WHERE id = ?").bind(
+    env.DB.prepare("UPDATE manga_sources SET comments_enabled = 0, stopped_reason = ?, pages_stopped_at = ? WHERE id = ?").bind(
       `${new Date().toISOString()} 管理のページで全部消した`,
+      new Date().toISOString(),
       sourceId,
     ),
   ]);
@@ -186,16 +196,17 @@ export function parseManualForm(form: FormData): ManualInput | string {
 /** 手で読んだ結果を 1 回分の取り込みとして入れる。返り値は入れた票の数。済んだ話・知らない話は null。 */
 export async function recordManualImport(env: Env, input: ManualInput, now: Date): Promise<number | null> {
   const row = await env.DB.prepare(
-    `SELECT e.*, s.id AS s_id, s.name AS s_name, s.site_url, s.terms_url, s.terms_marker, s.comments_enabled, s.stopped_reason
+    `SELECT e.*, s.id AS s_id, s.name AS s_name, s.site_url, s.terms_url, s.terms_marker, s.comments_enabled, s.stopped_reason, s.pages_stopped_at
        FROM manga_episodes e JOIN manga_works w ON w.id = e.work_id JOIN manga_sources s ON s.id = w.source_id
       WHERE e.entity_id = ? AND e.comments_done_at IS NULL AND w.comments_blocked_at IS NULL`,
   )
     .bind(input.entityId)
-    .first<MangaEpisode & { s_id: string; s_name: string; site_url: string; terms_url: string; terms_marker: string; comments_enabled: number; stopped_reason: string | null }>();
+    .first<MangaEpisode & { s_id: string; s_name: string; site_url: string; terms_url: string; terms_marker: string; comments_enabled: number; stopped_reason: string | null; pages_stopped_at: string | null }>();
   if (!row) return null;
   const source: MangaSource = {
     id: row.s_id, name: row.s_name, site_url: row.site_url, terms_url: row.terms_url,
     terms_marker: row.terms_marker, comments_enabled: row.comments_enabled, stopped_reason: row.stopped_reason,
+    pages_stopped_at: row.pages_stopped_at,
   };
   // importClassified は「読んだコメントごとのタグ」を受け取る。本文は持たないので、件数どおりのタグと null を並べる。
   const labels: (VocabTag | null)[] = [];
@@ -204,7 +215,7 @@ export async function recordManualImport(env: Env, input: ManualInput, now: Date
   const fetchedAt = now.toISOString();
   return importClassified(
     env, source, row,
-    { texts: labels.map(() => ""), total: input.total, method: MANUAL_METHOD, sourceUrl: `${row.episode_url}#comment`, fetchedAt },
+    { texts: labels.map(() => ""), total: input.total, method: MANUAL_METHOD, sourceUrl: `${row.episode_url}${commentAnchor(row.s_id)}`, fetchedAt },
     { labels, model: input.reader },
     now,
   );
@@ -214,6 +225,8 @@ const NOTICES: Record<string, string> = {
   manual: "読んだ感想の傾向を票として入れました。",
   enabled: "本家の感想の取り込みを再開しました。",
   disabled: "本家の感想の取り込みを止めました。",
+  "stop-pages": "話のページ作りを止めました。",
+  "start-pages": "話のページ作りを再開しました。次の 01:00 から作ります。",
   "purge-votes": "その取得元の本家の票を消しました。",
   "purge-all": "その取得元の分を全部消しました。",
   "block-work": "その作品の本家の票を消し、以後は入れないようにしました。",
@@ -274,12 +287,16 @@ export function renderMangaAdmin(
             const toggle = s.comments_enabled
               ? `<form method="post" action="/admin/manga/disable">${hidden}<button type="submit">本家の感想を止める</button></form>`
               : `<form method="post" action="/admin/manga/enable">${hidden}<button type="submit">本家の感想を再開する</button></form>`;
+            const pages = s.pages_stopped_at
+              ? `<form method="post" action="/admin/manga/start-pages">${hidden}<button type="submit">話のページ作りを再開する</button></form>`
+              : `<form method="post" action="/admin/manga/stop-pages">${hidden}<button type="submit">話のページ作りを止める</button></form>`;
             return `<li class="admin-item">
-<p><strong>${escapeHtml(s.name)}</strong>（${escapeHtml(s.id)}）・本家の感想: ${s.comments_enabled ? "取り込む" : "止めている"}</p>
+<p><strong>${escapeHtml(s.name)}</strong>（${escapeHtml(s.id)}）・本家の感想: ${s.comments_enabled ? "取り込む" : "止めている"}・話のページ: ${s.pages_stopped_at ? `止めている（${jstDate(s.pages_stopped_at)}から）` : "毎日作る"}</p>
 ${s.stopped_reason ? `<p class="admin-meta">止めた理由: ${escapeHtml(s.stopped_reason)}</p>` : ""}
 <p class="admin-meta">作品 ${s.works} ・ 話 ${s.episodes} ・ 取り込み ${s.imports} 回 ・ 本家の票 ${s.votes}</p>
 <div class="admin-actions">
 ${toggle}
+${pages}
 <form method="post" action="/admin/manga/purge-votes">${hidden}<button type="submit" class="danger">本家の票を消す</button></form>
 <form method="post" action="/admin/manga/purge-all">${hidden}<button type="submit" class="danger">話のページごと全部消す</button></form>
 </div>

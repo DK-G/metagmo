@@ -48,7 +48,7 @@ import { FEED_LINK } from "./feed";
 import { readerEventScript, renderSpoilerFold, SPOILER_FOLD_CSS } from "./reader-events";
 import { isSpoilerTag } from "./manga";
 import { renderShareNote, VOTED_PARAM } from "./share";
-import { getEpisodeByEntity, getWork, listImports, episodePath, jstDate, workPath, type MangaEpisode, type MangaWork } from "./manga";
+import { getEpisodeByEntity, getWork, listImports, episodeFullTitle, episodePath, jstDate, workPath, type MangaEpisode, type MangaWork } from "./manga";
 import {
   coViewed,
   episodeNeighbors,
@@ -591,7 +591,7 @@ export function episodeFacts(work: MangaWork, episode: MangaEpisode, sourceName:
     derived: true,
   });
   return [
-    fact("title", "話の題", `${work.title} ${episode.title}`),
+    fact("title", "話の題", episodeFullTitle(work.title, episode.title)),
     ...(work.author ? [fact("author", "作者", work.author)] : []),
     fact("source", "公開媒体", sourceName),
     fact("date", "公開日", jstDate(episode.published_at)),
