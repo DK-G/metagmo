@@ -15,6 +15,8 @@ export const WEBRY_ONESHOT_URL = `${SITE}/series/oneshot`;
 export interface SiteFeedEntry {
   work: DiscoveredWork;
   items: FeedItem[];
+  /** 本編でないのでページにしない話（skipped.ts が控える）。 */
+  extras: FeedItem[];
 }
 
 export interface SiteFeedResult {
@@ -22,6 +24,15 @@ export interface SiteFeedResult {
   /** 一覧に見つからず、番号の分からなかった作品の題。 */
   unknown: string[];
 }
+
+/** 本編の印。これがあれば、おまけの語があっても残す（「おまけ第22話」「番外編」など。迷ったら残す）。 */
+const MAIN_STORY = /第\s*[\d０-９一二三四五六七八九十百]+\s*[話章回夜戦幕]|番外編|特別編|[前中後]編/;
+/** おまけ・イラスト・単行本の告知。イラストは題の終わりにある時だけ（話の題の途中に出る語と分ける）。 */
+const EXTRA = /おまけ|オマケ|イラスト(?:集)?[！!]*$|お年賀|(?:巻|コミックス|単行本).*発売|単行本\s*PR/;
+
+/** 本編でなく、ページにしない話か（D-044・2027-01-02 Kira）。読切（作品の題と話の題が同じ）は残す。 */
+export const isWebryExtra = (workTitle: string, title: string): boolean =>
+  title !== workTitle && EXTRA.test(title) && !MAIN_STORY.test(title);
 
 /** サイト全体の RSS → 作品の題ごとの話。guid は「sunday_webry:episode:<番号>」なので番号だけにする（話の URL の末尾と同じ）。 */
 export function parseWebryFeed(xml: string): Map<string, FeedItem[]> {
@@ -72,8 +83,10 @@ export async function webrySiteFeed(fetchFn: typeof fetch): Promise<SiteFeedResu
   const result: SiteFeedResult = { entries: [], unknown: [] };
   for (const [title, items] of episodes) {
     const work = works.get(title);
-    if (work) result.entries.push({ work, items });
-    else result.unknown.push(title);
+    if (work) {
+      const isExtra = (i: FeedItem) => isWebryExtra(title, i.title);
+      result.entries.push({ work, items: items.filter((i) => !isExtra(i)), extras: items.filter(isExtra) });
+    } else result.unknown.push(title);
   }
   return result;
 }

@@ -14,6 +14,7 @@ import {
   ingestFeed,
   listSources,
   listWorks,
+  NEW_EPISODE_WINDOW_DAYS,
   parseFeed,
   MGPK_SERIES_URL,
   parseMgpkSeries,
@@ -32,6 +33,7 @@ import {
   type Classifier,
   type CommentFetcher,
 } from "./manga-comments";
+import { recordSkipped } from "./skipped";
 import { webrySiteFeed, type SiteFeedResult } from "./webry";
 
 /**
@@ -192,8 +194,9 @@ async function ingestSiteFeed(env: Env, source: MangaSource, siteFeed: SiteFeed,
   }
   for (const title of result.unknown) report.feedErrors.push(`${source.id}: 「${title}」の作品の番号が一覧に無い`);
   const works = new Map((await listWorks(env)).filter((w) => w.source_id === source.id).map((w) => [w.source_title_id, w]));
-  for (const { work: found, items } of result.entries) {
+  for (const { work: found, items, extras } of result.entries) {
     try {
+      await recordSkipped(env, source.id, found, freshItems(extras, now, NEW_EPISODE_WINDOW_DAYS), now);
       const work = works.get(found.source_title_id);
       if (work) report.created += await ingestFeed(env, source, work, items, now);
       else await ingestNewWork(env, source, found, items, now, report);

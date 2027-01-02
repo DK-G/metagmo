@@ -13,6 +13,7 @@ import type { Env } from "./index";
 import { escapeHtml } from "./escape";
 import { TAG_VOCAB, commentAnchor, jstDate, type MangaEpisode, type MangaSource, type VocabTag } from "./manga";
 import { importClassified } from "./manga-comments";
+import { SKIPPED_LIST_LIMIT, type SkippedEpisode } from "./skipped";
 import { PAGE_CSS } from "./page-css";
 import { siteHeader } from "./site-shell";
 import { SITE_CSS } from "./site-pages";
@@ -122,6 +123,7 @@ export async function purgeSourceAll(env: Env, sourceId: string): Promise<void> 
     env.DB.prepare(`DELETE FROM entities WHERE id IN (${episodes})`).bind(sourceId),
     env.DB.prepare("DELETE FROM manga_episodes WHERE work_id IN (SELECT id FROM manga_works WHERE source_id = ?)").bind(sourceId),
     env.DB.prepare("DELETE FROM manga_works WHERE source_id = ?").bind(sourceId),
+    env.DB.prepare("DELETE FROM manga_skipped_episodes WHERE source_id = ?").bind(sourceId),
     env.DB.prepare("UPDATE manga_sources SET comments_enabled = 0, stopped_reason = ?, pages_stopped_at = ? WHERE id = ?").bind(
       `${new Date().toISOString()} 管理のページで全部消した`,
       new Date().toISOString(),
@@ -227,6 +229,7 @@ const NOTICES: Record<string, string> = {
   disabled: "本家の感想の取り込みを止めました。",
   "stop-pages": "話のページ作りを止めました。",
   "start-pages": "話のページ作りを再開しました。次の 01:00 から作ります。",
+  restored: "話のページを作りました。本家の感想は次の収集から読みます。",
   "purge-votes": "その取得元の本家の票を消しました。",
   "purge-all": "その取得元の分を全部消しました。",
   "block-work": "その作品の本家の票を消し、以後は入れないようにしました。",
@@ -267,6 +270,18 @@ function renderWorks(works: WorkStats[]): string {
     .join("\n")}</ul>`;
 }
 
+function renderSkipped(skipped: SkippedEpisode[]): string {
+  if (skipped.length === 0) return `<p class="empty-state">ありません。</p>`;
+  return `<ul class="admin-list">${skipped
+    .map(
+      (s) => `<li class="admin-item">
+<p><strong>${escapeHtml(s.work_title)}</strong> ${escapeHtml(s.title)}（${escapeHtml(s.source_id)}・${jstDate(s.published_at)}）</p>
+<div class="admin-actions"><form method="post" action="/admin/manga/restore-episode"><input type="hidden" name="source" value="${escapeHtml(s.source_id)}"><input type="hidden" name="episode" value="${escapeHtml(s.source_episode_id)}"><button type="submit">ページにする</button></form></div>
+</li>`,
+    )
+    .join("\n")}</ul>`;
+}
+
 export function renderMangaAdmin(
   sources: SourceStats[],
   works: WorkStats[],
@@ -274,6 +289,7 @@ export function renderMangaAdmin(
   css: string,
   targets: ManualTarget[] = [],
   error: string | null = null,
+  skipped: SkippedEpisode[] = [],
 ): string {
   const notice =
     (done && NOTICES[done] ? `<p class="admin-notice" role="status">${NOTICES[done]}</p>` : "") +
@@ -324,6 +340,11 @@ ${list}
 <h2>作品ごとの取り下げ</h2>
 <p class="admin-meta">取り下げの求めが来たら、ここで本家の票を消して止め、手元の分は collector の <code>node src/takedown.mjs work 取得元 作品の番号</code> で消します（手順は collector/README.md）。</p>
 ${renderWorks(works)}
+</div></section>
+<section class="prose-panel"><div class="facts-panel">
+<h2>ページにしなかった話</h2>
+<p class="admin-meta">おまけ・イラスト・単行本の告知と見て除いた話です（新しい順に ${SKIPPED_LIST_LIMIT} 件まで）。本編が混ざっていたら、ここでページにします。</p>
+${renderSkipped(skipped)}
 </div></section>
 <section class="prose-panel"><div class="facts-panel">
 <h2>画面で読んだ感想の傾向を入れる</h2>

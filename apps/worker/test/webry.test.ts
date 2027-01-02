@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { runDaily, SITE_FEEDS } from "../src/cron";
 import { commentAnchor, episodeFullTitle } from "../src/manga";
 import { episodeLabel } from "../src/manga-pages";
-import { parseWebryFeed, parseWebrySeries, WEBRY_FEED_URL, WEBRY_ONESHOT_URL, WEBRY_SERIES_URL, webrySiteFeed } from "../src/webry";
+import { isWebryExtra, parseWebryFeed, parseWebrySeries, WEBRY_FEED_URL, WEBRY_ONESHOT_URL, WEBRY_SERIES_URL, webrySiteFeed } from "../src/webry";
 
 // 2 つ目の取得元（サンデーうぇぶり）。サイト全体の RSS と連載一覧から話のページを作る。HTML と RSS の形は 2027-01-02 の本物から写した。
 
@@ -155,6 +155,42 @@ describe("毎日の流れ: サンデーうぇぶり", () => {
     );
     const e = await env.DB.prepare("SELECT title, summary FROM entities WHERE id = 'webry-12207421984672645393'").first();
     expect(e).toEqual({ title: "読切D", summary: "読切D（作者A）。サンデーうぇぶりで2027年1月2日に公開。" });
+  });
+});
+
+describe("本編でない話を除く（D-044）", () => {
+  // 題は 2027-01-02 の本物の RSS から。
+  it("おまけ・イラスト・単行本の告知だけを除き、本編の印がある物と迷う物は残す", () => {
+    const out = ["おまけ", "おまけ67", "おまけ漫画「シャーム調査員」", "おまけ（お年賀）", "年末おまけイラスト", "単行本第1巻発売記念イラスト", "最新７巻発売記念イラスト！", "コミックス1巻発売！", "単行本PR"];
+    const keep = ["第39話", "第125話 戦慄銭湯", "FILE41：ゲームチェンジャー", "番外編〜とある日のとと〜", "特別編 ショークラブオブザデッド", "掲示板回その12", "イサギ君からのおねがい", "おまけ第22話", "番外編 おまけ", "第92話 ロボティクスオブザデッド②（前編）", "第3話 イラスト", "イラストレーターの朝", "最終話「Time waits for no one.」"];
+    expect(out.filter((t) => !isWebryExtra("作品", t))).toEqual([]);
+    expect(keep.filter((t) => isWebryExtra("作品", t))).toEqual([]);
+    expect(isWebryExtra("おまけ", "おまけ")).toBe(false); // 読切
+  });
+
+  it("除いた話はページも作品も作らずに控え、/admin/manga から 1 話ずつページに戻せる", async () => {
+    await post("purge-all");
+    await post("start-pages");
+    const routes = { ...BASIC, [WEBRY_FEED_URL]: feed(item("12207421984702739795", "連載C", "おまけ漫画")) };
+    const first = await run(fakeFetch(routes).fn);
+    expect([first.created, first.worksAdded]).toEqual([0, 0]);
+    await run(fakeFetch(routes).fn);
+    const admin = () => SELF.fetch("https://example.com/admin/manga").then((r) => r.text());
+    expect((await admin()).split("おまけ漫画").length - 1).toBe(1);
+
+    const restore = () =>
+      SELF.fetch("https://example.com/admin/manga/restore-episode", {
+        method: "POST",
+        redirect: "manual",
+        headers: { Origin: "https://example.com" },
+        body: new URLSearchParams({ source: "webry", episode: "12207421984702739795" }),
+      });
+    expect((await restore()).status).toBe(303);
+    expect((await episodes()).map((e) => e.id)).toEqual(["12207421984702739795"]);
+    expect((await restore()).status).toBe(400);
+    await run(fakeFetch(routes).fn);
+    expect(await episodes()).toHaveLength(1);
+    expect(await admin()).not.toContain('value="12207421984702739795"');
   });
 });
 
